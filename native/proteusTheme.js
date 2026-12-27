@@ -383,6 +383,11 @@ html:not([data-theme="light"]) .itemLinearProgress .MuiLinearProgress-bar,
 html:not([data-theme="light"]) .cardImageContainer .itemProgressBarForeground {
     background: var(--proteus-metal) !important;
 }
+/* Server themes blur behind each of these thin bars. Nobody can see that, but the browser has to
+   draw all of them again in every step while the picture behind the page changes. */
+html:not([data-theme="light"]) .itemProgressBar {
+    backdrop-filter: none !important;
+}
 `;
 
     const sheet = new CSSStyleSheet();
