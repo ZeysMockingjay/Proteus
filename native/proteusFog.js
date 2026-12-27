@@ -1,98 +1,129 @@
-// Light in fog behind the logo of the login screens.
+// Light behind the logo of the login screens, and what glass does with it.
 //
-// The light sits behind the blade and leans towards the pointer, so its rays swing around
-// the edges. It is made to cost little: the picture is drawn small and stretched, at most
-// 30 times a second, and only while something moves. A few seconds after the pointer stops,
-// the fog comes to rest and nothing is drawn any more.
+// The light stays behind the blade and leans a little towards the pointer. Around the blade
+// it makes short rays in fog. Inside, every facet bends it and splits its colours, and
+// caustics (the bright lines that glass throws) wander over it.
 //
-// proteusFog(image, host) adds it to `host`, behind `image`, which has to show
+// It is made to cost little. The fog is worked out on a small picture first. Only the area
+// around the logo is drawn, at most 30 times a second, and only while something moves. A few
+// seconds after the pointer stops, all of it comes to rest and nothing is drawn any more.
+//
+// proteusFog(logo) adds it on top of `logo`, an element that holds just the picture
 // proteus/login.svg. It returns a function that removes it again.
 (() => {
-    // The outline of the blade, written by proteus/logo.py
+    // The outlines of the blade and of its raised middle, written by proteus/logo.py
     const outline = 'M120.00 8 C126.10 30 163.92 118 176.12 152 C161.48 160 137.08 170 120.00 214 C102.92 170 78.52 160 63.88 152 C76.08 118 113.90 30 120.00 8 Z';
-    // Where the outline is in its own drawing, and how proteus/login.svg places it
-    const blade = { x: 63.88, y: 8, width: 112.24, height: 206 };
-    const inImage = { x: x => (x + 80) / 400, y: y => (y + 8) / 330 };
-    const MARGIN = 0.25;
-    const HEIGHT = 270;
+    const ridge = 'M120.00 48 C123.66 64 135.86 118 141.96 146 C135.86 152 126.10 164 120.00 186 C113.90 164 104.14 152 98.04 146 C104.14 118 116.34 64 120.00 48 Z';
+    // In their own drawing the blade is 206 high, and its middle is at 120, 111.
+    // proteus/login.svg is 400 x 346 and shows that point at 200, 135.
+    const UNIT = 206;
+    const REACH = 1.7;          // from the middle of the blade to the edge of the light, in blades
+    const FOG = 176;            // size of the small picture
     const FRAME = 1000 / 30;
-    const REST_AFTER = 5000;
+    const REST_AFTER = 4000;
 
     const VERTEX = `
 attribute vec2 corner;
 varying vec2 at;
-uniform vec2 size;
+varying vec2 uv;
 void main() {
-    at = vec2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5) * size;
+    uv = corner * 0.5 + 0.5;
+    at = vec2(corner.x, -corner.y) * ${REACH.toFixed(2)};
     gl_Position = vec4(corner, 0.0, 1.0);
 }`;
 
-    // All lengths are in heights of the window
-    const FRAGMENT = `
+    // Lengths are in blades. The middle of the blade is 0, 0, and y points down.
+    const COMMON = `
 precision highp float;
 varying vec2 at;
-uniform sampler2D sign;
+varying vec2 uv;
+uniform sampler2D shape;    // red: inside, green: edges
 uniform sampler2D mist;
-uniform vec4 box;
 uniform vec2 light;
 uniform float time;
-uniform float power;
+vec2 onShape(vec2 p) { return vec2(p.x / 0.75 + 0.5, p.y / 1.5 + 0.5); }
+`;
 
-const int STEPS = 26;
-
-float fog(vec2 p) {
-    float wide = texture2D(mist, p * 0.42 + vec2(time * 0.006, -time * 0.004)).r;
-    float fine = texture2D(mist, p * 1.05 + vec2(-time * 0.011, time * 0.005)).r;
-    return wide * 0.65 + fine * 0.35;
-}
-
+    const FOG_SHADER = COMMON + `
+const int STEPS = 18;
 void main() {
     vec2 away = at - light;
     float far = length(away);
-    float reach = box.w * 0.3;
 
-    // Walk from here to the light and collect what the blade lets through
-    vec3 rays = vec3(0.0);
-    float left = 1.0;
-    float all = 0.0;
-    vec2 stride = -away / float(STEPS) * 0.96;
+    // Walk from here to the light and collect what gets past the blade
+    vec2 stride = -away / float(STEPS) * 0.97;
     vec2 p = at;
+    float rays = 0.0;
     for (int i = 0; i < STEPS; i++) {
         p += stride;
-        float open = 1.0 - texture2D(sign, (p - box.xy) / box.zw).r;
-        float d = length(p - light) / reach;
-        // Red, green and blue fade at slightly different distances, like in a real lens
-        rays += open * exp(-d * d * vec3(1.18, 1.0, 0.86)) * left;
-        all += left;
-        left *= 0.985;
+        float open = 1.0 - 0.94 * texture2D(shape, onShape(p)).r;
+        vec2 d = p - light;
+        rays += open * exp(-dot(d, d) * 5.0);
     }
-    rays /= all;
+    rays /= float(STEPS);
 
-    // Uneven shafts that turn slowly
     float turn = atan(away.y, away.x) * 0.159155;
     float shaft = texture2D(mist, vec2(turn * 2.0 + time * 0.0025, 0.31)).r * 0.6
                 + texture2D(mist, vec2(turn * 5.0 - time * 0.004, 0.77)).r * 0.4;
-    shaft = smoothstep(0.25, 0.8, shaft);
+    shaft = smoothstep(0.28, 0.78, shaft);
+    float fog = texture2D(mist, at * 0.32 + vec2(time * 0.006, -time * 0.004)).r;
 
-    float thin = 1.0 / (1.0 + far * far * 3.2);
-    vec3 colour = rays * (0.45 + 1.5 * shaft) * (0.35 + 1.3 * fog(at)) * thin * 3.1;
-    // A soft haze close to the light
-    colour += vec3(0.60, 0.72, 0.88) * exp(-far * far * 16.0) * (0.12 + 0.20 * fog(at * 1.7));
-    colour *= vec3(0.86, 0.93, 1.0) * power;
-    colour = 1.0 - exp(-colour * 1.15);
-
-    // Hides steps in the dark parts
-    float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-    colour = max(colour + grain / 200.0, 0.0);
-    gl_FragColor = vec4(colour, max(colour.r, max(colour.g, colour.b)));
+    float fade = exp(-far * far * 1.3 - far * 2.6) * (1.0 - smoothstep(${(REACH * 0.5).toFixed(2)}, ${REACH.toFixed(2)}, length(at)));
+    float glow = rays * (0.22 + 1.5 * shaft) * (0.45 + 1.1 * fog) * 13.0 + 0.5 * exp(-far * far * 5.0);
+    // The root keeps more steps for the dark parts
+    gl_FragColor = vec4(vec3(sqrt(1.0 - exp(-glow * fade * 0.85))), 1.0);
 }`;
 
-    const compile = (gl, type, source) => {
-        const shader = gl.createShader(type);
-        gl.shaderSource(shader, source);
-        gl.compileShader(shader);
-        return shader;
-    };
+    const GLASS_SHADER = COMMON + `
+uniform sampler2D fog;
+uniform sampler2D facets;
+uniform float power;
+
+// Thin bright lines, where two drifting clouds are equally dense
+float lines(vec2 p) {
+    float a = texture2D(mist, p * 0.62 + vec2(time * 0.010, time * 0.007)).r;
+    float b = texture2D(mist, p * 0.80 + vec2(0.37 - time * 0.008, 0.11 + time * 0.009)).r;
+    float d = 1.0 - min(1.0, abs(a - b) * 7.5);
+    return d * d * d;
+}
+
+void main() {
+    float f = texture2D(fog, uv).r;
+    vec3 colour = vec3(0.80, 0.90, 1.0) * f * f * 0.80;
+    float cover = 0.0;
+
+    // Read outside of the branches, as smooth textures need the pixels next to them
+    vec2 on = onShape(at);
+    vec4 s = texture2D(shape, on);
+    vec2 facet = texture2D(facets, on).rg * 2.0 - 1.0;
+    if (abs(at.x) < 0.33 && abs(at.y) < 0.56) {
+        if (s.r + s.g > 0.01) {
+            vec2 bend = facet * 0.30 + at * 0.16;
+            // Glass bends blue more than red
+            vec2 r = at - bend * 0.86 - light;
+            vec2 g = at - bend - light;
+            vec2 b = at - bend * 1.16 - light;
+            vec3 through = exp(-vec3(dot(r, r), dot(g, g), dot(b, b)) * vec3(9.0, 9.5, 10.0));
+            vec3 wide = exp(-vec3(dot(r, r), dot(g, g), dot(b, b)) * 2.6);
+
+            vec2 web = at * 1.55 + facet * 0.42 - light * 0.8;
+            vec2 split = (facet + at) * 0.017;
+            vec3 caustics = vec3(lines(web - split), lines(web), lines(web + split));
+
+            vec3 inside = through * 0.30 + caustics * (0.05 + wide * 0.62);
+            // Edges catch the light that runs along the glass
+            float near = exp(-dot(at - light, at - light) * 3.6);
+            inside += s.g * near * vec3(0.72, 0.84, 1.0) * 0.45;
+            colour = mix(colour, inside * vec3(0.90, 0.96, 1.0), s.r);
+            // Makes the drawing below darker, so that the light in it stands out
+            cover = s.r * 0.34;
+        }
+    }
+    colour *= power;
+    float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    colour = max(colour + grain / 255.0 * step(0.004, colour.g), 0.0);
+    gl_FragColor = vec4(colour, max(cover * power, max(colour.r, max(colour.g, colour.b))));
+}`;
 
     // Smooth noise that repeats without a seam
     const drawMist = () => {
@@ -120,109 +151,150 @@ void main() {
         return { n, data };
     };
 
-    // White where the blade is, with soft edges and an empty border
-    const drawSign = () => {
+    // Two pictures of the blade, 0.75 x 1.5 blades big, with the middle of the blade in their middle
+    const drawBlade = paint => {
         const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 128;
+        canvas.width = 256;
+        canvas.height = 512;
         const context = canvas.getContext('2d');
-        const scale = 1 / (1 + 2 * MARGIN);
         context.fillStyle = '#000';
-        context.fillRect(0, 0, 128, 128);
-        context.filter = 'blur(1.5px)';
-        context.scale(128 * scale / blade.width, 128 * scale / blade.height);
-        context.translate(MARGIN * blade.width - blade.x, MARGIN * blade.height - blade.y);
-        context.fillStyle = '#fff';
-        context.fill(new Path2D(outline));
+        context.fillRect(0, 0, 256, 512);
+        const scale = 512 / 1.5 / UNIT;
+        context.setTransform(scale, 0, 0, scale, 128 - 120 * scale, 256 - 111 * scale);
+        paint(context, new Path2D(outline), new Path2D(ridge));
         return canvas;
     };
+    const drawShape = () => drawBlade((context, outer, inner) => {
+        context.fillStyle = '#f00';
+        context.fill(outer);
+        context.globalCompositeOperation = 'lighter';
+        context.strokeStyle = '#0f0';
+        context.filter = 'blur(1px)';
+        context.lineWidth = 2.4;
+        context.stroke(outer);
+        context.stroke(inner);
+    });
+    // Which way each facet leans: red is left to right, green is up to down
+    const drawFacets = () => drawBlade((context, outer, inner) => {
+        const lean = (x, y) => `rgb(${Math.round(127.5 + 127.5 * x)} ${Math.round(127.5 + 127.5 * y)} 0)`;
+        const four = (clip, middle, x, up, down) => {
+            context.save();
+            context.clip(clip);
+            for (const side of [-1, 1]) {
+                context.fillStyle = lean(side * x, -up);
+                context.fillRect(side < 0 ? 0 : 120, 0, 120, middle);
+                context.fillStyle = lean(side * x * 0.6, down);
+                context.fillRect(side < 0 ? 0 : 120, middle, 120, 240 - middle);
+            }
+            context.restore();
+        };
+        context.fillStyle = lean(0, 0);
+        context.fillRect(0, 0, 240, 240);
+        four(outer, 152, 0.85, 0.25, 0.7);
+        four(inner, 146, 0.3, 0.1, 0.35);
+    });
 
-    const start = (image, host) => {
+    const start = logo => {
         const canvas = document.createElement('canvas');
         const gl = canvas.getContext('webgl', {
             alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power'
         });
         if (!gl) return () => {};
 
-        const program = gl.createProgram();
-        gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX));
-        gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT));
-        gl.linkProgram(program);
-        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-            console.warn('proteusFog:', gl.getProgramInfoLog(program));
-            return () => {};
-        }
-        gl.useProgram(program);
-        const at = Object.fromEntries(['size', 'sign', 'mist', 'box', 'light', 'time', 'power']
-            .map(name => [name, gl.getUniformLocation(program, name)]));
+        const build = (fragment, names) => {
+            const program = gl.createProgram();
+            for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]]) {
+                const shader = gl.createShader(type);
+                gl.shaderSource(shader, source);
+                gl.compileShader(shader);
+                gl.attachShader(program, shader);
+            }
+            gl.bindAttribLocation(program, 0, 'corner');
+            gl.linkProgram(program);
+            if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+                throw new Error(gl.getAttachedShaders(program).map(s => gl.getShaderInfoLog(s)).join('\n'));
+            }
+            gl.useProgram(program);
+            const at = {};
+            for (const name of names) at[name] = gl.getUniformLocation(program, name);
+            ['shape', 'mist', 'facets', 'fog'].forEach((name, unit) => {
+                const place = gl.getUniformLocation(program, name);
+                if (place) gl.uniform1i(place, unit);
+            });
+            return { program, at };
+        };
+        const fog = build(FOG_SHADER, ['light', 'time']);
+        const glass = build(GLASS_SHADER, ['light', 'time', 'power']);
 
         gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(0);
-        gl.vertexAttribPointer(gl.getAttribLocation(program, 'corner'), 2, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-        const texture = (unit, wrap, fill) => {
+        const texture = (unit, wrap, fill, smooth = false) => {
+            const t = gl.createTexture();
             gl.activeTexture(gl.TEXTURE0 + unit);
-            gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+            gl.bindTexture(gl.TEXTURE_2D, t);
             fill();
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, smooth ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+            if (smooth) gl.generateMipmap(gl.TEXTURE_2D);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+            return t;
         };
-        texture(0, gl.CLAMP_TO_EDGE, () =>
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, drawSign()));
+        const picture = source => () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
+        texture(0, gl.CLAMP_TO_EDGE, picture(drawShape()), true);
         texture(1, gl.REPEAT, () => {
             const { n, data } = drawMist();
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, n, n, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, data);
         });
-        gl.uniform1i(at.sign, 0);
-        gl.uniform1i(at.mist, 1);
+        texture(2, gl.CLAMP_TO_EDGE, picture(drawFacets()), true);
+        const small = texture(3, gl.CLAMP_TO_EDGE, () =>
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, FOG, FOG, 0, gl.RGBA, gl.UNSIGNED_BYTE, null));
+        const target = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, small, 0);
 
-        canvas.className = 'proteusFog';
+        // Placed in parts of the logo, so it stays in place however the page moves
+        const half = REACH * UNIT;
         canvas.setAttribute('aria-hidden', 'true');
-        host.prepend(canvas);
+        canvas.className = 'proteusFog';
+        canvas.style.cssText = `position:absolute;pointer-events:none;left:${(200 - half) / 4}%;top:${(135 - half) / 3.46}%;` +
+            `width:${half / 2}%;height:${half * 2 / 3.46}%`;
+        logo.append(canvas);
 
         const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-        let box;                    // of the blade, in pixels
+        const lean = { x: 0, y: 0 };
         let goal = { x: 0, y: 0 };  // where the light leans to, from -1 to 1
-        const lean = { x: 0, y: -0.35 };
+        let pointer = null;
         let time = Math.random() * 400;
         let speed = 1;
         let power = 0;
         let lastDraw = 0;
         let lastMove = performance.now();
         let frame = 0;
-
-        const measure = () => {
-            const r = image.getBoundingClientRect();
-            const width = window.innerWidth, height = window.innerHeight;
-            if (!r.width || !height) return false;
-            const left = r.left + inImage.x(blade.x) * r.width;
-            const top = r.top + inImage.y(blade.y) * r.height;
-            box = {
-                left, top,
-                width: r.left + inImage.x(blade.x + blade.width) * r.width - left,
-                height: r.top + inImage.y(blade.y + blade.height) * r.height - top
-            };
-            const w = Math.min(640, Math.round(HEIGHT * width / height));
-            if (canvas.width !== w || canvas.height !== HEIGHT) {
-                canvas.width = w;
-                canvas.height = HEIGHT;
-                gl.viewport(0, 0, w, HEIGHT);
-            }
-            gl.uniform2f(at.size, width / height, 1);
-            gl.uniform4f(at.box,
-                (left - MARGIN * box.width) / height, (top - MARGIN * box.height) / height,
-                box.width * (1 + 2 * MARGIN) / height, box.height * (1 + 2 * MARGIN) / height);
-            return true;
-        };
+        let stopped = false;
 
         const draw = () => {
-            gl.uniform2f(at.light,
-                (box.left + box.width * (0.5 + 0.75 * lean.x)) / window.innerHeight,
-                (box.top + box.height * (0.31 + 0.32 * lean.y)) / window.innerHeight);
-            gl.uniform1f(at.time, time);
-            gl.uniform1f(at.power, power);
+            // At most a third of the way to the edge of the blade, so the light never shows itself
+            const x = lean.x * 0.085, y = 0.10 + lean.y * 0.17;
+            gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+            gl.viewport(0, 0, FOG, FOG);
+            gl.useProgram(fog.program);
+            gl.uniform2f(fog.at.light, x, y);
+            gl.uniform1f(fog.at.time, time);
+            // Not read while it is written
+            gl.activeTexture(gl.TEXTURE3);
+            gl.bindTexture(gl.TEXTURE_2D, null);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.bindTexture(gl.TEXTURE_2D, small);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.viewport(0, 0, canvas.width, canvas.height);
+            gl.useProgram(glass.program);
+            gl.uniform2f(glass.at.light, x, y);
+            gl.uniform1f(glass.at.time, time);
+            gl.uniform1f(glass.at.power, power);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
         };
 
@@ -234,10 +306,15 @@ void main() {
             }
             const passed = Math.min(0.1, (now - lastDraw) / 1000);
             lastDraw = now;
-            // Every time, as the page may still move things while it loads
-            if (!measure()) {
-                frame = requestAnimationFrame(step);
-                return;
+            if (pointer) {
+                // It leans quickly near the logo and ever less further away
+                const r = canvas.getBoundingClientRect();
+                const soft = d => d / (0.6 + Math.abs(d));
+                goal = {
+                    x: soft((pointer.x - r.left - r.width / 2) / r.width * 2),
+                    y: soft((pointer.y - r.top - r.height / 2) / r.height * 2)
+                };
+                pointer = null;
             }
             const follow = 1 - Math.exp(-passed * 5);
             lean.x += (goal.x - lean.x) * follow;
@@ -250,42 +327,31 @@ void main() {
             if (!resting || speed > 0.01) frame = requestAnimationFrame(step);
         };
         const wake = () => {
-            lastMove = performance.now();
-            if (!frame && !still.matches) frame = requestAnimationFrame(step);
+            if (!frame && !stopped && !still.matches) frame = requestAnimationFrame(step);
         };
 
         const onMove = event => {
-            if (!box) return;
-            // The light leans quickly near the logo and ever less further away
-            const soft = d => d / (1 + Math.abs(d));
-            const reach = box.height * 1.6;
-            goal = {
-                x: soft((event.clientX - box.left - box.width / 2) / reach),
-                y: soft((event.clientY - box.top - box.height / 2) / reach)
-            };
+            pointer = { x: event.clientX, y: event.clientY };
+            lastMove = performance.now();
             wake();
         };
-        const onResize = () => {
-            if (!measure()) return;
-            if (still.matches) {
-                power = 1;
-                draw();
-            }
+        const sizes = new ResizeObserver(() => {
+            const size = Math.max(1, Math.min(900, Math.round(canvas.clientWidth * Math.min(1.5, window.devicePixelRatio || 1))));
+            if (canvas.width === size && canvas.height === size) return;
+            canvas.width = canvas.height = size;
+            if (still.matches) power = 1;
+            // Changing the size empties the picture
+            draw();
             wake();
-        };
-        const sizes = new ResizeObserver(onResize);
-        sizes.observe(image);
-        sizes.observe(host);
-        window.addEventListener('resize', onResize);
-        window.addEventListener('scroll', onResize, { capture: true, passive: true });
+        });
+        sizes.observe(canvas);
         document.addEventListener('pointermove', onMove, { passive: true });
 
         const stop = () => {
+            if (stopped) return;
+            stopped = true;
             cancelAnimationFrame(frame);
-            frame = -1;
             sizes.disconnect();
-            window.removeEventListener('resize', onResize);
-            window.removeEventListener('scroll', onResize, { capture: true });
             document.removeEventListener('pointermove', onMove);
             canvas.remove();
             gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -294,9 +360,9 @@ void main() {
         return stop;
     };
 
-    window.proteusFog = (image, host) => {
+    window.proteusFog = logo => {
         try {
-            return start(image, host);
+            return start(logo);
         } catch (e) {
             // The login has to work, with or without the light
             console.warn('proteusFog:', e);

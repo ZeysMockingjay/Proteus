@@ -7,7 +7,7 @@
 </head>
 <body>
     <div id="container">
-        <img class="logo" src="logo.png">
+        <div class="logo"><img src="logo.png" alt="Proteus"></div>
         <form id="connect-form">
             <h1 id="title"></h1>
             <div id="spinner"></div>
@@ -21,7 +21,7 @@
     <script>
         // Only once the form is shown. Most starts go straight on to the server, and must not wait for it.
         const light = () => document.getElementById('address').style.visibility === 'visible' ?
-            window.proteusFog?.(document.querySelector('.logo'), document.body) :
+            window.proteusFog?.(document.querySelector('.logo')) :
             setTimeout(light, 300);
         light();
     </script>

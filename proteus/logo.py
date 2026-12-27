@@ -63,9 +63,9 @@ icon = SVG.format('width="256" height="256" viewBox="0 0 240 240"', TILE + place
 logo = SVG.format('width="512" height="512" viewBox="-24 -33 288 288"', SIGN)
 banner = SVG.format('viewBox="0 0 900 240"', place(120, 122, .92) + f'<path transform="translate(221 166)" d="{WORD}" fill="#e4ebf2"/>')
 # For the login screens: the sign with the name below it
-stack = SVG.format('viewBox="0 0 400 330"', f'<g transform="translate(80 8)">{SIGN}</g>'
+stack = SVG.format('viewBox="0 0 400 346"', f'<g transform="translate(80 24)">{SIGN}</g>'
                    # A dark blur keeps the name readable in front of bright fog
-                   f'<g transform="translate(36 314) scale(.508)"><path d="{WORD}" stroke="#05070a" stroke-width="26" opacity=".62" filter="url(#glow)"/><path d="{WORD}" fill="#eef3f8"/></g>')
+                   f'<g transform="translate(36 330) scale(.508)"><path d="{WORD}" stroke="#05070a" stroke-width="26" opacity=".62" filter="url(#glow)"/><path d="{WORD}" fill="#eef3f8"/></g>')
 
 # Only the edges, for the background of the pages
 trace = SVG.format('viewBox="50 0 140 222"',
@@ -90,10 +90,10 @@ if __name__ == '__main__':
     png(HERE / 'icon.svg', 256, 256, HERE / 'icon.png', images / 'icon.png')
     png(HERE / 'logo.svg', 512, 512, HERE / 'logo.png')
     png(HERE / 'banner.svg', 1302, 348, HERE / 'banner.png')
-    png(HERE / 'login.svg', 800, 660, ROOT / 'native/logo.png')
+    png(HERE / 'login.svg', 800, 692, ROOT / 'native/logo.png')
 
     # Web pages cannot load files of the app, so the scripts carry their own copies
-    for name, values in (('proteusTheme.js', {'drawing': banner, 'loginDrawing': stack, 'trace': trace}), ('proteusFog.js', {'outline': outer})):
+    for name, values in (('proteusTheme.js', {'drawing': banner, 'loginDrawing': stack, 'trace': trace}), ('proteusFog.js', {'outline': outer, 'ridge': ridge})):
         script = ROOT / 'native' / name
         text = script.read_text()
         for key, value in values.items():
