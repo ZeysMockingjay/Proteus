@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Compares Jellyfin Desktop and Proteus: how long they take to start, and what they use while
 // the home page is open and nobody touches it, or while a film plays. See README.md.
-//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|films] > proteus/benchmark/results.jsonl
+//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|scroll|films] > proteus/benchmark/results.jsonl
 // The films are the ones that clips.sh of proteus-libmpv makes, in the folder "films" next to the profiles.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,8 +12,13 @@ const PORT = 9555;
 const TICK = 100;   // clock ticks a second
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+// Everything that runs in the sandboxes of an app. The pages have a sandbox of their own, which
+// is not started by the app itself but by a service.
+const sandboxed = name => fs.readdirSync('/proc').filter(x => /^\d+$/.test(x)).map(Number).filter(pid => {
+    try { return fs.readFileSync(`/proc/${pid}/root/.flatpak-info`, 'utf8').includes(`name=${APPS[name].split('/')[0]}\n`); } catch { return false; }
+});
 // A program and everything it started
-const family = root => {
+const family = (root, name) => {
     const parents = new Map();
     for (const pid of fs.readdirSync('/proc').filter(x => /^\d+$/.test(x))) {
         try {
@@ -26,7 +31,7 @@ const family = root => {
         size = all.size;
         for (const [pid, parent] of parents) if (all.has(parent)) all.add(pid);
     }
-    return [...all];
+    return [...new Set([...all, ...sandboxed(name)])];
 };
 const cpu = pids => pids.reduce((sum, pid) => {
     try {
@@ -112,7 +117,7 @@ const films = async (name, round) => {
     for (let i = 0; i < 400 && !await evaluate('document.getElementById("address")?.style.visibility === "visible"'); i++) await wait(50);
     // Like the page of the player: only a film to see
     await evaluate('document.documentElement.style.background = document.body.style.background = "transparent"; document.body.style.visibility = "hidden"; window.api.player.setMuted(true)');
-    const pids = family(app.pid);
+    const pids = family(app.pid, name);
     for (const [file, film] of Object.entries(FILMS)) {
         await evaluate(`window.playing = false; window.api.player.playing.connect(() => { window.playing = true; }); window.api.player.load("file://${profiles}/films/${file}",
             { startMilliseconds: 0, autoplay: true }, { type: "video", headers: { "User-Agent": "x" }, metadata: { Name: "Test", MediaType: "Video" }, media: {} }, 1, -1, () => {})`);
@@ -121,10 +126,45 @@ const films = async (name, round) => {
         const before = cpu(pids), at = performance.now();
         await wait(7000);
         const used = (cpu(pids) - before) / ((performance.now() - at) / 1000) * 100;
-        if (round) console.log(JSON.stringify({ app: name, round, film, film_cpu_percent: +used.toFixed(1) }));
+        if (round) console.log(JSON.stringify({ app: name, round, film, film_cpu_percent: +used.toFixed(1), film_memory_mb: Math.round(memory(family(app.pid, name))) }));
         await evaluate('window.api.player.stop()');
         await wait(700);
     }
+    await close(app);
+};
+
+// Goes back to the home page and scrolls while it is built again: the longest time without a new picture
+const scroll = async (name, round) => {
+    const app = open(name, name);
+    for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
+    await wait(4000);
+    const longest = [], drawn = [];
+    for (let i = 0; i < 4; i++) {
+        await evaluate(`window.result = null; (async () => {
+            const wait = ms => new Promise(r => setTimeout(r, ms));
+            location.hash = '/search';
+            await wait(900);
+            location.hash = '/home';
+            const start = performance.now(), gaps = [];
+            for (let last = start; last - start < 6000;) {
+                await new Promise(requestAnimationFrame);
+                const now = performance.now();
+                if (now - start > 1500) {
+                    gaps.push(now - last);
+                    document.scrollingElement.scrollTop = 300 + 500 * Math.sin((now - start) / 600);
+                }
+                last = now;
+            }
+            window.result = JSON.stringify([Math.max(...gaps), gaps.length / 4.5]);
+        })()`);
+        await wait(7100);
+        let result;
+        for (let k = 0; k < 40 && !result; k++) result = await evaluate('window.result') || await wait(100);
+        // The first time, the page is not in the memory of the browser yet
+        if (i) for (const [k, list] of [longest, drawn].entries()) list.push(JSON.parse(result)[k]);
+    }
+    const middle = list => list.sort((a, b) => a - b)[list.length >> 1];
+    console.log(JSON.stringify({ app: name, round, scroll_longest_pause_ms: Math.round(middle(longest)), scroll_pictures_per_second: +middle(drawn).toFixed(1) }));
     await close(app);
 };
 
@@ -137,8 +177,9 @@ const run = async (name, round, record = true) => {
         if (await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")')) home = performance.now() - start;
     }
     if (home) {
-        await wait(record ? 10000 : 3000);
-        const pids = family(app.pid);
+        await wait(record ? 14000 : 3000);
+        const pids = family(app.pid, name);
+        const used = record && Math.round(memory(pids));
         const load = async ms => {
             const before = cpu(pids), at = performance.now();
             await wait(ms);
@@ -146,12 +187,12 @@ const run = async (name, round, record = true) => {
         };
         if (record) {
             // Long enough for the background picture to change a few times
-            const idle = await load(20000);
+            const idle = await load(10500);
             // The snow of KefinTweaks only falls on the page that calls itself "home"
             await evaluate('document.documentElement.setAttribute("data-active-page", "")');
             await wait(700);
-            const noSnow = await load(20000);
-            console.log(JSON.stringify({ app: name, round, home_ms: Math.round(home), idle_cpu_percent: idle, idle_without_snow_cpu_percent: noSnow, memory_mb: Math.round(memory(pids)) }));
+            const noSnow = await load(10500);
+            console.log(JSON.stringify({ app: name, round, home_ms: Math.round(home), idle_cpu_percent: idle, idle_without_snow_cpu_percent: noSnow, memory_mb: used }));
         }
     } else console.error(name, 'did not show its home page');
     await close(app);
@@ -169,6 +210,9 @@ if (!part || part === 'start') {
 }
 if (!part || part === 'open') {
     for (let round = 0; round <= 2 * rounds; round++) for (const name of order(round)) await opening(name, round);
+}
+if (!part || part === 'scroll') {
+    for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await scroll(name, round);
 }
 if (!part || part === 'films') {
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await films(name, round);

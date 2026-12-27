@@ -175,7 +175,9 @@ document.addEventListener('keydown', (e) => {
 (() => {
     console.log('Auto-connect: starting');
 
-    const savedServer = window.jmpInfo?.settings?.main?.userWebClient;
+    // The settings that a page gets are from the start of the app, so they still have the address
+    // after "Reset Saved Server"
+    const savedServer = location.hash === '#reset' ? '' : window.jmpInfo?.settings?.main?.userWebClient;
     console.log('Auto-connect: savedServer =', savedServer);
 
     if (savedServer) {

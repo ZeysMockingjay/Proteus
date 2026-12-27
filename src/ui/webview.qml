@@ -85,6 +85,12 @@ Window
     target: components.system
     function onPageReported(stage) {
       answerTimer.stop()
+      // "Reset Saved Server" in the client settings
+      if (stage === "reset") {
+        mainWindow.quickStart = false
+        web.url = components.settings.getWebClientUrl(mainWindow.webDesktopMode) + "#reset"
+        return
+      }
       if (stage === "shown" || !mainWindow.quickStart)
         splash.done = true
       else

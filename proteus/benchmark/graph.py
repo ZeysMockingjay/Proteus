@@ -10,18 +10,25 @@ THEMES = {
     'light': {'card': '#f6f7f8', 'track': '#e6e8eb', 'other': '#b9bdc4', 'text': '#1f2328', 'dim': '#656c76', 'own': '#4b515b'},
     'dark': {'card': '#15181d', 'track': '#23272e', 'other': '#4d535d', 'text': '#f0f2f5', 'dim': '#9198a1', 'own': '#d5d9e0'},
 }
-WIDTH, HEIGHT, GAP, PADDING = 1000, 196, 16, 26
+WIDTH, HEIGHT, GAP, PADDING, COLUMNS = 1000, 196, 16, 26, 3
 CARD = (WIDTH - 2 * GAP) / 3
 PERCENT = lambda v: f'{v:.0f} % CPU'
+SECONDS = lambda v: f'{v / 1000:.1f} s'
+MEGABYTES = lambda v: f'{v:.0f} MB'
 CARDS = (
+    ('open_ms', 'Start until your server shows up', 'faster', SECONDS),
+    ('memory_mb', 'Memory with the home page open', 'less', MEGABYTES),
+    ('scroll_longest_pause_ms', 'Longest pause while scrolling', 'shorter', lambda v: f'{v:.0f} ms'),
     ('h264', 'Playing a film, H.264', 'less', PERCENT),
     ('hevc10', 'Playing a film, HEVC with 10 bit', 'less', PERCENT),
     ('idle_cpu_percent', 'An open home page', 'less', PERCENT),
 )
 ROWS = (
+    ('home_ms', 'Start until the first posters', SECONDS),
+    ('start_ms', 'Start until the connect form, without a server', SECONDS),
+    ('film_memory_mb', 'Memory during a film', MEGABYTES),
+    ('scroll_pictures_per_second', 'Pictures a second while scrolling', lambda v: f'{v:.0f}'),
     ('idle_without_snow_cpu_percent', 'An open home page, without snow', PERCENT),
-    ('start_ms', 'Start of the app', lambda v: f'{v / 1000:.1f} s'),
-    ('memory_mb', 'Memory', lambda v: f'{v:.0f} MB'),
 )
 
 
@@ -35,7 +42,7 @@ def claim(old, new, word):
 
 
 def card(theme, index, label, head, rows):
-    x = index * (CARD + GAP)
+    x, y = index % COLUMNS * (CARD + GAP), index // COLUMNS * (HEIGHT + GAP)
     left, right = x + PADDING, x + CARD - PADDING
     longest = max(value for _, value, _ in rows)
     parts = [
@@ -52,7 +59,7 @@ def card(theme, index, label, head, rows):
             f'<rect x="{left:.1f}" y="{line + 10}" width="{right - left:.1f}" height="4" rx="2" fill="{theme["track"]}"/>',
             f'<rect x="{left:.1f}" y="{line + 10}" width="{(right - left) * value / longest:.1f}" height="4" rx="2" fill="{theme["own" if own else "other"]}"/>',
         ]
-    return '\n'.join(parts)
+    return f'<g transform="translate(0 {y})">\n' + '\n'.join(parts) + '\n</g>'
 
 
 def compare(key):
@@ -77,7 +84,8 @@ for key, label, word, show in CARDS:
     print(row(label, key, show))
 for key, label, show in ROWS:
     print(row(label, key, show))
+TOTAL = (len(CARDS) + COLUMNS - 1) // COLUMNS * (HEIGHT + GAP) - GAP
 for name, theme in THEMES.items():
     body = '\n'.join(card(theme, i, *c) for i, c in enumerate(content))
     (HERE.parent / 'page' / f'comparison-{name}.svg').write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="{FONT}">\n{body}\n</svg>\n')
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{TOTAL}" viewBox="0 0 {WIDTH} {TOTAL}" font-family="{FONT}">\n{body}\n</svg>\n')

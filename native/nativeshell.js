@@ -586,7 +586,8 @@ async function showSettingsModal() {
         resetSavedServer.style.maxWidth = "50%";
         resetSavedServer.addEventListener("click", async () => {
             window.jmpInfo.settings.main.userWebClient = '';
-            window.location.href = jmpInfo.scriptPath + "/find-webclient.html";
+            // A page of the server may not open the start page by itself
+            window.api.system.reportPage('reset');
         });
         group.appendChild(resetSavedServer);
     }
