@@ -299,6 +299,16 @@ void SettingsComponent::loadConf(const QString& path, bool storage)
       sec->setValue(setting, jsonSection.value(setting).toVariant());
   }
 
+  // "copy" was the default for hardware decoding, and every setting is written to the file.
+  // Move such profiles to the new default. This happens only once, because from then on
+  // the file contains directDecoding.
+  const QJsonObject video = jsonSections[SETTINGS_SECTION_VIDEO].toObject();
+  if (!storage && !video.contains("directDecoding") && video["hardwareDecoding"].toString() == "copy")
+  {
+    getSection(SETTINGS_SECTION_VIDEO)->setValue("hardwareDecoding", "enabled");
+    saveSettings();
+  }
+
 #ifdef DISABLE_UPDATE_CHECK
     getSection(SETTINGS_SECTION_MAIN)->setValueHidden("checkForUpdates", "true");
 #endif

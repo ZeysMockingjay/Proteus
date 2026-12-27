@@ -329,8 +329,8 @@
       {
         "value": "hardwareDecoding",
         "display_name": "Hardware Decoding",
-        "help": "Sets the hardware decoding method. The default is \"copy\"\n\n- Enabled: full hardware acceleration. Removes MPV shader pipelines. Can cause issues more often.\n- Copy: uses hardware decoding but copies the video through MPV's shader pipelines.\n- Disabled: completely disable hardware decoding. Use this if video is glitchy.",
-        "default": "copy",
+        "help": "Lets the graphics chip decode videos. The default is \"Enabled\".\n\n- Enabled: the pictures stay on the graphics chip. This needs the least power.\n- Copy: copies every picture to the main memory and back. Try this if you see picture errors.\n- Disabled: the processor decodes everything.\n\nFormats that the graphics chip doesn't know are always decoded by the processor.",
+        "default": "enabled",
         "possible_values": [
           [ "enabled", "Enabled", { "platforms_excluded": "osx" } ],
           [ "enabled", "Enabled (Modern)", { "platforms": "osx" } ],
@@ -339,6 +339,11 @@
           [ "disabled", "Disabled" ]
         ],
         "platforms_excluded": "oe_rpi"
+      },
+      {
+        "value": "directDecoding",
+        "default": true,
+        "hidden": true
       },
       {
         "value": "deinterlace",
