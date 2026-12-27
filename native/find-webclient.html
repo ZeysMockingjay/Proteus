@@ -18,4 +18,8 @@
     </div>
     <script src="find-webclient.lang.js"></script>
     <script src="find-webclient.js"></script>
+    <script>
+        // After a moment only, as most starts go straight on to the server
+        setTimeout(() => window.proteusFog?.(document.querySelector('.logo'), document.body), 400);
+    </script>
 </html>

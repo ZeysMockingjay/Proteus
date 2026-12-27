@@ -667,6 +667,7 @@ QString SystemComponent::getNativeShellScript()
     ":/web-client/extension/updatePlugin.js",
     ":/web-client/extension/connectivityHelper.js",
     ":/web-client/extension/nativeshell.js",
+    ":/web-client/extension/proteusFog.js",
     ":/web-client/extension/proteusTheme.js"
   };
 

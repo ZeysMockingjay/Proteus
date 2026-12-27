@@ -12,8 +12,9 @@ body {
     padding: 1em;
 }
 .logo {
-    max-width: 500px;
-    margin-bottom: 2em;
+    max-width: 90%;
+    height: clamp(120px, 34vh, 330px);
+    margin-bottom: 1em;
     margin-left: auto;
     margin-right: auto;
     display: block;
@@ -62,6 +63,13 @@ button:disabled {
     cursor: default;
     opacity: 0.6;
 }
+.proteusFog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
 #container {
     position: absolute;
     top: 0;
@@ -74,8 +82,9 @@ button:disabled {
     align-items: center;
 }
 .logo {
-    max-width: 500px;
-    margin-bottom: 2em;
+    max-width: 90%;
+    height: clamp(120px, 34vh, 330px);
+    margin-bottom: 1em;
     margin-left: auto;
     margin-right: auto;
     display: block;
