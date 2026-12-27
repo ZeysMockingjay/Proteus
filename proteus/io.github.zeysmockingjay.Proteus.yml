@@ -144,7 +144,7 @@ modules:
                 sources:
                   - type: git
                     url: https://github.com/timsoret/deckard-ffmpeg.git
-                    commit: acbbb1c5a56841a1502c4b39ee23031994c9368f
+                    commit: b664da8287b1966a7b72f10846ee019ebc5eb9f7
 
               - name: luajit
                 no-autogen: true
