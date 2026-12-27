@@ -2,7 +2,9 @@
 
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <chrono>
 #include <cmath>
+#include <utility>
 
 #include "player/PlayerComponent.h"
 
@@ -23,6 +25,94 @@ constexpr qint64 WINDOW = 90;         // Milliseconds that count for the speed
 constexpr double SLOWEST = 260;       // Steps a second to start gliding. 2 steps are 1 pixel.
 constexpr double STANDSTILL = 30;
 constexpr double FASTEST = 16000;
+
+// The clock that the browser goes by
+double now()
+{
+  using namespace std::chrono;
+  return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count() / 1000.0;
+}
+
+// Milliseconds. The place is taken from between two reports if possible. Otherwise, the movement
+// is assumed to go on for a moment.
+constexpr double BEHIND = 3;
+constexpr double AHEAD = 14;
+constexpr double PICTURE = 16.666;    // Milliseconds from one picture of the browser to the next
+constexpr double LEAD = 5;            // A movement needs up to that long to get to the browser
+constexpr int STOCK = 50;             // Milliseconds. If a picture waits longer, the window is not visible.
+constexpr int REST = 120;             // Milliseconds after which the page counts as standing still
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void Finger::begin()
+{
+  m_reports.clear();
+  m_place = m_sent = QPointF();
+}
+
+void Finger::add(double time, double arrived, const QPointF& delta)
+{
+  // Reports can arrive late, but never early
+  const double offset = arrived - time;
+  m_offset = m_reports.isEmpty() ? offset : std::min(offset, m_offset + 0.05);
+  m_place += delta;
+  if (!m_reports.isEmpty() && time <= m_reports.last().time)
+    m_reports.last().place = m_place;
+  else
+    m_reports.append({time, m_place});
+  while (m_reports.size() > 12)
+    m_reports.removeFirst();
+}
+
+QPoint Finger::advance(double moment)
+{
+  if (m_reports.isEmpty())
+    return QPoint();
+  const double time = moment - m_offset - BEHIND;
+  QPointF place = m_place;
+  const qsizetype last = m_reports.size() - 1;
+  if (last > 0 && time < m_reports[last].time)
+  {
+    qsizetype i = last;
+    while (i > 1 && m_reports[i - 1].time > time)
+      i--;
+    const Report &a = m_reports[i - 1], &b = m_reports[i];
+    place = a.place + (b.place - a.place) * std::max(0.0, time - a.time) / (b.time - a.time);
+  }
+  else if (last > 0)
+  {
+    // Three reports are steadier than two. A finger that rested before has no speed yet.
+    const Report& b = m_reports[last];
+    qsizetype i = last - 1;
+    while (i > 0 && last - i < 3 && b.time - m_reports[i - 1].time < 45)
+      i--;
+    const double part = b.time - m_reports[i].time;
+    if (part < 45)
+      place += (b.place - m_reports[i].place) / part * std::min({time - b.time, AHEAD, 1.5 * part / (last - i)});
+  }
+
+  // Never back, unless the finger goes back
+  const QPointF way = m_place - (last > 0 ? m_reports[std::max<qsizetype>(0, last - 2)].place : QPointF());
+  QPointF delta = place - m_sent;
+  if (delta.x() * way.x() < 0)
+    delta.setX(0);
+  if (delta.y() * way.y() < 0)
+    delta.setY(0);
+  const QPoint steps(std::trunc(delta.x()), std::trunc(delta.y()));
+  m_sent += steps;
+  return steps;
+}
+
+double Finger::end() const
+{
+  return m_reports.isEmpty() ? 0 : m_reports.last().time + m_offset + BEHIND;
+}
+
+QPointF Finger::finish()
+{
+  const QPointF rest = m_place - m_sent;
+  begin();
+  return rest;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -105,9 +195,86 @@ void Momentum::push(const QPointF& way)
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-Scrolling::Scrolling(QQuickWindow* window) : QAbstractAnimation(window), m_window(window)
+Scrolling::Scrolling(QQuickWindow* window) : QObject(window), m_window(window)
 {
   m_clock.start();
+  m_next.setSingleShot(true);
+  m_next.setTimerType(Qt::PreciseTimer);
+  connect(&m_next, &QTimer::timeout, this, &Scrolling::movePage);
+  m_wake.setSingleShot(true);
+  m_wake.setInterval(REST);
+  connect(&m_wake, &QTimer::timeout, this, &Scrolling::wake);
+
+  const auto askAgain = [this] {
+    m_noPicture.stop();
+    if (std::exchange(m_wantsPicture, false))
+      m_window->requestUpdate();
+  };
+  connect(window, &QQuickWindow::afterSynchronizing, this, [this] { m_prepared = now(); }, Qt::DirectConnection);
+  connect(window, &QQuickWindow::frameSwapped, this, [this] { m_prepared = 0; }, Qt::DirectConnection);
+  connect(window, &QQuickWindow::frameSwapped, this, askAgain, Qt::QueuedConnection);
+  // A hidden window does not show its picture
+  m_noPicture.setSingleShot(true);
+  m_noPicture.setInterval(STOCK);
+  connect(&m_noPicture, &QTimer::timeout, this, askAgain);
+}
+
+bool Scrolling::isPictureInStock() const
+{
+  const double since = m_prepared;
+  return since > 0 && now() - since < STOCK;
+}
+
+void Scrolling::setPage(QQuickItem* page)
+{
+  m_page = page;
+  if (page && page->metaObject()->indexOfSignal("scrollPositionChanged(QPointF)") >= 0)
+    connect(page, SIGNAL(scrollPositionChanged(QPointF)), this, SLOT(pageMoved()));
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void Scrolling::pageMoved()
+{
+  // Only if it was the wheel or the touchpad. Lists inside of the page do not get here, so a
+  // menu that closes when the pointer leaves it can still be scrolled.
+  if (m_sent.isValid() && m_sent.elapsed() < 250)
+    rest();
+}
+
+// And not on the window bar or an edge of the window
+bool Scrolling::isOnPage() const
+{
+  return m_page && m_page->contains(m_page->mapFromScene(m_place));
+}
+
+void Scrolling::rest()
+{
+  if (!m_resting)
+  {
+    if (QGuiApplication::mouseButtons() != Qt::NoButton || !isOnPage())
+      return;
+    m_resting = true;
+    QEvent leave(QEvent::Leave);
+    m_sending = true;
+    QCoreApplication::sendEvent(m_window, &leave);
+    m_sending = false;
+  }
+  m_wake.start();
+}
+
+void Scrolling::wake()
+{
+  m_wake.stop();
+  if (!m_resting)
+    return;
+  m_resting = false;
+  // The page only listens to a movement, not to the pointer coming in
+  QEnterEvent enter(m_place, m_place, m_globalPlace);
+  QMouseEvent move(QEvent::MouseMove, m_place, m_globalPlace, Qt::NoButton, Qt::NoButton, QGuiApplication::keyboardModifiers());
+  m_sending = true;
+  QCoreApplication::sendEvent(m_window, &enter);
+  QCoreApplication::sendEvent(m_window, &move);
+  m_sending = false;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -118,20 +285,49 @@ bool Scrolling::eventFilter(QObject* watched, QEvent* event)
     switch (event->type())
     {
       case QEvent::Wheel:
+        m_place = static_cast<QWheelEvent*>(event)->position();
+        m_globalPlace = static_cast<QWheelEvent*>(event)->globalPosition();
+        m_sent.start();
         if (handleWheel(static_cast<QWheelEvent*>(event)))
           return true;
         break;
+      case QEvent::MouseMove:
+        m_place = static_cast<QMouseEvent*>(event)->position();
+        m_globalPlace = static_cast<QMouseEvent*>(event)->globalPosition();
+        if (m_resting && isOnPage())
+          return true;
+        wake();
+        break;
+      case QEvent::UpdateRequest:
+        if (m_like && isPictureInStock())
+        {
+          m_wantsPicture = true;
+          m_noPicture.start();
+          return true;
+        }
+        break;
+      case QEvent::Leave:
+      case QEvent::Enter:
+        // The pointer really left the window, or came back
+        m_resting = false;
+        m_wake.stop();
+        break;
       case QEvent::MouseButtonPress:
+        wake();
+        [[fallthrough]];
       case QEvent::TouchBegin:
       case QEvent::KeyPress:
+        stopGliding();
+        break;
       case QEvent::Hide:
+        letGo(false);
         stopGliding();
         break;
       default:
         break;
     }
   }
-  return QAbstractAnimation::eventFilter(watched, event);
+  return QObject::eventFilter(watched, event);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -144,19 +340,40 @@ bool Scrolling::handleWheel(QWheelEvent* event)
   {
     case Qt::ScrollBegin:
       stopGliding();
+      letGo(true);
       watchForFingers();
       m_momentum.begin();
+      m_path.begin();
       return false;
 
     case Qt::ScrollUpdate:
       m_momentum.add(m_clock.elapsed(), event->angleDelta());
-      return false;
+      if (counted)
+      {
+        letGo(true);
+        return false;
+      }
+      m_path.add(event->timestamp(), now(), event->angleDelta());
+      m_like.reset(static_cast<QWheelEvent*>(event->clone()));
+      if (!m_touching)
+      {
+        m_touching = true;
+        start(0);
+      }
+      return true;
 
     case Qt::ScrollEnd:
-      if (counted || !m_momentum.release(m_clock.elapsed()))
+    {
+      const bool glides = !counted && m_momentum.release(m_clock.elapsed());
+      const double end = m_touching ? m_path.end() : 0;
+      if (glides && m_touching)
+        m_momentum.addRest(m_path.finish());
+      letGo(!glides);
+      if (!glides)
         return false;
-      glide(*event, true);
+      glide(*event, true, end);
       return true;
+    }
 
     default:
       break;
@@ -181,47 +398,98 @@ void Scrolling::send(const QWheelEvent& like, const QPoint& steps, Qt::ScrollPha
   QWheelEvent event(like.position(), like.globalPosition(), QPoint(), steps, like.buttons(), like.modifiers(),
                     phase, like.inverted(), like.source(), like.pointingDevice());
   event.setTimestamp(like.timestamp());
+  m_sent.start();
   m_sending = true;
   QCoreApplication::sendEvent(m_window, &event);
   m_sending = false;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-void Scrolling::glide(const QWheelEvent& like, bool finger)
+void Scrolling::glide(const QWheelEvent& like, bool finger, double from)
 {
   const bool moving = !!m_like;
   m_like.reset(static_cast<QWheelEvent*>(like.clone()));
   m_finger = finger;
   if (moving)
     return;
-  m_lastTime = 0;
-  start();
-  // The first part at once, not only with the next picture
-  if (!finger)
-    send(*m_like, m_momentum.advance(1 / 60.0), Qt::NoScrollPhase);
+  if (from > 0)
+  {
+    // The finger moved the page until now, so the next picture has its movement already
+    m_from = from;
+    planNext(now());
+  }
+  else    // The page would have had the first part when the picture began that is on its way
+    start(now() - PICTURE / 2);
 }
 
-void Scrolling::updateCurrentTime(int time)
+// Sends the rest of the way of the fingers, and leaves the page to whatever comes next
+void Scrolling::letGo(bool rest)
 {
-  if (!m_like || time <= m_lastTime)
+  if (!m_touching)
     return;
-  QPoint steps = m_momentum.advance((time - m_lastTime) / 1000.0);
-  m_lastTime = time;
+  m_touching = false;
+  m_next.stop();
+  const auto like = std::move(m_like);
+  const QPointF missing = m_path.finish();
+  // If it was a little too far, it stays there
+  const QPointF way(m_momentum.lastWay());
+  const QPoint steps(missing.x() * way.x() > 0 ? std::lround(missing.x()) : 0, missing.y() * way.y() > 0 ? std::lround(missing.y()) : 0);
+  if (rest && !steps.isNull())
+    send(*like, steps, Qt::ScrollUpdate);
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+// The first movement goes out at once: the page has to find out first what it is about to scroll.
+// The next one is for the picture after that.
+void Scrolling::start(double from)
+{
+  m_from = from;
+  movePage();
+}
+
+void Scrolling::planNext(double time)
+{
+  double next = (std::floor((time + LEAD + 0.5) / PICTURE) + 1) * PICTURE;
+  if (next < m_picture + PICTURE / 2)
+    next += PICTURE;
+  m_next.start(std::max(0, int(next - LEAD - time)));
+}
+
+void Scrolling::movePage()
+{
+  if (!m_like)
+    return;
+  const double time = now();
+  // The next picture that this can still reach. After a break, it is a later one.
+  double picture = (std::floor((time + 1.5) / PICTURE) + 1) * PICTURE;
+  if (picture < m_picture + PICTURE / 2)
+    picture += PICTURE;
+  m_picture = picture;
+  planNext(time);
+
+  if (m_touching)
+  {
+    const QPoint way = m_path.advance(picture);
+    if (!way.isNull())
+      send(*m_like, way, Qt::ScrollUpdate);
+    return;
+  }
+  QPoint steps = m_momentum.advance(std::max(0.0, picture - m_from) / 1000.0);
+  m_from = picture;
   const bool over = m_momentum.isOver();
   if (over)
     steps += m_momentum.finish();
   if (!steps.isNull())
     send(*m_like, steps, m_finger ? Qt::ScrollUpdate : Qt::NoScrollPhase);
-  // Not from inside of the animation itself
   if (over)
-    QMetaObject::invokeMethod(this, [this] { if (m_momentum.isOver()) stopGliding(); }, Qt::QueuedConnection);
+    stopGliding();
 }
 
 void Scrolling::stopGliding()
 {
-  if (!m_like)
+  if (!m_like || m_touching)
     return;
-  stop();
+  m_next.stop();
   const auto like = std::move(m_like);
   if (m_finger)
     send(*like, QPoint(), Qt::ScrollEnd);

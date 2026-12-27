@@ -29,7 +29,7 @@ Every feature of the original, in silver and glass.
 - **Its own engine:** [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
 - **Plays more formats directly** than a browser, so your server has to convert less. Films go straight to your graphics chip, and sound straight to your receiver if you like
 - **One glass design** for every page, from the posters to the settings and the player controls. On GNOME, the window bar belongs to it too: it is made of the page behind it
-- **Scrolls smoothly:** a wheel glides instead of jumping, and a flick on the touchpad runs out gently instead of stopping dead
+- **Scrolls smoothly:** the page follows your finger twice as closely as in Jellyfin Desktop and in even steps, a wheel glides instead of jumping, and a flick runs out gently instead of stopping dead
 - **Works with your server:** its theme and its add-ons stay. Only seasonal pictures and snow are left out
 - **Films open sooner:** Proteus gets the page of a film while your pointer rests on its poster, and the first seconds of the film while you read that page. If you left it halfway, it gets them from there
 - **Finds your language:** the audio button is there for every film, with the language you prefer right next to it

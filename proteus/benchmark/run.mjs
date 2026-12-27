@@ -15,8 +15,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // Everything that runs in the sandboxes of an app. The pages have a sandbox of their own, which
 // is not started by the app itself but by a service.
 const sandboxed = name => fs.readdirSync('/proc').filter(x => /^\d+$/.test(x)).map(Number).filter(pid => {
-    try { return fs.readFileSync(`/proc/${pid}/root/.flatpak-info`, 'utf8').includes(`name=${APPS[name].split('/')[0]}\n`); } catch { return false; }
+    const [id, , branch] = APPS[name].split('/');
+    try {
+        const info = fs.readFileSync(`/proc/${pid}/root/.flatpak-info`, 'utf8');
+        return info.includes(`name=${id}\n`) && (!branch || info.includes(`branch=${branch}\n`));
+    } catch { return false; }
 });
+// Whatever was open before does not count
+const before = new Set(Object.keys(APPS).flatMap(sandboxed));
 // A program and everything it started
 const family = (root, name) => {
     const parents = new Map();
@@ -31,7 +37,7 @@ const family = (root, name) => {
         size = all.size;
         for (const [pid, parent] of parents) if (all.has(parent)) all.add(pid);
     }
-    return [...new Set([...all, ...sandboxed(name)])];
+    return [...new Set([...all, ...sandboxed(name)])].filter(pid => !before.has(pid));
 };
 const cpu = pids => pids.reduce((sum, pid) => {
     try {
@@ -40,9 +46,26 @@ const cpu = pids => pids.reduce((sum, pid) => {
         return sum + (+f[11] + +f[12]) / TICK;
     } catch { return sum; }
 }, 0);
-const memory = pids => pids.reduce((sum, pid) => {
-    try { return sum + +/^Pss:\s+(\d+)/m.exec(fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8'))[1] / 1024; } catch { return sum; }
-}, 0);
+// The parts of program files that are in memory count once, and in full, even if another app uses
+// the same files at the moment. Everything else is divided between the ones that share it.
+const memory = pids => {
+    let sum = 0;
+    const files = new Map();
+    for (const pid of pids) try {
+        const all = fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8');
+        for (const [, size] of all.matchAll(/^Pss_(?:Anon|Shmem):\s+(\d+)/gm)) sum += +size;
+        const own = new Map();
+        for (const part of fs.readFileSync(`/proc/${pid}/smaps`, 'utf8').split(/^(?=[0-9a-f]+-[0-9a-f]+ )/m)) {
+            const [, place, inode] = /^\S+ \S+ (\S+ \S+) (\d+) +\/(?!memfd|dev|SYSV)/.exec(part) || [];
+            if (!inode || inode === '0') continue;
+            const size = +/^Rss:\s+(\d+)/m.exec(part)[1] - +/^Anonymous:\s+(\d+)/m.exec(part)[1];
+            own.set(`${inode} ${place}`, (own.get(`${inode} ${place}`) || 0) + size);
+        }
+        for (const [file, size] of own) files.set(file, Math.max(size, files.get(file) || 0));
+    } catch {}
+    for (const size of files.values()) sum += size;
+    return sum / 1024;
+};
 
 const evaluate = async expression => {
     try {

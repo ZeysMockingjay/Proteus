@@ -124,10 +124,39 @@
         if (!marks.has(key)) {
             const question = cut(inner, ',').map(s => `${anchor} ${s.replace(/^,/, '').trim()}`).join(',');
             document.createElement('i').matches(question);    // Throws if it can not be asked
+            learn(question);
             marks.set(key, { anchor, question, name: 'data-proteus-has-' + marks.size, near: isNear(question), styles: /\[(style|hidden)/.test(question), hit: null, fresh: true });
             update();
         }
         return marks.get(key).name;
+    };
+
+    // What the rules ask for in classes and ids. While a page scrolls, add-ons change classes
+    // with every picture, and most of these changes matter to none of the rules.
+    const words = new Set(), tests = new Map();
+    let asksForAll = false, asksForStyle = false;
+    const learn = selector => {
+        if (/\\[0-9a-f]/i.test(selector)) asksForAll = true;
+        if (/\[(style|hidden)/.test(selector)) asksForStyle = true;
+        for (const [, word] of selector.matchAll(/[.#]((?:[\w-]|\\.|[^\0-\x7f])+)/g)) words.add(word.replace(/\\/g, ''));
+        for (const [test] of selector.matchAll(/\[(class|id)[^\]]*\]/g)) {
+            const parts = /^\[(?:class|id)\s*(?:([~|^$*]?)=\s*(["']?)([^"'\]]*)\2\s*)?\]$/.exec(test);
+            if (!parts) asksForAll = true;
+            else if (parts[3] !== undefined) tests.set(test, {
+                '': v => v === parts[3], '^': v => v.startsWith(parts[3]), '$': v => v.endsWith(parts[3]), '*': v => v.includes(parts[3]),
+                '~': v => v.split(/\s+/).includes(parts[3]), '|': v => v === parts[3] || v.startsWith(parts[3] + '-')
+            }[parts[1]]);
+        }
+    };
+    const matters = (element, name, before) => {
+        const now = element.getAttribute(name);
+        if (now === before) return false;
+        if (asksForAll || now === null || before === null) return true;
+        const rest = new Set(now.split(/\s+/));
+        for (const word of before.split(/\s+/)) if (!rest.delete(word) && words.has(word)) return true;
+        for (const word of rest) if (words.has(word)) return true;
+        for (const test of tests.values()) if (test(now) !== test(before)) return true;
+        return false;
     };
 
     // Whether an element can only start to fit because of itself or something it is in
@@ -135,7 +164,7 @@
 
     // Elements that were added or changed since the last picture
     const added = new Set(), changed = new Set(), styled = new Set();
-    let waiting = 0, tooMany = false;
+    let waiting = 0, tooMany = false, isNew = false;
     const search = (place, question) => place.matches(question) ? place : place.querySelector(question);
     const searchNew = ({ question, styles }) => {
         for (const list of styles ? [added, changed, styled] : [added, changed]) {
@@ -193,7 +222,7 @@
         }
     };
     const update = () => {
-        waiting = 0;
+        isNew = false;
         const many = tooMany || added.size + changed.size > 400;
         if (tooMany) full = new WeakSet();      // Some of what was added is not known
         tooMany = false;
@@ -303,6 +332,7 @@
         const parents = without(write(steps.slice(0, i)), /:(not|has)\(/).trim();
         if (!parents || /::|[>+~]$|[>+~]\s+[>+~]/.test(parents)) return part;
         document.createElement('i').querySelector(parents);
+        learn(parents);
         const place = places.get(parents) || { inside: false, near: isNear(parents) };
         place.inside ||= steps[i].combinator === ' ';
         place.fresh = true;
@@ -436,9 +466,19 @@
     const isStyle = node => node.nodeName === 'STYLE' || node.nodeName === 'LINK';
     new Watcher(records => {
         let styles = false;
-        for (const { type, target, attributeName, addedNodes, removedNodes } of records) {
-            if (type === 'attributes') (attributeName === 'class' || attributeName === 'id' ? changed : styled).add(target);
-            else for (const node of addedNodes) if (node.nodeType === 1) added.add(node);
+        for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
+            if (type === 'childList') {
+                isNew = true;
+                for (const node of addedNodes) if (node.nodeType === 1) added.add(node);
+            } else if (attributeName === 'class' || attributeName === 'id') {
+                if (matters(target, attributeName, oldValue)) {
+                    isNew = true;
+                    changed.add(target);
+                }
+            } else if (asksForStyle) {
+                isNew = true;
+                styled.add(target);
+            }
             if (type === 'childList' && (target.nodeName === 'STYLE' || [...addedNodes].some(isStyle) || [...removedNodes].some(isStyle))) styles = true;
             if (type === 'attributes' && target === document.documentElement) tvRules.forEach(r => {
                 const want = isTv() ? r.text : r.rest;
@@ -453,10 +493,11 @@
         }
         if (styles) readAll();
         if (!waiting) waiting = requestAnimationFrame(() => {
+            waiting = 0;
             readNew();
-            update();
+            if (isNew) update();
         });
-    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'id', 'style', 'hidden'] });
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'id', 'style', 'hidden'] });
     document.addEventListener('load', e => { if (e.target.nodeName === 'LINK') readAll(); }, true);
 
     // ---- Background picture ----
@@ -474,7 +515,13 @@
     // holds back hover effects while scrolling anyway.
     document.addEventListener('DOMContentLoaded', () => {
         const list = window.proteusBodyClasses = document.body.classList;
-        const add = list.add;
-        list.add = (...names) => add.apply(list, names.filter(name => name !== 'is-scrolling'));
+        for (const name of ['add', 'remove']) {
+            const change = list[name];
+            list[name] = (...names) => {
+                names = names.filter(name => name !== 'is-scrolling');
+                // Without any names, the browser would still report a change of the whole page
+                if (names.length) change.apply(list, names);
+            };
+        }
     });
 })();

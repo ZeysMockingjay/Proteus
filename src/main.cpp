@@ -819,7 +819,9 @@ int main(int argc, char *argv[])
       Q_ASSERT(webChannel);
       ComponentManager::Get().setWebChannel(qobject_cast<QWebChannel*>(webChannel));
 
-      window->installEventFilter(new Scrolling(window));
+      auto* scrolling = new Scrolling(window);
+      scrolling->setPage(window->findChild<QQuickItem*>("web"));
+      window->installEventFilter(scrolling);
 
       // Initialize WindowManager with window reference
       WindowFrame::Get().setWindow(window);

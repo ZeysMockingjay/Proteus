@@ -136,6 +136,62 @@ private slots:
     m.push(QPointF(0, 204));
     QVERIFY(m.advance(0.016).y() > 50);
   }
+
+  // The page moves by the same way with every picture, although the reports of a touchpad come at
+  // other times than the pictures, and never quite on time
+  void fingerIsEven()
+  {
+    const int late[] = {0, 2, 1, 3, 0, 1};
+    Finger finger;
+    finger.begin();
+    int report = 0, sum = 0;
+    for (int i = 1; i <= 60; i++)
+    {
+      const double picture = i * 16.666;
+      // What has arrived 4 ms before the picture begins
+      for (; report * 10 + late[report % 6] < picture - 4; report++)
+        finger.add(5000 + report * 10, report * 10 + late[report % 6], QPointF(0, -12));
+      const int way = finger.advance(picture).y();
+      sum += way;
+      if (i > 4)
+        QVERIFY2(std::abs(way + 20) <= 1, qPrintable(QString("%1: %2").arg(i).arg(way)));
+    }
+    // Hardly behind the finger, and never far ahead of it
+    QVERIFY(std::abs(sum - report * -12) < 14);
+    QCOMPARE(sum + finger.finish().y(), report * -12.0);
+  }
+
+  // It stops with the finger, and does not move back for the little that it was ahead
+  void fingerStops()
+  {
+    Finger finger;
+    finger.begin();
+    int sum = 0, report = 0;
+    for (int i = 1; i <= 40; i++)
+    {
+      const double picture = i * 16.666;
+      for (; report < 30 && report * 10 < picture - 4; report++)
+        finger.add(report * 10, report * 10, QPointF(0, -12));
+      const int way = finger.advance(picture).y();
+      QVERIFY(way <= 0);
+      if (i > 20)
+        QCOMPARE(way, 0);
+      sum += way;
+    }
+    QVERIFY(sum <= -30 * 12 && sum > -30 * 12 - 20);
+  }
+
+  void fingerTurnsAround()
+  {
+    Finger finger;
+    finger.begin();
+    for (int i = 0; i < 20; i++)
+      finger.add(i * 10, i * 10, QPointF(0, -12));
+    QVERIFY(finger.advance(200).y() < 0);
+    for (int i = 20; i < 23; i++)
+      finger.add(i * 10, i * 10, QPointF(0, 12));
+    QVERIFY(finger.advance(230).y() > 0);
+  }
 };
 
 QTEST_GUILESS_MAIN(TestWindow)

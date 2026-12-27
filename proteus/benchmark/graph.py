@@ -16,6 +16,8 @@ CARD = (WIDTH - 2 * GAP) / 3
 PERCENT = lambda v: f'{v:.0f} % CPU'
 SECONDS = lambda v: f'{v / 1000:.1f} s'
 MEGABYTES = lambda v: f'{v:.0f} MB'
+MILLISECONDS = lambda v: f'{v:.0f} ms'
+NUMBER = lambda v: f'{v:.0f}'
 CARDS = (
     ('open_ms', 'Start until your server shows up', 'faster', SECONDS),
     ('reopen_ms', 'Opening it again, kept ready', 'faster', SECONDS),
@@ -26,15 +28,20 @@ CARDS = (
     ('h264', 'Playing a film, H.264', 'less', PERCENT),
     ('hevc10', 'Playing a film, HEVC with 10 bit', 'less', PERCENT),
     ('memory_mb', 'Memory with the home page open', 'less', MEGABYTES),
+    ('finger_behind_ms', 'Touchpad: page behind your finger', 'less', MILLISECONDS),
+    ('finger_uneven_percent', 'Touchpad: how uneven the steps are', 'less', lambda v: f'{v:.0f} %'),
+    ('wheel_pictures_per_second', 'Mouse wheel: pictures a second', 'more', NUMBER),
 )
-MILLISECONDS = lambda v: f'{v:.0f} ms'
 ROWS = (
     ('home_ms', 'Start until the first posters', SECONDS),
     ('start_ms', 'Start until the connect form, without a server', SECONDS),
     ('h264_memory_mb', 'Memory during a film, H.264', MEGABYTES),
     ('hevc10_memory_mb', 'Memory during a film, HEVC with 10 bit', MEGABYTES),
-    ('scroll_longest_pause_ms', 'Longest pause while scrolling', MILLISECONDS),
-    ('scroll_pictures_per_second', 'Pictures a second while scrolling', lambda v: f'{v:.0f}'),
+    ('wheel_first_ms', 'Mouse wheel, first movement after', MILLISECONDS),
+    ('finger_pictures_per_second', 'Touchpad, pictures a second', NUMBER),
+    ('finger_longest_pause_ms', 'Touchpad, longest pause', MILLISECONDS),
+    ('scroll_longest_pause_ms', 'Longest pause while scrolling and loading', MILLISECONDS),
+    ('scroll_pictures_per_second', 'Pictures a second while scrolling and loading', NUMBER),
     ('back_first_ms', 'Back to the home page, first posters', MILLISECONDS),
     ('back_complete_ms', 'Back to the home page, all posters', SECONDS),
     ('idle_without_snow_cpu_percent', 'An open home page, without snow', PERCENT),
@@ -42,12 +49,12 @@ ROWS = (
 
 
 def claim(old, new, word):
-    ratio = old / new
+    ratio = new / old if word == 'more' else old / new
     if 0.96 < ratio < 1.04:
         return 'The same'
     if ratio < 1:
-        return f'{(new / old - 1) * 100:.0f} % more'
-    return f'{ratio:.1f}× {word}' if ratio >= 1.5 else f'{(1 - new / old) * 100:.0f} % {word}'
+        return f'{(old / new - 1) * 100:.0f} % less' if word == 'more' else f'{(new / old - 1) * 100:.0f} % more'
+    return f'{ratio:.1f}× {word}' if ratio >= 1.5 else f'{(ratio - 1 if word == "more" else 1 - new / old) * 100:.0f} % {word}'
 
 
 def card(theme, index, label, head, rows):

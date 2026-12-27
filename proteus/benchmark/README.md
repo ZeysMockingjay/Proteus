@@ -40,9 +40,9 @@ Median, and the lowest and highest value in brackets.
 - **Playing a film, HEVC with 10 bit:** a 1080p film with 10 Mbit/s. This graphics chip can't decode it, so the processor does. The difference comes from [Deckard's ffmpeg](https://github.com/timsoret/deckard-ffmpeg) and [proteus-libmpv](https://github.com/ZeysMockingjay/proteus-libmpv). With a newer graphics chip, both films are like the first one.
 - **An open home page:** on the test server, the add-on [KefinTweaks](https://github.com/ranaldsgift/KefinTweaks) lets it snow on that page in December. Proteus doesn't load the snow, and that is where most of the difference comes from. The line "without snow" shows both apps after the snow was stopped. What is left is the picture behind the page, which changes every ten seconds. Proteus needs less for it: the change is drawn in ten steps instead of about fifty, and a blur behind the progress bars that nobody can see is left out.
 - **Start until the connect form:** the same without a server, with an empty profile.
-- **Memory:** of the app and everything it starts, including the pages, with shared memory counted once. The home page is open and has been left alone for 14 seconds. Proteus cleans up after 5 seconds without a click or a key. During a film, it is measured without a server, so only the player counts.
+- **Memory:** of the app and everything it starts, including the pages, with shared memory counted once. Program files that are in memory count in full, even if another app uses the same ones at the moment. (Before version 1.0.0, they were divided between the apps, so those numbers were lower for both.) The home page is open and has been left alone for 14 seconds. Proteus cleans up after 5 seconds without a click or a key. During a film, it is measured without a server, so only the player counts.
 - **Back to the home page:** from the search, until the first posters are there, and until all 207 are. Most of them are far below the visible part.
-- **Longest pause while scrolling:** the page goes to the search and back to the home page, and is scrolled while the posters come in. This is the longest time without a new picture. In a Flatpak, Qt always prepares the page for screen readers, which takes up to a tenth of a second at a time. Proteus only does that while a screen reader is running.
+- **Longest pause while scrolling and loading:** the page goes to the search and back to the home page, and is scrolled while the posters come in. This is the longest time without a new picture. In a Flatpak, Qt always prepares the page for screen readers, which takes up to a tenth of a second at a time. Proteus only does that while a screen reader is running.
 
 Both apps showed all 24 pictures of a second in both films. How the first picture of a film got faster is measured [in proteus-libmpv](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/benchmark/README.md).
 
@@ -50,16 +50,21 @@ Both apps showed all 24 pictures of a second in both films. How the first pictur
 
 ## Scrolling with real input
 
-The table above was measured before Proteus got its own window bar and its own way of scrolling. This compares Proteus before and after that change. The complete home page is scrolled with a wheel (16 steps, one every 0.08 seconds) and with a touchpad (1.2 seconds, two flicks for each start), sent through the desktop like real input. Both versions took turns, with two starts each, so these are rough numbers.
+The apps get the input of a real touchpad and mouse, through a GNOME desktop that nobody sees. [`scroll.c`](scroll.c) keeps three narrow columns of each finished picture just before it goes to the screen. So it shows what you really see, no matter what the browser engine reports. The home page has been loaded for 12 seconds.
 
-| | Before | After |
-|---|---|---|
-| Wheel, pictures a second | 37 (36 and 38) | 57 (54 and 59) |
-| Wheel, 95 % of the pictures come within | 79 ms | 26 ms |
-| Touchpad, pictures a second | 49 (48 to 50) | 56 (52 to 58) |
-| Touchpad, 95 % of the pictures come within | 36 ms | 25 ms |
+- **Page behind your finger:** six strokes of one second, at 900 and 1080 pixels a second. This is the time between the place where the finger is and the same place on the screen, from the finished picture of the window. The desktop and the screen add a little more, the same for both apps.
+- **How uneven the steps are:** how much one step of the page differs from the next one, compared with a whole step. A touchpad reports about a hundred times a second, and a screen shows 60 pictures. In Jellyfin Desktop, a page moves by one report, then by two, then by one. Proteus calculates where the finger is when a picture begins, and sends that just before.
+- **Mouse wheel, pictures a second:** 18 steps, one every 0.05 seconds, and back. In Jellyfin Desktop, the page jumps with each step. In Proteus, it glides.
+- **Mouse wheel, first movement after:** from one step of the wheel until the page has moved.
 
-Shortly after a start, one pause of about 0.1 seconds is still normal, while rows of posters are built and effects are prepared for the graphics chip (0.2 seconds at worst, once in all runs). That was the same before. After that, scrolling runs at 59 to 60 pictures a second.
+What made the difference, compared with version 1.0.0:
+
+- The window could end up preparing each picture one step too early, and then stayed like that. Everything on the screen was 16 ms old. This is how Qt works, so Jellyfin Desktop has that too.
+- The browser engine starts its pictures at fixed times. Movements now arrive just before, and not just after.
+- While a page moves, the pointer is not on it. Otherwise, each poster that passes under it gets its buttons and loses them again.
+- The part of Proteus that spares pages needless work did too much itself: an add-on marks the whole page while it scrolls, and Proteus went through all of it for every picture.
+
+**What is not better:** the first movement after a step of the wheel. The page has to say first which list is under the pointer, and often it is still busy at that moment. That takes about as long in both apps. In the first strokes after a start, single pictures can still be late by 20 to 40 ms, while effects are prepared for the graphics chip.
 
 ## Repeat it
 
@@ -72,12 +77,13 @@ proteus-libmpv/proteus/benchmark/clips.sh "$PWD/profiles/films"
 cp -r ~/.var/app/org.jellyfin.JellyfinDesktop/data/jellyfin-desktop profiles/jellyfin
 cp -r ~/.var/app/io.github.zeysmockingjay.Proteus/data/jellyfin-desktop profiles/proteus
 node proteus/benchmark/run.mjs "$PWD/profiles" 4 > proteus/benchmark/results.jsonl
+python3 proteus/benchmark/scroll.py profiles 4 >> proteus/benchmark/results.jsonl
 python3 proteus/benchmark/graph.py
 rm -r profiles
 ```
 
 For "kept ready", somebody has to close the window of Proteus whenever the program asks for it. So that part only runs with `node proteus/benchmark/run.mjs "$PWD/profiles" 4 reopen >> proteus/benchmark/results.jsonl`, before `graph.py`.
 
-`clips.sh` makes the test films. It needs `ffmpeg` with libx264 and libx265, and takes a few minutes. The measurement itself takes about half an hour. The apps take turns, and the first start of each is not counted. The copies contain your login, so don't leave out the last line. You need `node` 22 or newer and `python3`.
+`clips.sh` makes the test films. It needs `ffmpeg` with libx264 and libx265, and takes a few minutes. The measurement itself takes about half an hour. The apps take turns, and the first start of each is not counted. The copies contain your login, so don't leave out the last line. You need `node` 22 or newer and `python3`. The part with real input also needs GNOME and `org.kde.Sdk//6.11` from Flathub, and takes about six minutes.
 
 The measurements behind the graph on the main page are in [`results.jsonl`](results.jsonl), one line for each start.
