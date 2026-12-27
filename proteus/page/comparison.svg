@@ -3,119 +3,119 @@
 <g transform="translate(0 0)">
 <rect x="0.0" width="322.7" height="196" rx="16" class="c0"/>
 <text x="26.0" y="36" font-size="15" class="c1">Start until your server shows up</text>
-<text x="26.0" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">1.9× faster</text>
+<text x="26.0" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">2.1× faster</text>
 <text x="26.0" y="116" font-size="15" class="c1">Jellyfin Desktop</text>
-<text x="296.7" y="116" font-size="15" text-anchor="end" class="c1">3.7 s</text>
+<text x="296.7" y="116" font-size="15" text-anchor="end" class="c1">3.0 s</text>
 <rect x="26.0" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="26.0" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="26.0" y="154" font-size="15" font-weight="600" class="c5">Proteus</text>
-<text x="296.7" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">1.9 s</text>
+<text x="296.7" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">1.5 s</text>
 <rect x="26.0" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="26.0" y="164" width="140.8" height="4" rx="2" class="c2"/>
+<rect x="26.0" y="164" width="131.4" height="4" rx="2" class="c2"/>
 </g>
 <g transform="translate(0 0)">
 <rect x="338.7" width="322.7" height="196" rx="16" class="c0"/>
 <text x="364.7" y="36" font-size="15" class="c1">Opening it again, kept ready</text>
-<text x="364.7" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">12.2× faster</text>
+<text x="364.7" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">10.0× faster</text>
 <text x="364.7" y="116" font-size="15" class="c1">Jellyfin Desktop</text>
-<text x="635.3" y="116" font-size="15" text-anchor="end" class="c1">3.7 s</text>
+<text x="635.3" y="116" font-size="15" text-anchor="end" class="c1">3.0 s</text>
 <rect x="364.7" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="364.7" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="364.7" y="154" font-size="15" font-weight="600" class="c5">Proteus</text>
 <text x="635.3" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">0.3 s</text>
 <rect x="364.7" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="364.7" y="164" width="22.2" height="4" rx="2" class="c2"/>
+<rect x="364.7" y="164" width="27.1" height="4" rx="2" class="c2"/>
 </g>
 <g transform="translate(0 0)">
 <rect x="677.3" width="322.7" height="196" rx="16" class="c0"/>
-<text x="703.3" y="36" font-size="15" class="c1">Click on a poster until its page is there</text>
-<text x="703.3" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">3.1× faster</text>
+<text x="703.3" y="36" font-size="15" class="c1">Opening a library, with its posters</text>
+<text x="703.3" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">3.5× faster</text>
 <text x="703.3" y="116" font-size="15" class="c1">Jellyfin Desktop</text>
-<text x="974.0" y="116" font-size="15" text-anchor="end" class="c1">0.9 s</text>
+<text x="974.0" y="116" font-size="15" text-anchor="end" class="c1">1.4 s</text>
 <rect x="703.3" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="703.3" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="703.3" y="154" font-size="15" font-weight="600" class="c5">Proteus</text>
-<text x="974.0" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">0.3 s</text>
+<text x="974.0" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">0.4 s</text>
 <rect x="703.3" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="703.3" y="164" width="87.6" height="4" rx="2" class="c2"/>
+<rect x="703.3" y="164" width="78.1" height="4" rx="2" class="c2"/>
 </g>
 <g transform="translate(0 212)">
 <rect x="0.0" width="322.7" height="196" rx="16" class="c0"/>
-<text x="26.0" y="36" font-size="15" class="c1">Play until the player can be used</text>
-<text x="26.0" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">4.3× faster</text>
+<text x="26.0" y="36" font-size="15" class="c1">Click on a poster until its page is there</text>
+<text x="26.0" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">2.9× faster</text>
 <text x="26.0" y="116" font-size="15" class="c1">Jellyfin Desktop</text>
-<text x="296.7" y="116" font-size="15" text-anchor="end" class="c1">2.7 s</text>
+<text x="296.7" y="116" font-size="15" text-anchor="end" class="c1">0.9 s</text>
 <rect x="26.0" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="26.0" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="26.0" y="154" font-size="15" font-weight="600" class="c5">Proteus</text>
-<text x="296.7" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">0.6 s</text>
+<text x="296.7" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">0.3 s</text>
 <rect x="26.0" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="26.0" y="164" width="62.9" height="4" rx="2" class="c2"/>
+<rect x="26.0" y="164" width="92.8" height="4" rx="2" class="c2"/>
 </g>
 <g transform="translate(0 212)">
 <rect x="338.7" width="322.7" height="196" rx="16" class="c0"/>
 <text x="364.7" y="36" font-size="15" class="c1">Play until the film runs</text>
-<text x="364.7" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">3.3× faster</text>
+<text x="364.7" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">4.8× faster</text>
 <text x="364.7" y="116" font-size="15" class="c1">Jellyfin Desktop</text>
-<text x="635.3" y="116" font-size="15" text-anchor="end" class="c1">2.5 s</text>
+<text x="635.3" y="116" font-size="15" text-anchor="end" class="c1">2.6 s</text>
 <rect x="364.7" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="364.7" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="364.7" y="154" font-size="15" font-weight="600" class="c5">Proteus</text>
-<text x="635.3" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">0.8 s</text>
+<text x="635.3" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">0.5 s</text>
 <rect x="364.7" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="364.7" y="164" width="82.6" height="4" rx="2" class="c2"/>
+<rect x="364.7" y="164" width="56.0" height="4" rx="2" class="c2"/>
 </g>
 <g transform="translate(0 212)">
 <rect x="677.3" width="322.7" height="196" rx="16" class="c0"/>
 <text x="703.3" y="36" font-size="15" class="c1">An open home page</text>
-<text x="703.3" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">9.2× less</text>
+<text x="703.3" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">12.2× less</text>
 <text x="703.3" y="116" font-size="15" class="c1">Jellyfin Desktop</text>
-<text x="974.0" y="116" font-size="15" text-anchor="end" class="c1">32 % CPU</text>
+<text x="974.0" y="116" font-size="15" text-anchor="end" class="c1">42 % CPU</text>
 <rect x="703.3" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="703.3" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="703.3" y="154" font-size="15" font-weight="600" class="c5">Proteus</text>
-<text x="974.0" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">4 % CPU</text>
+<text x="974.0" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">3 % CPU</text>
 <rect x="703.3" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="703.3" y="164" width="29.5" height="4" rx="2" class="c2"/>
+<rect x="703.3" y="164" width="22.1" height="4" rx="2" class="c2"/>
 </g>
 <g transform="translate(0 424)">
 <rect x="0.0" width="322.7" height="196" rx="16" class="c0"/>
 <text x="26.0" y="36" font-size="15" class="c1">Playing a film, H.264</text>
-<text x="26.0" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">3.2× less</text>
+<text x="26.0" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">3.4× less</text>
 <text x="26.0" y="116" font-size="15" class="c1">Jellyfin Desktop</text>
-<text x="296.7" y="116" font-size="15" text-anchor="end" class="c1">30 % CPU</text>
+<text x="296.7" y="116" font-size="15" text-anchor="end" class="c1">31 % CPU</text>
 <rect x="26.0" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="26.0" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="26.0" y="154" font-size="15" font-weight="600" class="c5">Proteus</text>
-<text x="296.7" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">10 % CPU</text>
+<text x="296.7" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">9 % CPU</text>
 <rect x="26.0" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="26.0" y="164" width="85.9" height="4" rx="2" class="c2"/>
+<rect x="26.0" y="164" width="79.3" height="4" rx="2" class="c2"/>
 </g>
 <g transform="translate(0 424)">
 <rect x="338.7" width="322.7" height="196" rx="16" class="c0"/>
 <text x="364.7" y="36" font-size="15" class="c1">Playing a film, HEVC with 10 bit</text>
-<text x="364.7" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">19 % less</text>
+<text x="364.7" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">20 % less</text>
 <text x="364.7" y="116" font-size="15" class="c1">Jellyfin Desktop</text>
-<text x="635.3" y="116" font-size="15" text-anchor="end" class="c1">75 % CPU</text>
+<text x="635.3" y="116" font-size="15" text-anchor="end" class="c1">79 % CPU</text>
 <rect x="364.7" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="364.7" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="364.7" y="154" font-size="15" font-weight="600" class="c5">Proteus</text>
-<text x="635.3" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">61 % CPU</text>
+<text x="635.3" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">63 % CPU</text>
 <rect x="364.7" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="364.7" y="164" width="219.5" height="4" rx="2" class="c2"/>
+<rect x="364.7" y="164" width="217.3" height="4" rx="2" class="c2"/>
 </g>
 <g transform="translate(0 424)">
 <rect x="677.3" width="322.7" height="196" rx="16" class="c0"/>
 <text x="703.3" y="36" font-size="15" class="c1">Memory with the home page open</text>
-<text x="703.3" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">17 % less</text>
+<text x="703.3" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">16 % less</text>
 <text x="703.3" y="116" font-size="15" class="c1">Jellyfin Desktop</text>
-<text x="974.0" y="116" font-size="15" text-anchor="end" class="c1">621 MB</text>
+<text x="974.0" y="116" font-size="15" text-anchor="end" class="c1">612 MB</text>
 <rect x="703.3" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="703.3" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="703.3" y="154" font-size="15" font-weight="600" class="c5">Proteus</text>
-<text x="974.0" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">518 MB</text>
+<text x="974.0" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">512 MB</text>
 <rect x="703.3" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="703.3" y="164" width="225.6" height="4" rx="2" class="c2"/>
+<rect x="703.3" y="164" width="226.4" height="4" rx="2" class="c2"/>
 </g>
 <g transform="translate(0 636)">
 <rect x="0.0" width="322.7" height="196" rx="16" class="c0"/>

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Compares Jellyfin Desktop and Proteus: how long they take to start, and what they use while
 // the home page is open and nobody touches it, or while a film plays. See README.md.
-//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|reopen|back|scroll|films|watch] > proteus/benchmark/results.jsonl
+//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|reopen|back|library|scroll|films|watch] > proteus/benchmark/results.jsonl
 // The films are the ones that clips.sh of proteus-libmpv makes, in the folder "films" next to the profiles.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -82,8 +82,8 @@ const evaluate = async expression => {
     } catch { return undefined; }
 };
 
-const open = (name, profile) => spawn('flatpak', ['run', '--nosocket=x11', '--nosocket=fallback-x11', `--filesystem=${profiles}`, APPS[name],
-    '--config-dir', `${profiles}/${profile}`, `--remote-debugging-port=${PORT}`, '--windowed'], { stdio: 'ignore' });
+const open = (name, profile, ...more) => spawn('flatpak', ['run', '--nosocket=x11', '--nosocket=fallback-x11', `--filesystem=${profiles}`, APPS[name],
+    '--config-dir', `${profiles}/${profile}`, `--remote-debugging-port=${PORT}`, '--windowed', ...more], { stdio: 'ignore' });
 // A smaller window is less work, so both apps need the same size. A copied profile remembers its own.
 const sizes = {};
 const sameSize = async app => {
@@ -108,10 +108,11 @@ const close = async app => {
 };
 
 // Until the login form can be used. The profile is empty, so no server has a part in it.
-// The app writes this moment into its log, so asking for it doesn't change the result.
+// The app writes this moment into its log, so asking for it doesn't change the result. Proteus does
+// that only when it is asked to log everything, which costs it a little time.
 const login = async (name, round) => {
     const start = Date.now();
-    const app = open(name, `${name}-empty`);
+    const app = open(name, `${name}-empty`, ...(name === 'proteus' ? ['--log-level=debug'] : []));
     let ready;
     while (!ready) {
         if (Date.now() - start > 20000) {
@@ -236,6 +237,49 @@ const back = async (name, round) => {
     }
     const middle = list => list.sort((a, b) => a - b)[list.length >> 1];
     console.log(JSON.stringify({ app: name, round, back_first_ms: Math.round(middle(first)), back_complete_ms: Math.round(middle(complete)), back_posters: middle(posters) }));
+    await close(app);
+};
+
+// Opens the library of films from the home page: how long until its first posters have their
+// place, and until every poster in the window has its picture
+const library = async (name, round) => {
+    const app = open(name, name);
+    for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
+    await wait(4000);
+    const places = [], pictures = [];
+    for (let i = 0; i < 4; i++) {
+        await evaluate(`window.result = null; (async () => {
+            const films = (await ApiClient.getUserViews()).Items.find(x => x.CollectionType === 'movies');
+            const start = performance.now();
+            location.hash = '#/movies?topParentId=' + films.Id + '&collectionType=movies';
+            const has = card => {
+                const picture = card.querySelector('img');
+                if (picture) return picture.complete && picture.naturalWidth > 0;
+                const box = card.querySelector('.cardImageContainer');
+                return !!box && getComputedStyle(box).backgroundImage.includes('url(');
+            };
+            let first;
+            for (let now = start; now - start < 9000;) {
+                await new Promise(requestAnimationFrame);
+                now = performance.now();
+                const seen = [...document.querySelectorAll('.card')].filter(e => !e.closest('.homePage, .homeSectionsContainer') && e.getClientRects().length)
+                    .filter(e => { const b = e.getBoundingClientRect(); return b.top < innerHeight && b.bottom > 0; });
+                if (seen.length < 5) continue;
+                first ??= now - start;
+                if (seen.every(has)) { window.result = JSON.stringify([first, now - start]); return; }
+            }
+            window.result = JSON.stringify([first ?? 9000, 9000]);
+        })()`);
+        let result;
+        for (let k = 0; k < 110 && !result; k++) result = await evaluate('window.result') || await wait(100);
+        // The first time, the page is not in the memory of the browser yet
+        if (i) for (const [k, list] of [places, pictures].entries()) list.push(JSON.parse(result)[k]);
+        await wait(1500);
+        await evaluate(`location.hash = '#/home'`);
+        await wait(2500);
+    }
+    const middle = list => Math.round(list.sort((a, b) => a - b)[list.length >> 1]);
+    console.log(JSON.stringify({ app: name, round, library_ms: middle(places), library_pictures_ms: middle(pictures) }));
     await close(app);
 };
 
@@ -394,6 +438,9 @@ if (!part || part === 'open') {
 if (part === 'reopen') await reopen();      // Only when asked for, because it needs somebody
 if (!part || part === 'back') {
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await back(name, round);
+}
+if (!part || part === 'library') {
+    for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await library(name, round);
 }
 if (!part || part === 'scroll') {
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await scroll(name, round);

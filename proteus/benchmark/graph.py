@@ -21,8 +21,8 @@ NUMBER = lambda v: f'{v:.0f}'
 CARDS = (
     ('open_ms', 'Start until your server shows up', 'faster', SECONDS),
     ('reopen_ms', 'Opening it again, kept ready', 'faster', SECONDS),
+    ('library_pictures_ms', 'Opening a library, with its posters', 'faster', SECONDS),
     ('film_page_ms', 'Click on a poster until its page is there', 'faster', SECONDS),
-    ('film_controls_ms', 'Play until the player can be used', 'faster', SECONDS),
     ('film_first_picture_ms', 'Play until the film runs', 'faster', SECONDS),
     ('idle_cpu_percent', 'An open home page', 'less', PERCENT),
     ('h264', 'Playing a film, H.264', 'less', PERCENT),
@@ -34,6 +34,8 @@ CARDS = (
 )
 ROWS = (
     ('home_ms', 'Start until the first posters', SECONDS),
+    ('library_ms', 'Opening a library, first posters in place', SECONDS),
+    ('film_controls_ms', 'Play until the player can be used', SECONDS),
     ('start_ms', 'Start until the connect form, without a server', SECONDS),
     ('h264_memory_mb', 'Memory during a film, H.264', MEGABYTES),
     ('hevc10_memory_mb', 'Memory during a film, HEVC with 10 bit', MEGABYTES),
