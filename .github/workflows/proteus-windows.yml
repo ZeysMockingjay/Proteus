@@ -1,0 +1,122 @@
+# Builds Proteus for Windows, installs it, and tests it, updating included (proteus/windows/smoke.mjs).
+# Runs on request, and for tags such as v1.2.0: then the files become a release, which installed
+# copies of Proteus find and load by themselves.
+name: Proteus for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  # Both from the build of Jellyfin Desktop. Newer versions of Qt lose memory: QTBUG-141377
+  MPV_VERSION: "20261108-git-55d3feb45c"
+  QT_VERSION: "6.9.3"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        submodules: recursive
+    - name: The tag has to fit the version
+      if: github.ref_type == 'tag'
+      shell: bash
+      run: test "v$(tr -d '[:space:]' < proteus/VERSION)" = "$GITHUB_REF_NAME"
+    - name: Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: ${{ env.QT_VERSION }}
+        arch: win64_msvc2022_64
+        modules: qtwebengine qtwebchannel qtpositioning
+        cache: true
+    - name: Inno Setup
+      shell: pwsh
+      run: |
+        if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+    - name: libmpv
+      shell: bash
+      run: |
+        mkdir -p build/mpv build/mpv-fallback
+        for arch in x86_64-v3 x86_64; do
+          curl -fsSL --retry 5 -o $arch.7z "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-$arch-$MPV_VERSION.7z/download"
+          7z x -y $arch.7z -o$arch > /dev/null
+        done
+        sha256sum *.7z
+        cp -r x86_64-v3/include x86_64-v3/libmpv-2.dll x86_64-v3/libmpv.dll.a build/mpv/
+        cp x86_64/libmpv-2.dll build/mpv-fallback/
+        cd build/mpv && gendef libmpv-2.dll && mv libmpv-2.def mpv.def
+    - name: Runtime of Visual C++
+      shell: pwsh
+      run: |
+        mkdir deps/vcruntime | Out-Null
+        $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+        $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" | Select-Object -First 1
+        Copy-Item "$crt\*.dll" deps/vcruntime/
+        Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile deps/vc_redist.x64.exe
+        "VS_PATH=$vs" >> $env:GITHUB_ENV
+    - name: Build
+      shell: cmd
+      run: |
+        call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat"
+        cd build
+        set PATH=%PATH%;C:\Program Files (x86)\Inno Setup 6;%CD%\mpv
+        set "QT_ROOT_DIR=%QT_ROOT_DIR:\=/%"
+        lib /def:mpv\mpv.def /out:mpv\libmpv-2.dll.lib /MACHINE:X64 || exit /b 1
+        cmake -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=output -DQTROOT=%QT_ROOT_DIR% -DMPV_INCLUDE_DIR=mpv/include -DMPV_LIBRARY=mpv/libmpv-2.dll -DUSE_STATIC_MPVQT=ON -DBUILD_TESTING=ON .. || exit /b 1
+        ninja || exit /b 1
+        ninja windows_all || exit /b 1
+    - name: Tests of the project
+      shell: cmd
+      run: |
+        cd build
+        set PATH=%QT_ROOT_DIR%\bin;%CD%\mpv;%PATH%
+        set QT_QPA_PLATFORM=offscreen
+        ctest --output-on-failure --timeout 120
+    - name: Install like a person would, and try it
+      shell: pwsh
+      run: |
+        $setup = (Get-ChildItem build/Proteus-*-setup.exe).FullName
+        Start-Process -Wait $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
+        $folder = "$env:LOCALAPPDATA\Programs\Proteus"
+        (Get-ChildItem -Recurse $folder | Measure-Object Length -Sum).Sum / 1MB
+        node proteus/windows/smoke.mjs $folder proteus/windows/test.mkv $setup
+    - name: Pictures and log of the test
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: test
+        path: |
+          pictures
+          ~/AppData/Local/Proteus/logs
+        if-no-files-found: ignore
+        retention-days: 7
+    - name: Files
+      uses: actions/upload-artifact@v7
+      with:
+        name: Proteus-windows
+        path: |
+          build/Proteus-*-setup.exe
+          build/Proteus-*-portable.zip
+        retention-days: 14
+        compression-level: 0
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@v7
+      with:
+        name: Proteus-windows
+    - name: Release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Proteus ${GITHUB_REF_NAME#v}" --generate-notes Proteus-*
