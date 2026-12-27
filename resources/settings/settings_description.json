@@ -182,6 +182,12 @@
         "default": true
       },
       {
+        "value": "glassLook",
+        "display_name": "Glass Look",
+        "help": "Shows Jellyfin in the silver glass style of Proteus. Turn it off to use the theme of your server.",
+        "default": true
+      },
+      {
         "value": "webGpuAcceleration",
         "display_name": "Web Interface GPU Acceleration",
         "help": "Lets the web interface use the graphics card. Turn it off if the web interface shows graphics problems or uses too much memory with your graphics driver. Video playback is not affected. This setting requires an application restart to take effect.",
