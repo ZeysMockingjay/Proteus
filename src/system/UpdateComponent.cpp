@@ -178,11 +178,15 @@ void UpdateComponent::restart()
     qDBusRegisterMetaType<QList<QByteArray>>();
     qDBusRegisterMetaType<QMap<uint, QDBusUnixFileDescriptor>>();
     qDBusRegisterMetaType<QMap<QString, QString>>();
-    auto text = [](const char* s) { return QByteArray(s).append('\0'); };
+    auto text = [](const QByteArray& s) { return s + '\0'; };
+    // With the same options as this time
+    QList<QByteArray> command = { text("sh"), text("-c"), text("sleep 2; exec jellyfin-desktop \"$@\""), text("proteus") };
+    for (const QString& argument : QCoreApplication::arguments().mid(1))
+      command << text(argument.toLocal8Bit());
     const uint LATEST_VERSION = 2;
     QDBusMessage call = QDBusMessage::createMethodCall(PORTAL, PORTAL_PATH, PORTAL, QStringLiteral("Spawn"));
     call << text("/")
-         << QVariant::fromValue(QList<QByteArray>{ text("sh"), text("-c"), text("sleep 2; exec jellyfin-desktop") })
+         << QVariant::fromValue(command)
          << QVariant::fromValue(QMap<uint, QDBusUnixFileDescriptor>())
          << QVariant::fromValue(QMap<QString, QString>()) << LATEST_VERSION << QVariantMap();
     const QDBusMessage answer = QDBusConnection::sessionBus().call(call, QDBus::Block, 5000);

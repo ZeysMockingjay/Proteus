@@ -27,7 +27,7 @@
 .proteusAbout span.version { font-size: 86%; opacity: 0.6; }
 .proteusAbout span.version button { all: unset; cursor: pointer; }
 .proteusAbout span.version button:is(:hover, :focus-visible) { text-decoration: underline; }
-.proteusAbout > .restart { flex: 1 1 100%; margin: 0 !important; }
+.proteusAbout > .restart { flex: 1 1 100%; margin: 0 !important; justify-content: center; text-align: center; }
 .proteusAbout nav { flex: 1 1 340px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .proteusAbout nav button { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0 !important; white-space: nowrap; }
 .proteusAbout svg { flex: none; }

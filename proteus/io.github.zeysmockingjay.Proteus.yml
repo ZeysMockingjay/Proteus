@@ -13,7 +13,9 @@ finish-args:
   - --share=ipc
   - --share=network
   - --device=dri
-  - --device-if=all:!has-input-device
+  # The original also has --device-if=all:!has-input-device, for old versions of Flatpak without
+  # --device=input. With it, Flatpak 1.18 takes every update for one that wants more rights, and
+  # refuses to let Proteus update itself.
   - --device=input
   - --filesystem=/run/udev:ro
   - --talk-name=org.freedesktop.ScreenSaver
