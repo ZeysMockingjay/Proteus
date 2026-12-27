@@ -4,34 +4,43 @@ Compares [Jellyfin Desktop](https://github.com/jellyfin/jellyfin-desktop) with P
 
 ## Results
 
-Jellyfin Desktop 2.0.0 and Proteus, based on its development version of 20 December 2026, on Ubuntu 26.10 and an Intel Core i7-6500U with HD Graphics 520. Measured on 27 December 2026 in 4 rounds, 8 for everything about the start, and 3 for the films, because the charger was unplugged in the fourth.
+Jellyfin Desktop 2.0.0 and Proteus 1.1.1, on Ubuntu 26.10 and an Intel Core i7-6500U with HD Graphics 520. Measured on 27 December 2026 in 4 rounds, 8 for everything about the start, and 3 with five films each for opening films. The touchpad and the mouse wheel were measured with Proteus 1.1.0, which scrolls the same way. While the start with a server and opening again were measured, a browser and a chat program were busy as well. That is why these numbers are higher and vary more. The apps took turns, so both had the same conditions.
 
 | Median (range) | Jellyfin Desktop | Proteus |
 |---|---|---|
-| Start until your server shows up | 3.4 s (3.2 s to 3.7 s) | 2.4 s (2.3 s to 2.6 s) |
-| Opening it again, kept ready | 3.4 s (3.2 s to 3.7 s) | 0.3 s (0.2 s to 0.3 s) |
-| An open home page | 45 % (42 % to 47 %) | 5 % (5 % to 6 %) |
-| Playing a film, H.264 | 33 % (32 % to 33 %) | 10 % (9 % to 10 %) |
-| Playing a film, HEVC with 10 bit | 84 % (84 % to 84 %) | 69 % (69 % to 70 %) |
-| Memory with the home page open | 642 MB (636 MB to 644 MB) | 539 MB (538 MB to 540 MB) |
-| Start until the first posters | 5.8 s (5.6 s to 6.6 s) | 5.0 s (4.6 s to 5.3 s) |
-| Start until the connect form, without a server | 1.3 s (1.3 s to 1.3 s) | 1.1 s (1.1 s to 1.1 s) |
-| Memory during a film, H.264 | 445 MB (444 MB to 445 MB) | 420 MB (417 MB to 421 MB) |
-| Memory during a film, HEVC with 10 bit | 527 MB (525 MB to 527 MB) | 514 MB (511 MB to 516 MB) |
-| Longest pause while scrolling | 189 ms (173 ms to 193 ms) | 104 ms (70 ms to 175 ms) |
-| Pictures a second while scrolling | 40 (39 to 41) | 51 (50 to 52) |
-| Back to the home page, first posters | 164 ms (156 ms to 235 ms) | 194 ms (152 ms to 348 ms) |
-| Back to the home page, all posters | 1.3 s (1.2 s to 1.5 s) | 1.5 s (1.5 s to 1.6 s) |
-| An open home page, without snow | 16 % (15 % to 17 %) | 6 % (5 % to 6 %) |
+| Start until your server shows up | 3.7 s (3.0 s to 5.2 s) | 1.9 s (1.5 s to 2.2 s) |
+| Opening it again, kept ready | 3.7 s (3.0 s to 5.2 s) | 0.3 s (0.3 s to 0.5 s) |
+| Click on a poster until its page is there | 0.9 s (0.8 s to 0.9 s) | 0.3 s (0.3 s to 0.3 s) |
+| Play until the player can be used | 2.7 s (2.6 s to 3.0 s) | 0.6 s (0.6 s to 0.9 s) |
+| Play until the film runs | 2.5 s (2.5 s to 2.7 s) | 0.8 s (0.7 s to 0.9 s) |
+| An open home page | 32 % (30 % to 42 %) | 4 % (3 % to 4 %) |
+| Playing a film, H.264 | 30 % (30 % to 31 %) | 10 % (9 % to 10 %) |
+| Playing a film, HEVC with 10 bit | 75 % (75 % to 76 %) | 61 % (60 % to 62 %) |
+| Memory with the home page open | 621 MB (616 MB to 625 MB) | 518 MB (514 MB to 525 MB) |
+| Touchpad: page behind your finger | 37 ms (36 ms to 40 ms) | 18 ms (14 ms to 22 ms) |
+| Touchpad: how uneven the steps are | 54 % (44 % to 65 %) | 18 % (14 % to 25 %) |
+| Mouse wheel: pictures a second | 19 (19 to 19) | 51 (46 to 54) |
+| Start until the first posters | 5.2 s (5.0 s to 6.2 s) | 4.2 s (4.1 s to 4.6 s) |
+| Start until the connect form, without a server | 1.1 s (1.1 s to 1.2 s) | 1.0 s (0.9 s to 1.1 s) |
+| Memory during a film, H.264 | 418 MB (417 MB to 418 MB) | 402 MB (401 MB to 403 MB) |
+| Memory during a film, HEVC with 10 bit | 494 MB (490 MB to 500 MB) | 501 MB (495 MB to 502 MB) |
+| Mouse wheel, first movement after | 57 ms (54 ms to 58 ms) | 59 ms (53 ms to 64 ms) |
+| Touchpad, pictures a second | 57 (57 to 59) | 59 (58 to 59) |
+| Touchpad, longest pause | 39 ms (34 ms to 101 ms) | 35 ms (32 ms to 41 ms) |
+| Longest pause while scrolling and loading | 167 ms (164 ms to 170 ms) | 44 ms (42 ms to 48 ms) |
+| Pictures a second while scrolling and loading | 49 (45 to 49) | 60 (60 to 60) |
+| Back to the home page, first posters | 154 ms (141 ms to 182 ms) | 186 ms (163 ms to 340 ms) |
+| Back to the home page, all posters | 1.0 s (1.0 s to 1.0 s) | 0.9 s (0.8 s to 1.0 s) |
+| An open home page, without snow | 12 % (11 % to 14 %) | 5 % (5 % to 5 %) |
 
 Median, and the lowest and highest value in brackets.
 
 ## What the numbers mean
 
-100 % is one processor core. This laptop has two, which can do two things each.
+100 % is one processor core. This laptop has two, which can do two things each. Both apps get the same window: the whole screen (1920 × 1080) for everything with a server and for scrolling, and 1280 × 720 for the rest.
 
 - **Start until your server shows up:** from the start command until the page of the server is drawn for the first time, signed in. The browser engine notes that moment itself. Proteus loads the saved server at once, while Jellyfin Desktop asks it two questions first. This number and the next one depend on the server and the network, but both apps used the same ones, in turns.
-- **Opening it again, kept ready:** the setting *Keep Proteus Ready* is on, and the window was closed 8 seconds before. This is the time from the start command until the page is drawn again. Proteus slept in the meantime, with 0.1 % of a processor core and about 550 MB of memory. Jellyfin Desktop has no such setting on Linux, so its number is the normal start.
+- **Opening it again, kept ready:** the setting *Keep Proteus Ready* is on, and the window was closed 8 seconds before. This is the time from the start command until the page is drawn again. Proteus slept in the meantime, with 0.1 % of a processor core and about as much memory as before. Jellyfin Desktop has no such setting on Linux, so its number is the normal start.
 - **Opening a film:** like a person would. The pointer goes to a poster on the home page and rests there for less than a second, then clicks. Two seconds later, it clicks *Play*. Each round opens five films of the server, and the middle one counts. Both apps open the same films, and the server is never told about it, so nothing is marked as watched.
   - *Its page is there* when the title and the *Play* button can be seen. Proteus asks for them while the pointer rests on the poster. Jellyfin Desktop asks after the click.
   - *The player can be used* when its controls can be seen. Jellyfin Desktop shows them after the film has started. Proteus shows them at once, so you can go back or change something while the film is still loading.
@@ -41,12 +50,12 @@ Median, and the lowest and highest value in brackets.
 - **An open home page:** on the test server, the add-on [KefinTweaks](https://github.com/ranaldsgift/KefinTweaks) lets it snow on that page in December. Proteus doesn't load the snow, and that is where most of the difference comes from. The line "without snow" shows both apps after the snow was stopped. What is left is the picture behind the page, which changes every ten seconds. Proteus needs less for it: the change is drawn in ten steps instead of about fifty, and a blur behind the progress bars that nobody can see is left out.
 - **Start until the connect form:** the same without a server, with an empty profile.
 - **Memory:** of the app and everything it starts, including the pages, with shared memory counted once. Program files that are in memory count in full, even if another app uses the same ones at the moment. (Before version 1.0.0, they were divided between the apps, so those numbers were lower for both.) The home page is open and has been left alone for 14 seconds. Proteus cleans up after 5 seconds without a click or a key. During a film, it is measured without a server, so only the player counts.
-- **Back to the home page:** from the search, until the first posters are there, and until all 207 are. Most of them are far below the visible part.
+- **Back to the home page:** from the search, until the first posters are there, and until the page has all posters it starts with. `back_posters` in the results is their number. Most of them are below the visible part.
 - **Longest pause while scrolling and loading:** the page goes to the search and back to the home page, and is scrolled while the posters come in. This is the longest time without a new picture. In a Flatpak, Qt always prepares the page for screen readers, which takes up to a tenth of a second at a time. Proteus only does that while a screen reader is running.
 
 Both apps showed all 24 pictures of a second in both films. How the first picture of a film got faster is measured [in proteus-libmpv](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/benchmark/README.md).
 
-**What is not better:** going back to the home page. The first posters are there after about 0.2 seconds in both apps, but until all of them are, Proteus takes 1.5 seconds and Jellyfin Desktop 1.3. The glass makes that page a little more work.
+**What is not better:** when you go back to the home page, the first posters are there after 0.19 seconds, and after 0.15 in Jellyfin Desktop. Until the page has all of them, it takes about as long in both apps. And a 10 bit film needs as much memory as before.
 
 ## Scrolling with real input
 
@@ -68,7 +77,7 @@ What made the difference, compared with version 1.0.0:
 
 ## Repeat it
 
-Both apps have to be installed and signed in. Close them, close other programs, plug in your laptop, and copy the two profiles, so that your own ones are not touched:
+Both apps have to be installed and signed in. Maximize both windows, then close them, close other programs, plug in your laptop, and copy the two profiles, so that your own ones are not touched:
 
 ```sh
 mkdir -m 700 profiles

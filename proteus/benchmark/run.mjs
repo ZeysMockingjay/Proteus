@@ -84,7 +84,23 @@ const evaluate = async expression => {
 
 const open = (name, profile) => spawn('flatpak', ['run', '--nosocket=x11', '--nosocket=fallback-x11', `--filesystem=${profiles}`, APPS[name],
     '--config-dir', `${profiles}/${profile}`, `--remote-debugging-port=${PORT}`, '--windowed'], { stdio: 'ignore' });
+// A smaller window is less work, so both apps need the same size. A copied profile remembers its own.
+const sizes = {};
+const sameSize = async app => {
+    const [, name, empty] = /(jellyfin|proteus)(-empty)?$/.exec(app.spawnargs[app.spawnargs.indexOf('--config-dir') + 1]);
+    const size = JSON.parse(await evaluate('JSON.stringify([innerWidth, innerHeight])') || 'null');
+    if (!size) return;
+    const all = sizes[empty || 'server'] ||= {};
+    all[name] ||= size;
+    for (const other of Object.values(all)) {
+        if (size.every((length, i) => Math.abs(length - other[i]) <= 40)) continue;
+        await evaluate('window.api.system.exit()');
+        throw new Error(`The windows have different sizes: ${JSON.stringify(all)}, now ${size} in ${name}. Maximize both, close them, and start again.`);
+    }
+    if (process.env.SIZES) console.error(name + (empty || ''), size.join(' x '));
+};
 const close = async app => {
+    await sameSize(app);
     const gone = new Promise(r => app.on('exit', r));
     await evaluate('window.api.system.exit()');
     await Promise.race([gone, wait(5000)]);
@@ -194,7 +210,7 @@ const back = async (name, round) => {
     const app = open(name, name);
     for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
     await wait(5000);
-    const first = [], complete = [];
+    const first = [], complete = [], posters = [];
     for (let i = 0; i < 5; i++) {
         await evaluate(`window.result = null; (async () => {
             location.hash = '/search';
@@ -211,15 +227,15 @@ const back = async (name, round) => {
                 last = now - start;
                 cards = count;
             }
-            window.result = JSON.stringify([first, last]);
+            window.result = JSON.stringify([first, last, cards]);
         })()`);
         await wait(5400);
         let result;
         for (let k = 0; k < 40 && !result; k++) result = await evaluate('window.result') || await wait(100);
-        if (i) for (const [k, list] of [first, complete].entries()) list.push(JSON.parse(result)[k]);
+        if (i) for (const [k, list] of [first, complete, posters].entries()) list.push(JSON.parse(result)[k]);
     }
     const middle = list => list.sort((a, b) => a - b)[list.length >> 1];
-    console.log(JSON.stringify({ app: name, round, back_first_ms: Math.round(middle(first)), back_complete_ms: Math.round(middle(complete)) }));
+    console.log(JSON.stringify({ app: name, round, back_first_ms: Math.round(middle(first)), back_complete_ms: Math.round(middle(complete)), back_posters: middle(posters) }));
     await close(app);
 };
 
