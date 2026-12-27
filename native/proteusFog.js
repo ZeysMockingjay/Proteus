@@ -420,7 +420,8 @@ void main() {
         canvas.style.cssText = `position:absolute;pointer-events:none;left:${(200 - half) / 4}%;top:${(135 - half) / 3.46}%;` +
             `width:${half / 2}%;height:${half * 2 / 3.46}%`;
         logo.append(canvas);
-        // The drawing below has its own glow. It gives way to the real one.
+        // The drawing below has its own glow. It gives way to the real one, but the name under the
+        // blade stays.
         const drawing = logo.querySelector('img');
 
         const still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -472,7 +473,7 @@ void main() {
             gl.uniform1f(at.power, power);
             gl.uniform1f(at.pixel, 2 * REACH / canvas.width);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
-            if (drawing) drawing.style.opacity = 1 - Math.min(1, power * 1.05);
+            if (drawing) drawing.style.maskImage = `linear-gradient(rgb(0 0 0 / ${1 - Math.min(1, power * 1.05)}) 72%, #000 78%)`;
             turn++;
         };
 
@@ -534,7 +535,7 @@ void main() {
             sizes.disconnect();
             document.removeEventListener('pointermove', onMove);
             canvas.remove();
-            if (drawing) drawing.style.opacity = '';
+            if (drawing) drawing.style.maskImage = '';
             gl.getExtension('WEBGL_lose_context')?.loseContext();
         };
         canvas.addEventListener('webglcontextlost', stop, { once: true });
