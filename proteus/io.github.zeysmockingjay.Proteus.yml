@@ -87,16 +87,61 @@ modules:
               - /share/icons
               - /share/zsh
             sources:
-              - type: archive
-                url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
-                sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
-                x-checker-data:
-                  type: anitya
-                  project-id: 5348
-                  stable-only: true
-                  url-template: https://github.com/mpv-player/mpv/archive/refs/tags/v$version.tar.gz
+              # mpv 0.42 with changes for Proteus. The page of that project lists them.
+              - type: git
+                url: https://github.com/ZeysMockingjay/proteus-libmpv.git
+                commit: 3b28ec76883b56bacb25376bccb297c61f1ac044
 
             modules:
+              # A faster version of ffmpeg, made for Deckard Player. It is only used for
+              # playback; the web interface keeps the one of the KDE runtime. The options
+              # are the ones of that runtime, so that no format or filter is missing.
+              - name: ffmpeg
+                config-opts:
+                  - --disable-static
+                  - --enable-shared
+                  - --disable-doc
+                  - --disable-programs
+                  - --disable-debug
+                  - --enable-gpl
+                  - --enable-gcrypt
+                  - --enable-gnutls
+                  - --enable-ladspa
+                  - --enable-lcms2
+                  - --enable-libaom
+                  - --enable-libdav1d
+                  - --enable-libfontconfig
+                  - --enable-libfreetype
+                  - --enable-libfribidi
+                  - --enable-libharfbuzz
+                  - --enable-libjxl
+                  - --enable-libmysofa
+                  - --enable-libopenjpeg
+                  - --enable-libopus
+                  - --enable-libpulse
+                  - --enable-librsvg
+                  - --enable-libspeex
+                  - --enable-libtheora
+                  - --enable-libv4l2
+                  - --enable-libvorbis
+                  - --enable-libvpx
+                  - --enable-libwebp
+                  - --enable-libxml2
+                  - --enable-libxcb
+                  - --enable-ffnvcodec
+                  - --enable-libdrm
+                  - --enable-vaapi
+                  - --enable-vdpau
+                  - --enable-vulkan
+                cleanup:
+                  - /include
+                  - /lib/pkgconfig
+                  - /share/ffmpeg
+                sources:
+                  - type: git
+                    url: https://github.com/timsoret/deckard-ffmpeg.git
+                    commit: acbbb1c5a56841a1502c4b39ee23031994c9368f
+
               - name: luajit
                 no-autogen: true
                 make-args:
