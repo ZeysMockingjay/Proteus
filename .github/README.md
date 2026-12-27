@@ -24,9 +24,9 @@ Every feature of the original, in silver and glass.
 ## Features
 
 - **Quick:** goes straight to your server, and has the first posters on screen sooner
-- **Light:** needs less memory and less power, and cleans up after itself while you are away
+- **Light:** needs less memory and less of your processor, and cleans up after itself while you are away
 - **Its own engine:** [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
-- **Plays more formats directly** than a browser, so your server has to convert less. With hardware decoding without detours, and audio passthrough
+- **Plays more formats directly** than a browser, so your server has to convert less. Films go straight to your graphics chip, and sound straight to your receiver if you like
 - **One glass design** for every page, from the posters to the settings and the player controls
 - **Works with your server:** its theme and its add-ons stay. Only seasonal pictures and snow are left out
 - Installs next to Jellyfin Desktop, and can take over its login
@@ -42,9 +42,9 @@ Every feature of the original, in silver and glass.
 
 ## Compared with Jellyfin Desktop
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../proteus/page/comparison-dark.svg" /><img src="../proteus/page/comparison-light.svg" alt="Playing an H.264 film uses 31 % of a processor core in Jellyfin Desktop and 13 % in Proteus. A 10 bit HEVC film uses 82 % and 66 %. With an open home page, it is 44 % and 9 %." width="1000" /></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../proteus/page/comparison-dark.svg" /><img src="../proteus/page/comparison-light.svg" alt="From the start until your server shows up, it takes 3.8 seconds in Jellyfin Desktop and 3.0 in Proteus. Memory with the home page open is 638 and 546 MB. The longest pause while scrolling is 184 and 83 milliseconds. Playing an H.264 film uses 31 % of a processor core and 14 %. A 10 bit HEVC film uses 77 % and 62 %. With an open home page, it is 41 % and 8 %." width="1000" /></picture>
 
-<sub>Measured with the default settings on a laptop from 2016, where 10 bit films are decoded by the processor. The home page was measured in December, on a server whose KefinTweaks add-on lets it snow. Proteus leaves the snow out. Both start in 1.2 seconds and need about the same memory. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
+<sub>Measured with the default settings on a laptop from 2016, where 10 bit films are decoded by the processor. The home page was measured in December, on a server whose KefinTweaks add-on lets it snow. Proteus leaves the snow out. Without it, the open page is 12 % and 8 %. Building the whole home page again takes a little longer in Proteus. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
 
 ## Installation
 

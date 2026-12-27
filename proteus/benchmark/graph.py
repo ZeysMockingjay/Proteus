@@ -26,7 +26,8 @@ CARDS = (
 ROWS = (
     ('home_ms', 'Start until the first posters', SECONDS),
     ('start_ms', 'Start until the connect form, without a server', SECONDS),
-    ('film_memory_mb', 'Memory during a film', MEGABYTES),
+    ('h264_memory_mb', 'Memory during a film, H.264', MEGABYTES),
+    ('hevc10_memory_mb', 'Memory during a film, HEVC with 10 bit', MEGABYTES),
     ('scroll_pictures_per_second', 'Pictures a second while scrolling', lambda v: f'{v:.0f}'),
     ('idle_without_snow_cpu_percent', 'An open home page, without snow', PERCENT),
 )
@@ -76,6 +77,7 @@ results = [json.loads(line) for line in (HERE / 'results.jsonl').read_text().spl
 for result in results:
     if 'film' in result:
         result[result['film']] = result['film_cpu_percent']
+        result[result['film'] + '_memory_mb'] = result['film_memory_mb']
 content = []
 print('| Median (range) | Jellyfin Desktop | Proteus |\n|---|---|---|')
 for key, label, word, show in CARDS:
