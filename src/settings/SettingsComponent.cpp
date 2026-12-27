@@ -25,6 +25,8 @@ SettingsComponent::SettingsComponent(QObject *parent) : ComponentBase(parent), m
   {
     if (section == SETTINGS_SECTION_MAIN && values.contains("enableWindowsTrayIcon"))
       emit windowsTrayIconChanged();
+    if (section == SETTINGS_SECTION_MAIN && values.contains("keepReady"))
+      emit keepReadyChanged();
   });
 }
 
@@ -826,6 +828,12 @@ bool SettingsComponent::allowBrowserZoom()
 bool SettingsComponent::enableWindowsTrayIcon()
 {
   return SettingsComponent::Get().value(SETTINGS_SECTION_MAIN, "enableWindowsTrayIcon").toBool();
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
+bool SettingsComponent::keepReady()
+{
+  return SettingsComponent::Get().value(SETTINGS_SECTION_MAIN, "keepReady").toBool();
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////

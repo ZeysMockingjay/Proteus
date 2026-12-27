@@ -49,6 +49,15 @@
 #include "SignalManager.h"
 #endif
 
+#ifdef Q_OS_LINUX
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <cstring>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+#endif
+
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
@@ -245,6 +254,35 @@ private:
   QByteArray m_desktop;
   bool m_active;
 };
+
+/////////////////////////////////////////////////////////////////////////////////////////
+// If this profile is already open, its window comes to the front and this program is done.
+// UniqueApplication below does the same, but only after Qt WebEngine has started, which takes
+// more than half a second.
+static bool askRunningProteus()
+{
+  const QByteArray path = QFile::encodeName(Paths::socketName(SOCKET_NAME));
+  sockaddr_un address{};
+  address.sun_family = AF_UNIX;
+  if (path.size() >= static_cast<qsizetype>(sizeof(address.sun_path)))
+    return false;
+  std::memcpy(address.sun_path, path.constData(), path.size());
+
+  const int socket = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  if (socket < 0)
+    return false;
+
+  QJsonObject message{ { "command", "appStart" } };
+  const QString token = qEnvironmentVariable("XDG_ACTIVATION_TOKEN");
+  if (!token.isEmpty())
+    message.insert("token", token);
+  const QByteArray text = QJsonDocument(message).toJson(QJsonDocument::Compact) + "\r\n";
+
+  const bool told = ::connect(socket, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0
+    && ::send(socket, text.constData(), text.size(), MSG_NOSIGNAL) == text.size();
+  ::close(socket);
+  return told;
+}
 
 /////////////////////////////////////////////////////////////////////////////////////////
 // Everything here is drawn with OpenGL. Qt WebEngine still loads the Vulkan drivers of all
@@ -507,6 +545,11 @@ int main(int argc, char *argv[])
     }
 
     ProfileManager::Get().setActiveProfile(*activeProfile);
+
+#ifdef Q_OS_LINUX
+    if (askRunningProteus())
+      return EXIT_SUCCESS;
+#endif
 
     // Now everything else - all paths are profile-specific from here on
     QString logLevel = parser.value("log-level");

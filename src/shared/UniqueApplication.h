@@ -30,7 +30,13 @@ public:
     {
       QVariantMap map = message.toMap();
       if (map.contains("command") && map.value("command").toString() == "appStart")
+      {
+        // Lets the window come to the front, see askRunningProteus in main.cpp. Qt reads it.
+        const QByteArray token = map.value("token").toString().toUtf8();
+        if (!token.isEmpty())
+          qputenv("XDG_ACTIVATION_TOKEN", token);
         emit otherApplicationStarted();
+      }
     });
 
     if (!m_server->listen())

@@ -134,6 +134,10 @@ void PlayerComponent::initializeMpv()
   // Disable ytdl
   m_mpv->setProperty( "ytdl", false);
 
+  // Looks for the index of a film and for new places in it over a second connection, while
+  // the first one goes on. Only proteus-libmpv knows this option.
+  m_mpv->setProperty( "curl-second-connection", true);
+
   // By default libmpv asks for a redraw ahead of each frame and then blocks
   // mpv_render_context_render() until the frame is due (see render.h). The
   // render call runs on the Qt render thread, which is the GUI thread with the

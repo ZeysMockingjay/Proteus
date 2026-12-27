@@ -75,6 +75,9 @@ public:
   Q_INVOKABLE void reportPage(const QString& stage) { emit pageReported(stage); }
   Q_SIGNAL void pageReported(QString stage);
 
+  // Tells the desktop that this app stays open without a window, before it wonders about it
+  Q_INVOKABLE void announceBackground();
+
   Q_INVOKABLE QString getCapabilitiesString();
   Q_SIGNAL void capabilitiesChanged(const QString& capabilities);
   Q_SIGNAL void userInfoChanged();

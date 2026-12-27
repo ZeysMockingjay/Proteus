@@ -144,6 +144,45 @@ Window
       // Minimize to tray on close.
       close.accepted = false
       mainWindow.hide()
+    } else if (keepReady) {
+      close.accepted = false
+      asleepSince = Date.now()
+      asleep = true
+      components.player.stop()
+      mainWindow.hide()
+      components.system.announceBackground()
+      sleepTimer.restart()
+    }
+  }
+
+  // "Keep Proteus Ready" in the client settings: closing the window puts the page to sleep
+  // instead of ending the program. Starting Proteus again shows the same window (see
+  // askRunningProteus in main.cpp). "Exit" in the menu and Ctrl+Q still end it. Without the
+  // web client there is nothing worth keeping.
+  readonly property bool keepReady: components.system.isLinux && splash.done && !errorLabel.visible
+                                    && !quickStart && components.settings.keepReady
+  property bool asleep: false
+  property double asleepSince: 0
+
+  onVisibleChanged: {
+    if (!visible || !asleep)
+      return
+    asleep = false
+    sleepTimer.stop()
+    web.lifecycleState = WebEngineView.LifecycleState.Active
+    web.visible = true
+    web.forceActiveFocus()
+    if (Date.now() - asleepSince > 15 * 60 * 1000)
+      web.runJavaScript("window.proteusWokeUp?.()")
+  }
+
+  // The page first tells the server where the film stopped. Asleep, it runs no scripts at all.
+  Timer {
+    id: sleepTimer
+    interval: 5000
+    onTriggered: {
+      web.visible = false
+      web.lifecycleState = WebEngineView.LifecycleState.Frozen
     }
   }
 

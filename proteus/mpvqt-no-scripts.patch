@@ -1,0 +1,15 @@
+--- a/src/mpvcontroller.cpp
++++ b/src/mpvcontroller.cpp
+@@ -200,6 +200,12 @@
+     if (d_ptr->m_mpv == nullptr) {
+         qFatal("could not create mpv context");
+     }
++    // The menus and consoles of mpv itself. Proteus never shows them, but each one is a
++    // script with its own thread. They can still be turned on later.
++    for (const char *script : {"load-stats-overlay", "load-console", "load-commands", "load-select",
++                               "load-positioning", "load-context-menu", "load-auto-profiles"}) {
++        mpv_set_option_string(d_ptr->m_mpv, script, "no");
++    }
+     if (mpv_initialize(d_ptr->m_mpv) < 0) {
+         qFatal("could not initialize mpv context");
+     }

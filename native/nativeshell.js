@@ -245,6 +245,22 @@ if (settingsDescriptionsFromStorage) {
 jmpInfo.settingsDescriptionsUpdate = [];
 jmpInfo.settingsUpdate = [];
 window.apiPromise = createApi();
+
+// Called when the window was closed for a while ("Keep Proteus Ready"): the home page may show
+// what was new back then. Jellyfin only builds it again after another page was there, so this
+// takes a quick look at the search. The way back stays as it was.
+window.proteusWokeUp = () => {
+    if (!/^#\/(home|home\.html)?(\?|$)/.test(location.hash)) return;
+    let timer = 0;
+    const goHome = () => {
+        document.removeEventListener('viewshow', goHome);
+        clearTimeout(timer);
+        if (location.hash === '#/search') location.replace('#/home');
+    };
+    document.addEventListener('viewshow', goHome);
+    timer = setTimeout(goHome, 1500);
+    location.replace('#/search');
+};
 window.initCompleted = new Promise(async (resolve) => {
     window.api = await window.apiPromise;
     window.api.system.reportPage('started');

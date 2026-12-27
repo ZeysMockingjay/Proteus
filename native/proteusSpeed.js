@@ -11,6 +11,66 @@
 (() => {
     if (window.jmpInfo.settings.main.fasterPages === false || !/^https?:$/.test(location.protocol)) return;
 
+    // ---- Patient watchers ----
+
+    // Add-ons watch the whole page, and many of them search all of it again after each change.
+    // While a page is built, that happens thousands of times. The first change still reaches
+    // them right away, so a menu gets its extra entries as it opens. After that they get the
+    // changes in bundles, until the page has been quiet for a moment.
+    const Watcher = window.MutationObserver;
+    const AT_ONCE = 1, BUNDLE = 200, QUIET = 300;
+    const isAddOn = line => /https?:/.test(line) && !/\/web\/[^\s:?]+\.js/.test(line);
+    window.MutationObserver = class MutationObserver extends Watcher {
+        #callback = null;
+        #watchesAll = false;
+        #records = [];
+        #timer = 0;
+        #left = AT_ONCE;
+        #seen = 0;
+        #given = 0;
+
+        constructor(callback) {
+            const addOn = typeof callback === 'function' && isAddOn((new Error().stack || '').split('\n')[2] || '');
+            super(addOn ? records => this.#take(records) : callback);
+            if (addOn) this.#callback = callback;
+        }
+        observe(target, options) {
+            super.observe(target, options);
+            if (options?.subtree && (target === document || target === document.documentElement || target === document.body)) this.#watchesAll = true;
+        }
+        disconnect() {
+            super.disconnect();
+            this.#watchesAll = false;
+            this.takeRecords();
+        }
+        takeRecords() {
+            const records = this.#records.concat(super.takeRecords());
+            this.#records = [];
+            clearTimeout(this.#timer);
+            this.#timer = 0;
+            return records;
+        }
+        #take(records) {
+            if (!this.#watchesAll) return this.#callback(records, this);
+            const now = performance.now();
+            if (now - this.#seen > QUIET) this.#left = AT_ONCE;
+            this.#seen = now;
+            this.#records = this.#records.length ? this.#records.concat(records) : records;
+            if (this.#timer) return;
+            if (this.#left > 0) {
+                this.#left--;
+                this.#give();
+            } else this.#timer = setTimeout(() => this.#give(), Math.max(0, this.#given + BUNDLE - now));
+        }
+        #give() {
+            this.#timer = 0;
+            this.#given = performance.now();
+            const records = this.#records;
+            this.#records = [];
+            if (records.length) this.#callback(records, this);
+        }
+    };
+
     // ---- Reading selectors ----
 
     // The index after the bracket that opens at i
@@ -62,30 +122,72 @@
     const markFor = (anchor, inner) => {
         const key = anchor + ' ' + inner;
         if (!marks.has(key)) {
-            // Nothing is outside of the root, so there it can do without the slower ":scope"
-            const question = cut(inner, ',').map(s => s.replace(/^,/, '').trim())
-                .map(s => anchor === 'html' && !/^[>+~]/.test(s) ? s : ':scope ' + s).join(',');
-            document.createElement('i').querySelector(question);    // Throws if it can not be asked
-            marks.set(key, { anchor, question, name: 'data-proteus-has-' + marks.size });
+            const question = cut(inner, ',').map(s => `${anchor} ${s.replace(/^,/, '').trim()}`).join(',');
+            document.createElement('i').matches(question);    // Throws if it can not be asked
+            marks.set(key, { anchor, question, name: 'data-proteus-has-' + marks.size, near: isNear(question), styles: /\[(style|hidden)/.test(question), hit: null, fresh: true });
             update();
         }
         return marks.get(key).name;
     };
 
-    let waiting = 0;
-    const update = () => {
-        waiting = 0;
-        for (const { anchor, question, name } of marks.values()) {
-            const element = find(anchor);
-            if (element) element.toggleAttribute(name, !!element.querySelector(question));
-        }
-        for (const [parents, inside] of places) {
-            for (const parent of document.querySelectorAll(parents)) {
-                for (const element of inside ? parent.querySelectorAll('*') : parent.children) {
-                    if (!element.hasAttribute(PLACE)) element.setAttribute(PLACE, '');
-                }
+    // Whether an element can only start to fit because of itself or something it is in
+    const isNear = selector => !/[+~](?!=)|:(empty|first-|last-|only-|nth-)/.test(selector);
+
+    // Elements that were added or changed since the last picture
+    const added = new Set(), changed = new Set(), styled = new Set();
+    let waiting = 0, tooMany = false;
+    const search = (place, question) => place.matches(question) ? place : place.querySelector(question);
+    const searchNew = ({ question, styles }) => {
+        for (const list of styles ? [added, changed, styled] : [added, changed]) {
+            for (const place of list) {
+                const hit = place.isConnected && search(place, question);
+                if (hit) return hit;
             }
         }
+        return null;
+    };
+    const markPlace = element => { if (!element.hasAttribute(PLACE)) element.setAttribute(PLACE, ''); };
+    const markInside = (parent, inside) => {
+        for (const element of inside ? parent.querySelectorAll('*') : parent.children) markPlace(element);
+    };
+    const update = () => {
+        waiting = 0;
+        const many = tooMany || added.size + changed.size > 400;
+        tooMany = false;
+        for (const mark of marks.values()) {
+            const { anchor, question, name, near } = mark;
+            // What fitted before mostly still does. If nothing did, only something new can.
+            if (!mark.hit?.isConnected || !mark.hit.matches(question)) {
+                mark.hit = mark.hit || mark.fresh || many || !near ? document.querySelector(question) : searchNew(mark);
+                mark.fresh = false;
+            }
+            find(anchor)?.toggleAttribute(name, !!mark.hit);
+        }
+        for (const [parents, place] of places) {
+            if (place.fresh || many || !place.near) {
+                place.fresh = false;
+                for (const parent of document.querySelectorAll(parents)) markInside(parent, place.inside);
+                continue;
+            }
+            for (const element of added) {
+                if (!element.isConnected) continue;
+                const parent = place.inside ? element.parentElement?.closest(parents) : element.parentElement?.matches(parents);
+                if (parent) markPlace(element);
+                if (parent && place.inside) markInside(element, true);
+                else {
+                    if (element.matches(parents)) markInside(element, place.inside);
+                    for (const found of element.querySelectorAll(parents)) markInside(found, place.inside);
+                }
+            }
+            for (const element of changed) {
+                if (!element.isConnected) continue;
+                if (element.matches(parents)) markInside(element, place.inside);
+                for (const found of element.querySelectorAll(parents)) markInside(found, place.inside);
+            }
+        }
+        added.clear();
+        changed.clear();
+        styled.clear();
     };
 
     // The watcher notices elements, classes, ids and styles. Whatever else a rule asks for
@@ -179,7 +281,10 @@
         const parents = without(write(steps.slice(0, i)), /:(not|has)\(/).trim();
         if (!parents || /::|[>+~]$|[>+~]\s+[>+~]/.test(parents)) return part;
         document.createElement('i').querySelector(parents);
-        places.set(parents, places.get(parents) || steps[i].combinator === ' ');
+        const place = places.get(parents) || { inside: false, near: isNear(parents) };
+        place.inside ||= steps[i].combinator === ' ';
+        place.fresh = true;
+        places.set(parents, place);
         // The browser would go by the tag if it saw one, so an unknown one stands in for its weight
         steps[last].compound = steps[last].compound.replace(/^(\*|[\w-]*)/, tag => /\w/.test(tag)
             ? `:is(:where(${tag}[${PLACE}]),proteus-none)` : `${tag}:where([${PLACE}])`);
@@ -307,14 +412,22 @@
     // ---- Keeping up with the page ----
 
     const isStyle = node => node.nodeName === 'STYLE' || node.nodeName === 'LINK';
-    new MutationObserver(records => {
+    new Watcher(records => {
         let styles = false;
-        for (const { type, target, addedNodes, removedNodes } of records) {
+        for (const { type, target, attributeName, addedNodes, removedNodes } of records) {
+            if (type === 'attributes') (attributeName === 'class' || attributeName === 'id' ? changed : styled).add(target);
+            else for (const node of addedNodes) if (node.nodeType === 1) added.add(node);
             if (type === 'childList' && (target.nodeName === 'STYLE' || [...addedNodes].some(isStyle) || [...removedNodes].some(isStyle))) styles = true;
             if (type === 'attributes' && target === document.documentElement) tvRules.forEach(r => {
                 const want = isTv() ? r.text : r.rest;
                 if (r.shown !== want) r.rule.selectorText = r.shown = want;
             });
+        }
+        if (added.size + changed.size + styled.size > 2000) {   // No pictures are drawn while the window is hidden
+            tooMany = true;
+            added.clear();
+            changed.clear();
+            styled.clear();
         }
         if (styles) readAll();
         if (!waiting) waiting = requestAnimationFrame(() => {
@@ -323,6 +436,14 @@
         });
     }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'id', 'style', 'hidden'] });
     document.addEventListener('load', e => { if (e.target.nodeName === 'LINK') readAll(); }, true);
+
+    // ---- Background picture ----
+
+    // It changes every ten seconds, mostly covered by a dark layer. Ten steps look the same as
+    // fifty, but each one is a picture of the whole window.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('.backdropImageFadeIn { animation-timing-function: steps(10, end) !important; }');
+    document.adoptedStyleSheets.push(sheet);
 
     // ---- Scrolling ----
 

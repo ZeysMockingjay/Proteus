@@ -32,6 +32,7 @@ class SettingsComponent : public ComponentBase
 {
   Q_OBJECT
   Q_PROPERTY(bool windowsTrayIcon READ enableWindowsTrayIcon NOTIFY windowsTrayIconChanged)
+  Q_PROPERTY(bool keepReady READ keepReady NOTIFY keepReadyChanged)
   DEFINE_SINGLETON(SettingsComponent);
 
 public:
@@ -93,6 +94,8 @@ public:
 
   // Windows system tray icon enabled/disabled.
   Q_SIGNAL void windowsTrayIconChanged();
+  bool keepReady();
+  Q_SIGNAL void keepReadyChanged();
 
   // A hack to load a value from the config file at very early init time, before
   // the SettingsComponent is created.

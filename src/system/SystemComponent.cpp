@@ -21,6 +21,11 @@
 #include <QPointer>
 #include <QVariant>
 #include <functional>
+#ifdef LINUX_DBUS
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
+#endif
 
 #include <QtWebEngineCore/qtwebenginecoreglobal.h>
 
@@ -181,6 +186,26 @@ QVariantMap SystemComponent::systemInformation() const
                 .arg(Version::GetVersionString())
                 .arg(productid);
  return info;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void SystemComponent::announceBackground()
+{
+#ifdef LINUX_DBUS
+  static bool announced = false;
+  if (announced)
+    return;
+  announced = true;
+
+  // Without a portal there is nobody to tell, so the answer does not matter
+  QDBusMessage request = QDBusMessage::createMethodCall(
+    QStringLiteral("org.freedesktop.portal.Desktop"), QStringLiteral("/org/freedesktop/portal/desktop"),
+    QStringLiteral("org.freedesktop.portal.Background"), QStringLiteral("RequestBackground"));
+  request << QString() << QVariantMap{
+    { QStringLiteral("reason"), tr("Opens at once the next time.") },
+    { QStringLiteral("autostart"), false } };
+  QDBusConnection::sessionBus().asyncCall(request);
+#endif
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
