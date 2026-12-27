@@ -69,7 +69,7 @@ picture('1-start');
 // ---- 2 ----
 await page.run(`window.said = []; for (const k of ['playing', 'error', 'finished', 'stopped']) api.player[k].connect(e => said.push(k + (k === 'error' ? ' ' + e : '')));
 api.player.positionUpdate.connect(p => window.at = p);
-api.player.load(${JSON.stringify('file:///' + path.resolve(video).replaceAll('\\', '/'))}, { startMilliseconds: 0, autoplay: true }, { type: 'video', headers: { 'User-Agent': 'Proteus' }, metadata: {} }, '#1', ''); 1`);
+api.player.load(${JSON.stringify('file:///' + path.resolve(video).replaceAll('\\', '/'))}, { startMilliseconds: 0, autoplay: true }, { type: 'video', headers: { 'User-Agent': 'Proteus' }, metadata: {} }, 1, -1, () => {}); 1`);
 await wait(6000);
 check('plays', String(await page.run('said.join()')).startsWith('playing'), await page.run('said.join()'));
 check('the time goes on', await page.run('window.at > 1500') === true, await page.run('window.at'));
