@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.zeysmockingjay.Proteus</id>
+  <name>Proteus</name>
+  <summary>A glassy player for your Jellyfin library</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-only</project_license>
+  <developer id="io.github.zeysmockingjay"><name>ZeysMockingjay</name></developer>
+  <description>
+    <p>Proteus is an unofficial client for Jellyfin, based on Jellyfin Desktop. It is not made or supported by the Jellyfin project.</p>
+  </description>
+  <launchable type="desktop-id">io.github.zeysmockingjay.Proteus.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+</component>

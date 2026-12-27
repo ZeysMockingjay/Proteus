@@ -1,0 +1,28 @@
+[Desktop Entry]
+Version=1.0
+Name=Proteus
+Comment=Watch and listen to your Jellyfin library
+Exec=jellyfin-desktop
+Icon=io.github.zeysmockingjay.Proteus
+Terminal=false
+Type=Application
+StartupWMClass=io.github.zeysmockingjay.Proteus
+Categories=AudioVideo;Video;Player;TV;
+
+Actions=DesktopF;DesktopW;TVF;TVW
+
+[Desktop Action DesktopF]
+Name=Desktop [Fullscreen]
+Exec=jellyfin-desktop --fullscreen --desktop
+
+[Desktop Action DesktopW]
+Name=Desktop [Windowed]
+Exec=jellyfin-desktop --windowed --desktop
+
+[Desktop Action TVF]
+Name=TV [Fullscreen]
+Exec=jellyfin-desktop --fullscreen --tv
+
+[Desktop Action TVW]
+Name=TV [Windowed]
+Exec=jellyfin-desktop --windowed --tv
