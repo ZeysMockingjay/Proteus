@@ -18,18 +18,22 @@ SECONDS = lambda v: f'{v / 1000:.1f} s'
 MEGABYTES = lambda v: f'{v:.0f} MB'
 CARDS = (
     ('open_ms', 'Start until your server shows up', 'faster', SECONDS),
-    ('memory_mb', 'Memory with the home page open', 'less', MEGABYTES),
-    ('scroll_longest_pause_ms', 'Longest pause while scrolling', 'shorter', lambda v: f'{v:.0f} ms'),
+    ('reopen_ms', 'Opening it again, kept ready', 'faster', SECONDS),
+    ('idle_cpu_percent', 'An open home page', 'less', PERCENT),
     ('h264', 'Playing a film, H.264', 'less', PERCENT),
     ('hevc10', 'Playing a film, HEVC with 10 bit', 'less', PERCENT),
-    ('idle_cpu_percent', 'An open home page', 'less', PERCENT),
+    ('memory_mb', 'Memory with the home page open', 'less', MEGABYTES),
 )
+MILLISECONDS = lambda v: f'{v:.0f} ms'
 ROWS = (
     ('home_ms', 'Start until the first posters', SECONDS),
     ('start_ms', 'Start until the connect form, without a server', SECONDS),
     ('h264_memory_mb', 'Memory during a film, H.264', MEGABYTES),
     ('hevc10_memory_mb', 'Memory during a film, HEVC with 10 bit', MEGABYTES),
+    ('scroll_longest_pause_ms', 'Longest pause while scrolling', MILLISECONDS),
     ('scroll_pictures_per_second', 'Pictures a second while scrolling', lambda v: f'{v:.0f}'),
+    ('back_first_ms', 'Back to the home page, first posters', MILLISECONDS),
+    ('back_complete_ms', 'Back to the home page, all posters', SECONDS),
     ('idle_without_snow_cpu_percent', 'An open home page, without snow', PERCENT),
 )
 
@@ -76,6 +80,8 @@ def row(label, key, show):
 
 results = [json.loads(line) for line in (HERE / 'results.jsonl').read_text().splitlines()]
 for result in results:
+    if result['app'] == 'jellyfin' and 'open_ms' in result:     # It always starts anew
+        result['reopen_ms'] = result['open_ms']
     if 'film' in result:
         result[result['film']] = result['film_cpu_percent']
         result[result['film'] + '_memory_mb'] = result['film_memory_mb']

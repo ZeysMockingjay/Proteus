@@ -24,6 +24,7 @@ Every feature of the original, in silver and glass.
 ## Features
 
 - **Quick:** goes straight to your server, and has the first posters on screen sooner
+- **Quicker still:** turn on *Keep Proteus Ready* in Client Settings, and closing the window only puts it to sleep. The next time, it is back in 0.3 seconds, right where you were
 - **Light:** needs less memory and less of your processor, and cleans up after itself while you are away
 - **Its own engine:** [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
 - **Plays more formats directly** than a browser, so your server has to convert less. Films go straight to your graphics chip, and sound straight to your receiver if you like
@@ -42,15 +43,15 @@ Every feature of the original, in silver and glass.
 
 ## Compared with Jellyfin Desktop
 
-<img src="../proteus/page/comparison.svg" alt="From the start until your server shows up, it takes 3.8 seconds in Jellyfin Desktop and 3.0 in Proteus. Memory with the home page open is 638 and 546 MB. The longest pause while scrolling is 184 and 83 milliseconds. Playing an H.264 film uses 31 % of a processor core and 14 %. A 10 bit HEVC film uses 77 % and 62 %. With an open home page, it is 41 % and 8 %." width="1000" />
+<img src="../proteus/page/comparison.svg" alt="From the start until your server shows up, it takes 3.4 seconds in Jellyfin Desktop and 2.4 in Proteus. If Proteus is kept ready, opening it again takes 0.3 seconds. An open home page uses 45 % of a processor core and 5 %. An H.264 film uses 33 % and 10 %. A 10 bit HEVC film uses 84 % and 69 %. Memory with the home page open is 642 and 539 MB." width="1000" />
 
-<sub>Measured with the default settings on a laptop from 2016, where 10 bit films are decoded by the processor. The home page was measured in December, on a server whose KefinTweaks add-on lets it snow. Proteus leaves the snow out. Without it, the open page is 12 % and 8 %. Building the whole home page again takes a little longer in Proteus. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
+<sub>Measured with the default settings on a laptop from 2016, where 10 bit films are decoded by the processor. The home page was measured in December, on a server whose KefinTweaks add-on lets it snow. Proteus leaves the snow out. Without it, the open page is 16 % and 6 %. *Kept ready* is a setting that is off by default: Proteus then sleeps instead of closing, and keeps its memory. Building the whole home page again takes a little longer in Proteus. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
 
 ## The engine: proteus-libmpv
 
-Every film in Proteus plays through [proteus-libmpv](https://github.com/ZeysMockingjay/proteus-libmpv), its own tuned version of [mpv](https://mpv.io). Films appear sooner, and the graphics chip has less to do.
+Every film in Proteus plays through [proteus-libmpv](https://github.com/ZeysMockingjay/proteus-libmpv), its own tuned version of [mpv](https://mpv.io). Films start and jump much sooner, also from a server that is far away, and the graphics chip has less to do.
 
-<a href="https://github.com/ZeysMockingjay/proteus-libmpv"><img src="../proteus/page/libmpv.svg" alt="Compared with mpv 0.42: the first picture of a film appears after 95 instead of 176 milliseconds. For each picture, the graphics chip works 6.5 instead of 9.1 milliseconds with a 1080p film, and 14.2 instead of 27.8 milliseconds with a 4K film." width="1000" /></a>
+<a href="https://github.com/ZeysMockingjay/proteus-libmpv"><img src="../proteus/page/libmpv.svg" alt="Compared with mpv 0.42: the first picture of a film appears after 63 instead of 175 milliseconds, and after 405 instead of 788 if the film is on a distant server. A jump takes 16 instead of 26 milliseconds, and 109 instead of 205 on a distant server. For each picture, the graphics chip works 6.4 instead of 8.9 milliseconds with a 1080p film, and 14.4 instead of 28.4 milliseconds with a 4K film." width="1000" /></a>
 
 <sub>The engine alone, compared with mpv 0.42 on the same laptop. [All numbers](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/benchmark/README.md)</sub>
 
@@ -83,7 +84,7 @@ The two apps then share one login. If you sign out in one of them, you may have 
 <summary>Change the code</summary>
 
 - [`native/proteusTheme.js`](../native/proteusTheme.js) is the glass look, [`native/proteusLists.js`](../native/proteusLists.js) the lists, and [`native/proteusFog.js`](../native/proteusFog.js) the light on the login screens.
-- [`native/proteusSpeed.js`](../native/proteusSpeed.js) rewrites slow style rules of themes and add-ons, and [`native/proteusMemory.js`](../native/proteusMemory.js) cleans up while nobody uses the page. Both can be turned off in Client Settings.
+- [`native/proteusSpeed.js`](../native/proteusSpeed.js) rewrites slow style rules of themes and add-ons and spares them needless work, and [`native/proteusMemory.js`](../native/proteusMemory.js) cleans up while nobody uses the page. Both can be turned off in Client Settings.
 - [`proteus/logo.py`](../proteus/logo.py) draws the logo and puts it everywhere it is used.
 - The user agent, the client name and the settings files are the same as in Jellyfin Desktop on purpose, so that logins and rules on the server keep working.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Compares Jellyfin Desktop and Proteus: how long they take to start, and what they use while
 // the home page is open and nobody touches it, or while a film plays. See README.md.
-//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|scroll|films] > proteus/benchmark/results.jsonl
+//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|reopen|back|scroll|films] > proteus/benchmark/results.jsonl
 // The films are the ones that clips.sh of proteus-libmpv makes, in the folder "films" next to the profiles.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -117,6 +117,9 @@ const films = async (name, round) => {
     for (let i = 0; i < 400 && !await evaluate('document.getElementById("address")?.style.visibility === "visible"'); i++) await wait(50);
     // Like the page of the player: only a film to see
     await evaluate('document.documentElement.style.background = document.body.style.background = "transparent"; document.body.style.visibility = "hidden"; window.api.player.setMuted(true)');
+    // The light on the start page of Proteus comes to rest a few seconds after the start. When a
+    // film is chosen on a server, there is no such page.
+    await wait(6000);
     const pids = family(app.pid, name);
     for (const [file, film] of Object.entries(FILMS)) {
         await evaluate(`window.playing = false; window.api.player.playing.connect(() => { window.playing = true; }); window.api.player.load("file://${profiles}/films/${file}",
@@ -130,6 +133,70 @@ const films = async (name, round) => {
         await evaluate('window.api.player.stop()');
         await wait(700);
     }
+    await close(app);
+};
+
+// "Keep Proteus Ready": the window is closed, and Proteus is started again. Somebody has to close
+// the window, because programs can't do that to each other here.
+const reopen = async () => {
+    const files = fs.globSync(`${profiles}/proteus/profiles/*/jellyfin-desktop.conf`);
+    const set = on => files.forEach(file => {
+        const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
+        settings.sections.main.keepReady = on;
+        fs.writeFileSync(file, JSON.stringify(settings));
+    });
+    set(true);
+    const app = open('proteus', 'proteus');
+    for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
+    await wait(4000);
+    await evaluate(`addEventListener('visibilitychange', () => requestAnimationFrame(() => { window.drawnAt = Date.now(); }))`);
+    for (let round = 0; round <= 2 * rounds; round++) {
+        await evaluate('window.drawnAt = 0');
+        console.error('Please close the window of Proteus');
+        while (await evaluate('document.visibilityState') !== 'hidden') await wait(100);
+        await wait(8000);
+        const start = Date.now();
+        open('proteus', 'proteus');     // Wakes the first one up, and ends
+        let drawn;
+        for (let i = 0; i < 50 && !drawn; i++) drawn = await evaluate('window.drawnAt') || await wait(100);
+        if (round) console.log(JSON.stringify({ app: 'proteus', round, reopen_ms: drawn - start }));
+        await wait(1500);
+    }
+    await close(app);
+    set(false);
+};
+
+// Goes back to the home page: until the first posters are there, and until all of them are
+const back = async (name, round) => {
+    const app = open(name, name);
+    for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
+    await wait(5000);
+    const first = [], complete = [];
+    for (let i = 0; i < 5; i++) {
+        await evaluate(`window.result = null; (async () => {
+            location.hash = '/search';
+            await new Promise(r => setTimeout(r, 1300));
+            const start = performance.now();
+            location.hash = '/home';
+            let first = 0, last = 0, cards = 0;
+            for (let now = start; now - start < 4000;) {
+                await new Promise(requestAnimationFrame);
+                now = performance.now();
+                const count = document.querySelectorAll('.page:not(.hide) .card').length;
+                if (!location.hash.startsWith('#/home') || count === cards) continue;
+                first ||= now - start;
+                last = now - start;
+                cards = count;
+            }
+            window.result = JSON.stringify([first, last]);
+        })()`);
+        await wait(5400);
+        let result;
+        for (let k = 0; k < 40 && !result; k++) result = await evaluate('window.result') || await wait(100);
+        if (i) for (const [k, list] of [first, complete].entries()) list.push(JSON.parse(result)[k]);
+    }
+    const middle = list => list.sort((a, b) => a - b)[list.length >> 1];
+    console.log(JSON.stringify({ app: name, round, back_first_ms: Math.round(middle(first)), back_complete_ms: Math.round(middle(complete)) }));
     await close(app);
 };
 
@@ -210,6 +277,10 @@ if (!part || part === 'start') {
 }
 if (!part || part === 'open') {
     for (let round = 0; round <= 2 * rounds; round++) for (const name of order(round)) await opening(name, round);
+}
+if (part === 'reopen') await reopen();      // Only when asked for, because it needs somebody
+if (!part || part === 'back') {
+    for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await back(name, round);
 }
 if (!part || part === 'scroll') {
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await scroll(name, round);
