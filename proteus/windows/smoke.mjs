@@ -73,11 +73,15 @@ api.player.load(${JSON.stringify('file:///' + path.resolve(video).replaceAll('\\
 await wait(6000);
 check('plays', String(await page.run('said.join()')).startsWith('playing'), await page.run('said.join()'));
 check('the time goes on', await page.run('window.at > 1500') === true, await page.run('window.at'));
+// The page is in front of the film
+await page.run("document.head.append(Object.assign(document.createElement('style'), { textContent: 'html, body { background: transparent !important } body * { visibility: hidden !important }' })); 1");
+await wait(700);
 picture('2-film');
 await page.run('api.player.stop(); 1');
 await wait(800);
 check('no update without a release', ['current', 'checking'].includes(await page.run('new Promise(r => api.update.status(s => r(s.state)))')));
-await page.run('api.system.exit(); 1');
+page.run('api.system.exit(); 1');    // no answer: it is gone
+await wait(1000);
 page.close();
 for (let i = 0; i < 30 && running().length; i++) await wait(500);
 check('ends', running().length === 0);
@@ -104,6 +108,7 @@ if (installer) {
     const [old] = running();
     page.run('api.update.restart(); 1');
     await wait(3000);
+    page.close();
     let next = null;
     for (let i = 0; i < 120 && !next; i++) { await wait(1000); next = running().find(id => id !== old); }
     check('installed and started again by itself', !!next, `${old} -> ${next}`);
