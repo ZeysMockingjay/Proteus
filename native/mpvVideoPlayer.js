@@ -395,7 +395,9 @@
 
                 window.proteusAhead?.played(val);
                 player.load(val,
-                    { startMilliseconds: ms, autoplay: true },
+                    // A film that was left halfway goes on at the last full picture before that place.
+                    // The exact one would have to be decoded from there first.
+                    { startMilliseconds: ms, autoplay: true, fromFullPicture: ms > 0 && options.playerStartPositionTicks === options.item?.UserData?.PlaybackPositionTicks },
                     streamdata,
                     audioRelIndex,
                     subtitleParam,

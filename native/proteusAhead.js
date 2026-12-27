@@ -116,22 +116,33 @@
         for (const [, part] of String(load.u).matchAll(PARTS)) quietly(() => Promise.all((wait => { load.f.j(+part, wait); return wait; })([])));
     };
 
-    // The beginning of a film: "predict" gives the address that the web app is going to play
+    // The part of a film that is seen first: "addressOf" gives the address that the web app is
+    // going to play. A film that was left halfway waits at that place.
     let wrong = 0;
     let prepared = null;
-    const addressOf = item => {
-        const source = item?.MediaSources?.[0];
+    let preparedAt = 0;
+    const addressOf = async item => {
+        let source = item?.MediaSources?.[0];
         if (!source || item.MediaType !== 'Video' || item.LocationType === 'Virtual' || source.IsRemote || source.Protocol !== 'File' || !source.Container) return null;
+        if (!/^mkv$/i.test(source.Container)) {
+            // Such as MP4: the server names them differently when they are played
+            const profile = await quietly(() => window.NativeShell.AppHost.getDeviceProfile(item));
+            const info = profile && await quietly(() => client().getPlaybackInfo(item.Id, { UserId: client().getCurrentUserId(), StartTimeTicks: 0, IsPlayback: false, MaxStreamingBitrate: 1e9, AutoOpenLiveStream: false }, profile));
+            source = info?.MediaSources?.find(s => s.Id === source.Id);
+            if (!source?.Container) return null;
+        }
         const options = { Static: true, mediaSourceId: source.Id, deviceId: client().deviceId(), ApiKey: client().accessToken() };
         if (source.ETag) options.Tag = source.ETag;
         return client().getUrl(`Videos/${item.Id}/stream.${source.Container.toLowerCase()}`, options);
     };
-    const prepare = async id => {
+    const prepare = async (id, fromStart) => {
         const item = await film(id);
-        const url = addressOf(item);
-        if (!url || wrong > 2 || prepared === url || !location.hash.includes(id)) return;
+        const url = await addressOf(item);
+        const at = fromStart ? 0 : (item?.UserData?.PlaybackPositionTicks || 0) / 10000;
+        if (!url || wrong > 2 || prepared === url && preparedAt === at || !location.hash.includes(id)) return;
         prepared = url;
-        window.api?.player?.prepare?.(url);
+        preparedAt = at;
+        window.api?.player?.prepare?.(url, at);
     };
     window.proteusAhead = {
         // Told by the player what is really played
@@ -151,7 +162,7 @@
         if (!id) {
             if (prepared && !/\/video/.test(location.hash)) {
                 prepared = null;
-                window.api?.player?.prepare?.('');
+                window.api?.player?.prepare?.('', 0);
             }
             return;
         }
@@ -163,9 +174,9 @@
     });
     // Whoever goes for the button is not left waiting
     const soon = e => {
-        if (!e.target.closest?.('.btnPlay, .btnReplay, [data-action="resume"], [data-action="play"]')) return;
-        const id = shown();
-        if (id) prepare(id);
+        const button = e.target.closest?.('.btnPlay, .btnReplay, [data-action="resume"], [data-action="play"]');
+        const id = button && shown();
+        if (id) prepare(id, button.matches('.btnReplay'));
     };
     for (const name of ['pointerover', 'focusin', 'pointerdown']) document.addEventListener(name, soon, { capture: true, passive: true });
 

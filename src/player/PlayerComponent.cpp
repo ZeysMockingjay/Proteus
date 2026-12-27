@@ -306,14 +306,30 @@ bool PlayerComponent::load(const QString& url, const QVariantMap& options, const
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-void PlayerComponent::prepare(const QString& url)
+// The position of a film as mpv gets it. Written the same way every time, because a prepared film
+// is only used without a jump if both positions are the same.
+static QString startPosition(const QVariant& milliseconds)
 {
-  if (!m_mpv || m_state != State::finished)
+  quint64 position = milliseconds.toLongLong();
+  return position ? QString::number(position / 1000.0) : QString();
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::prepare(const QString& url, const QVariant& startMilliseconds)
+{
+  // Not while a film is open. The state after a film can be finished, canceled or error.
+  if (!m_mpv || m_state == State::playing || m_state == State::paused || m_state == State::buffering)
     return;
 
   // Servers may look at the name of the client. queueMedia() sets the same one again.
   m_mpv->setProperty("user-agent", SystemComponent::Get().getUserAgent());
-  m_mpv->command(QStringList() << "prefetch" << (url.isEmpty() ? url : QUrl(url).toString(QUrl::FullyEncoded)));
+  QStringList command("prefetch");
+  command << (url.isEmpty() ? url : QUrl(url).toString(QUrl::FullyEncoded));
+  QString start = startPosition(startMilliseconds);
+  command << "8MiB"; // How much is loaded ahead: some seconds
+  if (!start.isEmpty())
+    command << start;
+  m_mpv->command(command);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -344,9 +360,12 @@ void PlayerComponent::queueMedia(const QString& url, const QVariantMap& options,
 
   QString extraArgs;
 
-  quint64 startMilliseconds = options["startMilliseconds"].toLongLong();
-  if (startMilliseconds != 0)
-    extraArgs += "start=+" + QString::number(startMilliseconds / 1000.0) + ",";
+  QString start = startPosition(options["startMilliseconds"]);
+  if (!start.isEmpty())
+    extraArgs += "start=+" + start + ",";
+  // Only for the start: seekTo() asks for the exact position itself
+  if (options["fromFullPicture"].toBool())
+    extraArgs += "hr-seek=no,";
 
   // we're going to select these streams later, in the preloaded hook
   extraArgs += "aid=no,";
@@ -701,6 +720,7 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
       // Used to initialize stream selections.
       if (!strcmp(msg->args[1], "2"))
       {
+        m_subtitlesOnTheWay.clear(); // They were for the film before
         reselectStream(m_currentSubtitleStream, MediaType::Subtitle);
         reselectStream(m_currentAudioStream, MediaType::Audio);
         m_mpv->command( QStringList() << "hook-ack" << resumeId);
@@ -708,6 +728,9 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
       }
       break;
     }
+    case MPV_EVENT_COMMAND_REPLY:
+      subtitlesAdded(event->reply_userdata, event->error);
+      break;
 #if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(1, 100)
     case MPV_EVENT_HOOK:
     {
@@ -739,6 +762,7 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
       }
       if (!strcmp(hook->name, "on_preloaded"))
       {
+        m_subtitlesOnTheWay.clear(); // They were for the film before
         reselectStream(m_currentSubtitleStream, MediaType::Subtitle);
         reselectStream(m_currentAudioStream, MediaType::Audio);
         mpv_hook_continue(m_mpv->mpv(), id);
@@ -1070,6 +1094,13 @@ void PlayerComponent::reselectStream(const QVariant &streamSelection, MediaType 
   if (!streamName.isEmpty())
   {
     auto streams = findStreamsForURL(streamName);
+    if (streams.isEmpty() && target == MediaType::Subtitle)
+    {
+      // The film doesn't wait for the server to send them
+      m_mpv->setProperty(streamIdPropertyName, "no");
+      addSubtitles(streamName);
+      return;
+    }
     if (streams.isEmpty())
     {
       QStringList args = (QStringList() << streamAddCommandName << streamName);
@@ -1103,6 +1134,31 @@ void PlayerComponent::reselectStream(const QVariant &streamSelection, MediaType 
     selection = "1";
 
   m_mpv->setProperty( streamIdPropertyName, selection);
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::addSubtitles(const QString& url)
+{
+  if (m_subtitlesOnTheWay == url)
+    return;
+  m_subtitlesOnTheWay = url;
+  QByteArray address = url.toUtf8();
+  const char* command[] = { "sub-add", address.constData(), "auto", nullptr };
+  if (mpv_command_async(m_mpv->mpv(), ++m_subtitleRequest, command) < 0)
+    m_subtitlesOnTheWay.clear();
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::subtitlesAdded(quint64 request, int error)
+{
+  if (request != m_subtitleRequest) // Something else was chosen in the meantime
+    return;
+  QString url = m_subtitlesOnTheWay;
+  m_subtitlesOnTheWay.clear();
+  if (error < 0)
+    qWarning() << "Subtitles could not be loaded:" << mpv_error_string(error);
+  else if (m_currentSubtitleStream.toString().endsWith("," + url) && !findStreamsForURL(url).isEmpty())
+    reselectStream(m_currentSubtitleStream, MediaType::Subtitle);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////

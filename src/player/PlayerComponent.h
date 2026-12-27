@@ -40,7 +40,7 @@ public:
   // Opens a film that will probably be played next, and reads its beginning. Nothing of it is
   // shown or heard. If load() gets the same address afterwards, it starts without the wait.
   // An empty address drops the film again.
-  Q_INVOKABLE void prepare(const QString& url);
+  Q_INVOKABLE void prepare(const QString& url, const QVariant& startMilliseconds);
 
   // Append a media item to the internal playlist. If nothing is played yet, the
   // newly appended item will start playing immediately.
@@ -260,6 +260,8 @@ private:
   void appendAudioFormat(QTextStream& info, const QString& property) const;
   void updateVideoAspectSettings();
   QVariantList findStreamsForURL(const QString &url);
+  void addSubtitles(const QString& url);
+  void subtitlesAdded(quint64 request, int error);
   void reselectStream(const QVariant &streamSelection, MediaType target);
 
   MpvController* m_mpv = nullptr;
@@ -291,6 +293,9 @@ private:
   QStringList m_passthroughCodecs;
   QVariantMap m_serverMediaInfo;
   QVariant m_currentSubtitleStream;
+  // Subtitles from a file of their own: the address while they are loaded, and the number of the request
+  QString m_subtitlesOnTheWay;
+  quint64 m_subtitleRequest = 1ull << 32;
   QVariant m_currentAudioStream;
   QRect m_videoRectangle;
 
