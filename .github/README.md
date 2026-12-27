@@ -24,21 +24,23 @@ Every feature of the original, in silver and glass.
 ## Features
 
 - Plays more formats directly, so your server has to convert less
-- Hardware decoding and audio passthrough, through [mpv](https://mpv.io) and ffmpeg
-- A floating glass bar, silver buttons, and a fine line on the posters that lights up near your pointer
+- Its own engine: [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
+- Hardware decoding without detours, and audio passthrough
+- One glass design for every page, from the posters to the settings and the player controls
+- A fine line on the posters that lights up near your pointer
 - Works with the theme and the add-ons of your server, but leaves out seasonal pictures and snow
 - Installs next to Jellyfin Desktop, and can take over its login
 - Prefer the plain look? Turn off *Glass Look* in Client Settings
 
 ## Compared with Jellyfin Desktop
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../proteus/page/comparison-dark.svg" /><img src="../proteus/page/comparison-light.svg" alt="With an open home page, Jellyfin Desktop uses 36 % of a processor core and Proteus 11 %. Both start in 1.5 seconds. Jellyfin Desktop needs 596 MB of memory, Proteus 640 MB." width="1000" /></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../proteus/page/comparison-dark.svg" /><img src="../proteus/page/comparison-light.svg" alt="Playing an H.264 film uses 31 % of a processor core in Jellyfin Desktop and 13 % in Proteus. A 10 bit HEVC film uses 82 % and 66 %. With an open home page, it is 44 % and 9 %." width="1000" /></picture>
 
-<sub>Measured in December, on a server whose KefinTweaks add-on lets it snow on the home page. Proteus leaves the snow out, and that saves most of the work. Films play the same in both. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
+<sub>Measured with the default settings on a laptop from 2016, where 10 bit films are decoded by the processor. The home page was measured in December, on a server whose KefinTweaks add-on lets it snow. Proteus leaves the snow out. Both start in 1.2 seconds and need about the same memory. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
 
 ## Installation
 
-For Linux with [Flatpak](https://flatpak.org/setup/). The first build downloads about 5 GB of tools. Later ones take a few minutes.
+For Linux with [Flatpak](https://flatpak.org/setup/). The first build downloads about 5 GB of tools and takes up to half an hour. Later ones take a few minutes.
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -81,6 +83,8 @@ git merge upstream/master
 ## Credits
 
 Proteus is made by Maximilian Rosenbaum and based on **[Jellyfin Desktop](https://github.com/jellyfin/jellyfin-desktop)**, built over many years by the Jellyfin project and [its contributors](https://github.com/jellyfin/jellyfin-desktop/graphs/contributors). If you like the player itself, they deserve your thanks first.
+
+Films play through [mpv](https://mpv.io) and [ffmpeg](https://ffmpeg.org), with the ffmpeg improvements that Tim Soret made for [Deckard Player](https://deckardplayer.com).
 
 Proteus is not made or supported by the Jellyfin project. Found a bug? Please [report it here](https://github.com/ZeysMockingjay/Proteus/issues), not to Jellyfin.
 

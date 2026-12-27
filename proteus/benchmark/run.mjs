@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Compares Jellyfin Desktop and Proteus: how long they take to start, and what they use while
-// the home page is open and nobody touches it. See README.md.
-//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|start] > proteus/benchmark/results.jsonl
+// the home page is open and nobody touches it, or while a film plays. See README.md.
+//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|start|films] > proteus/benchmark/results.jsonl
+// The films are the ones that clips.sh of proteus-libmpv makes, in the folder "films" next to the profiles.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 
@@ -63,18 +64,48 @@ const close = async app => {
 };
 
 // Until the login form can be used. The profile is empty, so no server has a part in it.
+// The app writes this moment into its log, so asking for it doesn't change the result.
 const login = async (name, round) => {
-    const start = performance.now();
+    const start = Date.now();
     const app = open(name, `${name}-empty`);
-    while (!await evaluate('document.getElementById("address")?.style.visibility === "visible"')) {
-        if (performance.now() - start > 20000) {
+    let ready;
+    while (!ready) {
+        if (Date.now() - start > 20000) {
             app.kill();
             throw new Error(`${name} did not show its login form`);
         }
-        await wait(20);
+        await wait(300);
+        for (const log of fs.globSync(`${profiles}/${name}-empty/profiles/*/logs/jellyfin-desktop.log`)) {
+            const line = /^(\S+) (\S+) .*Auto-connect: savedServer/m.exec(fs.readFileSync(log, 'utf8'));
+            const time = line && new Date(`${line[1]}T${line[2]}`).getTime();
+            if (time > start) ready = time;
+        }
     }
-    if (round) console.log(JSON.stringify({ app: name, round, start_ms: Math.round(performance.now() - start) }));
+    if (round) console.log(JSON.stringify({ app: name, round, start_ms: ready - start }));
     await wait(1200);
+    await close(app);
+};
+
+// Films from a local file, without a server. Muted, and with an empty profile.
+const FILMS = { 'film-h264.mkv': 'h264', 'film-hevc10.mkv': 'hevc10' };
+const films = async (name, round) => {
+    const app = open(name, `${name}-empty`);
+    for (let i = 0; i < 400 && !await evaluate('document.getElementById("address")?.style.visibility === "visible"'); i++) await wait(50);
+    // Like the page of the player: only a film to see
+    await evaluate('document.documentElement.style.background = document.body.style.background = "transparent"; document.body.style.visibility = "hidden"; window.api.player.setMuted(true)');
+    const pids = family(app.pid);
+    for (const [file, film] of Object.entries(FILMS)) {
+        await evaluate(`window.playing = false; window.api.player.playing.connect(() => { window.playing = true; }); window.api.player.load("file://${profiles}/films/${file}",
+            { startMilliseconds: 0, autoplay: true }, { type: "video", headers: { "User-Agent": "x" }, metadata: { Name: "Test", MediaType: "Video" }, media: {} }, 1, -1, () => {})`);
+        for (let i = 0; i < 100 && !await evaluate('window.playing'); i++) await wait(50);
+        await wait(2000);
+        const before = cpu(pids), at = performance.now();
+        await wait(7000);
+        const used = (cpu(pids) - before) / ((performance.now() - at) / 1000) * 100;
+        if (round) console.log(JSON.stringify({ app: name, round, film, film_cpu_percent: +used.toFixed(1) }));
+        await evaluate('window.api.player.stop()');
+        await wait(700);
+    }
     await close(app);
 };
 
@@ -87,7 +118,7 @@ const run = async (name, round, record = true) => {
         if (await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")')) home = performance.now() - start;
     }
     if (home) {
-        await wait(record ? 6000 : 3000);
+        await wait(record ? 10000 : 3000);
         const pids = family(app.pid);
         const load = async ms => {
             const before = cpu(pids), at = performance.now();
@@ -95,11 +126,12 @@ const run = async (name, round, record = true) => {
             return +((cpu(pids) - before) / ((performance.now() - at) / 1000) * 100).toFixed(1);
         };
         if (record) {
-            const idle = await load(6000);
+            // Long enough for the background picture to change a few times
+            const idle = await load(20000);
             // The snow of KefinTweaks only falls on the page that calls itself "home"
             await evaluate('document.documentElement.setAttribute("data-active-page", "")');
             await wait(700);
-            const noSnow = await load(4000);
+            const noSnow = await load(20000);
             console.log(JSON.stringify({ app: name, round, home_ms: Math.round(home), idle_cpu_percent: idle, idle_without_snow_cpu_percent: noSnow, memory_mb: Math.round(memory(pids)) }));
         }
     } else console.error(name, 'did not show its home page');
@@ -109,10 +141,13 @@ const run = async (name, round, record = true) => {
 if (await fetch(`http://127.0.0.1:${PORT}/json`).catch(() => null)) throw new Error(`Port ${PORT} is in use. Is another measurement running?`);
 
 const order = round => round % 2 ? ['jellyfin', 'proteus'] : ['proteus', 'jellyfin'];
-if (part !== 'start') {
+if (!part || part === 'home') {
     for (const name in APPS) await run(name, 0, false);     // fills the caches
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await run(name, round);
 }
-if (part !== 'home') {
+if (!part || part === 'start') {
     for (let round = 0; round <= 2 * rounds; round++) for (const name of order(round)) await login(name, round);
+}
+if (!part || part === 'films') {
+    for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await films(name, round);
 }

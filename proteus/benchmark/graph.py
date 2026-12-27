@@ -12,10 +12,16 @@ THEMES = {
 }
 WIDTH, HEIGHT, GAP, PADDING = 1000, 196, 16, 26
 CARD = (WIDTH - 2 * GAP) / 3
-MEASURED = (
-    ('idle_cpu_percent', 'Work on an open home page', 'less', lambda v: f'{v:.0f} % CPU'),
-    ('start_ms', 'Start of the app', 'faster', lambda v: f'{v / 1000:.1f} s'),
-    ('memory_mb', 'Memory', 'less', lambda v: f'{v:.0f} MB'),
+PERCENT = lambda v: f'{v:.0f} % CPU'
+CARDS = (
+    ('h264', 'Playing a film, H.264', 'less', PERCENT),
+    ('hevc10', 'Playing a film, HEVC with 10 bit', 'less', PERCENT),
+    ('idle_cpu_percent', 'An open home page', 'less', PERCENT),
+)
+ROWS = (
+    ('idle_without_snow_cpu_percent', 'An open home page, without snow', PERCENT),
+    ('start_ms', 'Start of the app', lambda v: f'{v / 1000:.1f} s'),
+    ('memory_mb', 'Memory', lambda v: f'{v:.0f} MB'),
 )
 
 
@@ -56,17 +62,21 @@ def compare(key):
 
 def row(label, key, show):
     values, middle = compare(key)
-    return f'| {label} | ' + ' | '.join(f'{show(m)} ({show(min(v))} to {show(max(v))})' for m, v in zip(middle, values)) + ' |'
+    return (f'| {label} | ' + ' | '.join(f'{show(m)} ({show(min(v))} to {show(max(v))})' for m, v in zip(middle, values)) + ' |').replace(' CPU', '')
 
 
 results = [json.loads(line) for line in (HERE / 'results.jsonl').read_text().splitlines()]
+for result in results:
+    if 'film' in result:
+        result[result['film']] = result['film_cpu_percent']
 content = []
 print('| Median (range) | Jellyfin Desktop | Proteus |\n|---|---|---|')
-for key, label, word, show in MEASURED:
+for key, label, word, show in CARDS:
     _, (old, new) = compare(key)
     content.append((label, claim(old, new, word), (('Jellyfin Desktop', old, show(old)), ('Proteus', new, show(new)))))
     print(row(label, key, show))
-print(row('Work on an open home page, without snow', 'idle_without_snow_cpu_percent', MEASURED[0][3]))
+for key, label, show in ROWS:
+    print(row(label, key, show))
 for name, theme in THEMES.items():
     body = '\n'.join(card(theme, i, *c) for i, c in enumerate(content))
     (HERE.parent / 'page' / f'comparison-{name}.svg').write_text(
