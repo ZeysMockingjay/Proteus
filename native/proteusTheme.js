@@ -384,8 +384,9 @@ html:not([data-theme="light"]) .cardImageContainer .itemProgressBarForeground {
     background: var(--proteus-metal) !important;
 }
 /* Server themes blur behind each of these thin bars. Nobody can see that, but the browser has to
-   draw all of them again in every step while the picture behind the page changes. */
-html:not([data-theme="light"]) .itemProgressBar {
+   draw all of them again in every step while the picture behind the page changes. The name is
+   there four times, because the rule of the Scyfin theme is a strong one. */
+html:not([data-theme="light"]) .itemProgressBar.itemProgressBar.itemProgressBar.itemProgressBar {
     backdrop-filter: none !important;
 }
 `;
