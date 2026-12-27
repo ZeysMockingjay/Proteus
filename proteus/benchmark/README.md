@@ -44,6 +44,19 @@ Both apps showed all 24 pictures of a second in both films. How the first pictur
 
 **What is not better:** going back to the home page. The first posters are there after about 0.2 seconds in both apps, but until all of them are, Proteus takes 1.5 seconds and Jellyfin Desktop 1.3. The glass makes that page a little more work.
 
+## Scrolling with real input
+
+The table above was measured before Proteus got its own window bar and its own way of scrolling. This compares Proteus before and after that change. The complete home page is scrolled with a wheel (16 steps, one every 0.08 seconds) and with a touchpad (1.2 seconds, two flicks for each start), sent through the desktop like real input. Both versions took turns, with two starts each, so these are rough numbers.
+
+| | Before | After |
+|---|---|---|
+| Wheel, pictures a second | 37 (36 and 38) | 57 (54 and 59) |
+| Wheel, 95 % of the pictures come within | 79 ms | 26 ms |
+| Touchpad, pictures a second | 49 (48 to 50) | 56 (52 to 58) |
+| Touchpad, 95 % of the pictures come within | 36 ms | 25 ms |
+
+Shortly after a start, one pause of about 0.1 seconds is still normal, while rows of posters are built and effects are prepared for the graphics chip (0.2 seconds at worst, once in all runs). That was the same before. After that, scrolling runs at 59 to 60 pictures a second.
+
 ## Repeat it
 
 Both apps have to be installed and signed in. Close them, close other programs, plug in your laptop, and copy the two profiles, so that your own ones are not touched:

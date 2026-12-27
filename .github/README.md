@@ -28,16 +28,17 @@ Every feature of the original, in silver and glass.
 - **Light:** needs less memory and less of your processor, and cleans up after itself while you are away
 - **Its own engine:** [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
 - **Plays more formats directly** than a browser, so your server has to convert less. Films go straight to your graphics chip, and sound straight to your receiver if you like
-- **One glass design** for every page, from the posters to the settings and the player controls
+- **One glass design** for every page, from the posters to the settings and the player controls. On GNOME, the window bar belongs to it too: it is made of the page behind it
+- **Scrolls smoothly:** a wheel glides instead of jumping, and a flick on the touchpad runs out gently instead of stopping dead
 - **Works with your server:** its theme and its add-ons stay. Only seasonal pictures and snow are left out
 - Installs next to Jellyfin Desktop, and can take over its login
 - Prefer the plain look? Turn off *Glass Look* in Client Settings
 
 <div align="center">
 
-<img src="../proteus/page/controls.webp" alt="A list opens from its glass field, a choice is made, and a switch is turned on and off. A soft light follows the pointer through the glass" width="700" />
+<img src="../proteus/page/controls.webp" alt="The settings in a window with a bar of glass. The buttons of the window light up under the pointer, the page glides up and down, and a list opens from its glass field" width="760" />
 
-<sub>Fields, lists and switches are glass too. They light up where your pointer is.</sub>
+<sub>The window bar, fields and lists are glass too. They light up where your pointer is.</sub>
 
 </div>
 
@@ -84,6 +85,7 @@ The two apps then share one login. If you sign out in one of them, you may have 
 <summary>Change the code</summary>
 
 - [`native/proteusTheme.js`](../native/proteusTheme.js) is the glass look, [`native/proteusLists.js`](../native/proteusLists.js) the lists, and [`native/proteusFog.js`](../native/proteusFog.js) the light on the login screens.
+- [`src/ui/WindowBar.qml`](../src/ui/WindowBar.qml) and [`src/ui/WindowFrame.cpp`](../src/ui/WindowFrame.cpp) are the window bar, the round corners and the shadow, and [`src/ui/Scrolling.cpp`](../src/ui/Scrolling.cpp) is the way the page scrolls. `PROTEUS_SYSTEM_FRAME=1` brings back the bar that Qt draws.
 - [`native/proteusSpeed.js`](../native/proteusSpeed.js) rewrites slow style rules of themes and add-ons and spares them needless work, and [`native/proteusMemory.js`](../native/proteusMemory.js) cleans up while nobody uses the page. Both can be turned off in Client Settings.
 - [`proteus/logo.py`](../proteus/logo.py) draws the logo and puts it everywhere it is used.
 - The user agent, the client name and the settings files are the same as in Jellyfin Desktop on purpose, so that logins and rules on the server keep working.
