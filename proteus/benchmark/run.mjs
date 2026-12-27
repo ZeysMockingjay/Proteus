@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Compares Jellyfin Desktop and Proteus: how long they take to start, and what they use while
 // the home page is open and nobody touches it, or while a film plays. See README.md.
-//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|start|films] > proteus/benchmark/results.jsonl
+//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|films] > proteus/benchmark/results.jsonl
 // The films are the ones that clips.sh of proteus-libmpv makes, in the folder "films" next to the profiles.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 
 const [profiles, rounds = 3, part] = process.argv.slice(2);
-const APPS = { jellyfin: 'org.jellyfin.JellyfinDesktop', proteus: 'io.github.zeysmockingjay.Proteus' };
+const APPS = { jellyfin: 'org.jellyfin.JellyfinDesktop', proteus: process.env.PROTEUS || 'io.github.zeysmockingjay.Proteus' };
 const PORT = 9555;
 const TICK = 100;   // clock ticks a second
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -86,6 +86,25 @@ const login = async (name, round) => {
     await close(app);
 };
 
+// Until the page of the server is drawn for the first time, signed in. The browser notes this
+// moment itself, so asking for it later doesn't change the result.
+const opening = async (name, round) => {
+    const start = Date.now();
+    const app = open(name, name);
+    let drawn;
+    while (!drawn) {
+        if (Date.now() - start > 30000) {
+            app.kill();
+            throw new Error(`${name} did not show the page of the server`);
+        }
+        await wait(400);
+        drawn = await evaluate(`location.protocol.startsWith('http') && performance.getEntriesByName('first-contentful-paint').map(x => performance.timeOrigin + x.startTime)[0] || 0`);
+    }
+    if (round) console.log(JSON.stringify({ app: name, round, open_ms: Math.round(drawn - start) }));
+    await wait(1500);
+    await close(app);
+};
+
 // Films from a local file, without a server. Muted, and with an empty profile.
 const FILMS = { 'film-h264.mkv': 'h264', 'film-hevc10.mkv': 'hevc10' };
 const films = async (name, round) => {
@@ -147,6 +166,9 @@ if (!part || part === 'home') {
 }
 if (!part || part === 'start') {
     for (let round = 0; round <= 2 * rounds; round++) for (const name of order(round)) await login(name, round);
+}
+if (!part || part === 'open') {
+    for (let round = 0; round <= 2 * rounds; round++) for (const name of order(round)) await opening(name, round);
 }
 if (!part || part === 'films') {
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await films(name, round);

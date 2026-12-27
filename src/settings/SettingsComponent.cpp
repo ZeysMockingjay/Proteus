@@ -765,6 +765,17 @@ QString SettingsComponent::getWebClientUrl(bool desktop)
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
+QString SettingsComponent::getSavedServerUrl()
+{
+  if (value(SETTINGS_SECTION_PATH, "startupurl_desktop").toString() != "bundled")
+    return QString();
+
+  const QUrl url(value(SETTINGS_SECTION_MAIN, "userWebClient").toString());
+  const bool isWeb = url.scheme() == "http" || url.scheme() == "https";
+  return url.isValid() && isWeb && !url.host().isEmpty() ? url.toString() : QString();
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
 QString SettingsComponent::getExtensionPath()
 {
   QString url;

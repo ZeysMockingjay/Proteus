@@ -3,6 +3,10 @@
 #include <QFileInfo>
 #include <QIcon>
 #include <QtQml>
+#include <memory>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <optional>
 #include <Qt>
 #include <QtWebEngineQuick>
@@ -12,9 +16,14 @@
 #include <QCommandLineOption>
 #include <QDebug>
 #include <QSettings>
+#include <QThreadPool>
+#include <QTimer>
 
 #include "shared/Names.h"
 #include "system/SystemComponent.h"
+#ifdef LINUX_DBUS
+#include "system/ScreenReaderWatch.h"
+#endif
 #include "Paths.h"
 #include "core/ProfileManager.h"
 #include "player/PlayerComponent.h"
@@ -134,6 +143,92 @@ QStringList g_qtFlags = {
 };
 
 /////////////////////////////////////////////////////////////////////////////////////////
+static bool readMemorySaver()
+{
+  const QVariant value = SettingsComponent::readPreinitValue(SETTINGS_SECTION_MAIN, "saveMemory");
+  return value.typeId() != QMetaType::Bool || value.toBool();
+}
+
+#ifdef __GLIBC__
+/////////////////////////////////////////////////////////////////////////////////////////
+// The C library keeps a pool of free memory for nearly every thread, and there are about 80
+// of them. Two pools are enough: the large buffers of films don't come from there anyway.
+static void useFewMemoryPools()
+{
+  if (qEnvironmentVariableIsSet("MALLOC_ARENA_MAX"))
+    return;
+
+  mallopt(M_ARENA_MAX, 2);
+  // For the processes of the web interface
+  qputenv("MALLOC_ARENA_MAX", "2");
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
+// After the start and after a film, a lot of memory is free but still belongs to the app.
+// This gives it back to the system a few seconds later, from a thread in the background.
+static void giveBackFreeMemory(QObject* parent)
+{
+  auto* timer = new QTimer(parent);
+  timer->setSingleShot(true);
+  timer->setInterval(6000);
+  QObject::connect(timer, &QTimer::timeout, parent, []() {
+    QThreadPool::globalInstance()->start([]() { malloc_trim(0); });
+  });
+  QObject::connect(&SystemComponent::Get(), &SystemComponent::pageReported, timer, qOverload<>(&QTimer::start));
+  QObject::connect(&PlayerComponent::Get(), &PlayerComponent::stopped, timer, qOverload<>(&QTimer::start));
+  // Never while a film is playing
+  QObject::connect(&PlayerComponent::Get(), &PlayerComponent::playing, timer, &QTimer::stop);
+}
+#endif
+
+#ifdef Q_OS_LINUX
+/////////////////////////////////////////////////////////////////////////////////////////
+// On GNOME, Qt loads all of GTK 3 with its icon themes to look up a few fonts and colors.
+// The whole interface is a web page, so that only costs start time (120 ms) and memory
+// (20 MB). While the application object is created, this hides the name of the desktop from
+// Qt. It then uses the theme of the desktop portal, which provides the file dialogs, on a
+// plain base. The window frame stays the same. A theme chosen by the user is kept.
+class LightDesktopTheme
+{
+public:
+  LightDesktopTheme() : m_desktop(qgetenv("XDG_CURRENT_DESKTOP"))
+  {
+    m_active = m_desktop.toUpper().contains("GNOME") && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORMTHEME");
+    if (!m_active)
+      return;
+
+    if (qEnvironmentVariableIsEmpty("QT_WAYLAND_DECORATION"))
+      qputenv("QT_WAYLAND_DECORATION", "adwaita");
+    qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
+    qputenv("XDG_CURRENT_DESKTOP", "X-Generic");
+  }
+
+  ~LightDesktopTheme()
+  {
+    if (!m_active)
+      return;
+
+    qunsetenv("QT_QPA_PLATFORMTHEME");
+    qputenv("XDG_CURRENT_DESKTOP", m_desktop);
+  }
+
+private:
+  QByteArray m_desktop;
+  bool m_active;
+};
+
+/////////////////////////////////////////////////////////////////////////////////////////
+// Everything here is drawn with OpenGL. Qt WebEngine still loads the Vulkan drivers of all
+// graphics card makers at every start. Only for NVIDIA it can make use of the answer.
+static void skipVulkanDrivers()
+{
+  if (!QFile::exists("/proc/driver/nvidia") && !qEnvironmentVariableIsSet("VK_DRIVER_FILES")
+      && !qEnvironmentVariableIsSet("VK_ICD_FILENAMES") && !qEnvironmentVariableIsSet("VK_LOADER_DRIVERS_DISABLE"))
+    qputenv("VK_LOADER_DRIVERS_DISABLE", "*");
+}
+#endif
+
+/////////////////////////////////////////////////////////////////////////////////////////
 int main(int argc, char *argv[])
 {
 #if defined(Q_OS_WIN) && defined(_M_X64)
@@ -230,7 +325,7 @@ int main(int argc, char *argv[])
 #endif
     }
 
-    detectOpenGLEarly();
+    detectOpenGLEarly(parser.value("platform"));
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 
@@ -427,6 +522,15 @@ int main(int argc, char *argv[])
     // Disable QtWebEngine's automatic MPRIS registration - we handle it ourselves
     chromiumFlags << "--disable-features=MediaSessionService,HardwareMediaKeyHandling";
 #endif
+    if (readMemorySaver())
+    {
+      // Lets proteusMemory.js clean up the memory of the scripts while nobody uses the page
+      chromiumFlags << "--js-flags=--expose-gc";
+#ifdef __GLIBC__
+      useFewMemoryPools();
+#endif
+    }
+
     // Disable pinch-to-zoom if browser zoom is not allowed
     QVariant allowZoom = SettingsComponent::readPreinitValue(SETTINGS_SECTION_MAIN, "allowBrowserZoom");
     if (allowZoom.isValid() && !allowZoom.toBool())
@@ -488,8 +592,20 @@ int main(int argc, char *argv[])
     if (parser.isSet("remote-debugging-port"))
       qputenv("QTWEBENGINE_REMOTE_DEBUGGING", parser.value("remote-debugging-port").toUtf8());
 
+#ifdef Q_OS_LINUX
+    skipVulkanDrivers();
+    auto lightTheme = std::make_unique<LightDesktopTheme>();
+#endif
+
     QtWebEngineQuick::initialize();
     QApplication app(newArgc, newArgv);
+
+#ifdef Q_OS_LINUX
+    lightTheme.reset();
+#endif
+#ifdef LINUX_DBUS
+    ScreenReaderWatch::start(&app);
+#endif
 
 #if defined(Q_OS_WIN)
     // Setting window icon on OSX will break user ability to change it
@@ -632,6 +748,11 @@ int main(int argc, char *argv[])
         WindowManager::Get().raiseWindow();
       });
     });
+#ifdef __GLIBC__
+    if (readMemorySaver())
+      giveBackFreeMemory(&app);
+#endif
+
     engine->load(QUrl(QStringLiteral("qrc:/webview.qml")));
 
     // run our application

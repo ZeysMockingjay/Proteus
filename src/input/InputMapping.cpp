@@ -125,13 +125,24 @@ bool InputMapping::loadMappingDirectory(const QString& path, bool copy)
         userdir.mkpath("inputmaps/examples/");
         QString examplePath(userdir.filePath("inputmaps/examples/" + finfo.fileName()));
 
-        // make sure we really overwrite the file. copy will not do this.
-        if (QFile(examplePath).exists())
-          QFile::remove(examplePath);
+        // Only write files that changed. Writing all of them took 40 ms at each start.
+        QFile original(finfo.absoluteFilePath());
+        QFile example(examplePath);
+        const bool isSame = original.open(QIODevice::ReadOnly) && example.open(QIODevice::ReadOnly)
+          && original.readAll() == example.readAll();
+        original.close();
+        example.close();
 
-        QFile::copy(finfo.absoluteFilePath(), examplePath);
-        QFile(examplePath).setPermissions(QFileDevice::ReadOwner | QFileDevice::ReadGroup | QFileDevice::WriteOwner |
-                                            QFileDevice::WriteGroup | QFileDevice::ReadOther);
+        if (!isSame)
+        {
+          // make sure we really overwrite the file. copy will not do this.
+          if (example.exists())
+            QFile::remove(examplePath);
+
+          QFile::copy(finfo.absoluteFilePath(), examplePath);
+          QFile(examplePath).setPermissions(QFileDevice::ReadOwner | QFileDevice::ReadGroup | QFileDevice::WriteOwner |
+                                              QFileDevice::WriteGroup | QFileDevice::ReadOther);
+        }
       }
 
 

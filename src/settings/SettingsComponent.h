@@ -62,6 +62,8 @@ public:
   Q_INVOKABLE void resetToDefault(const QString& sectionID);
   Q_INVOKABLE QVariantList settingDescriptions();
   Q_INVOKABLE QString getWebClientUrl(bool desktop);
+  // The saved server, if the web client can be loaded from it without the start page. Else empty.
+  Q_INVOKABLE QString getSavedServerUrl();
   Q_INVOKABLE QString getExtensionPath();
   Q_INVOKABLE QString getClientName();
   Q_INVOKABLE bool ignoreSSLErrors();

@@ -247,6 +247,7 @@ jmpInfo.settingsUpdate = [];
 window.apiPromise = createApi();
 window.initCompleted = new Promise(async (resolve) => {
     window.api = await window.apiPromise;
+    window.api.system.reportPage('started');
 
     // Refresh settings and descriptions from the native side. The native shell
     // script may have been generated before mpv discovered the audio devices

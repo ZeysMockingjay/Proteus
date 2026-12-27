@@ -603,6 +603,7 @@ void SystemComponent::hello(const QString& version)
 {
   qDebug() << QString("Web-client (%1) fully inited.").arg(version);
   m_webClientVersion = version;
+  emit webClientReady();
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
@@ -667,7 +668,10 @@ QString SystemComponent::getNativeShellScript()
     ":/web-client/extension/updatePlugin.js",
     ":/web-client/extension/connectivityHelper.js",
     ":/web-client/extension/nativeshell.js",
+    ":/web-client/extension/proteusMemory.js",
+    ":/web-client/extension/proteusSpeed.js",
     ":/web-client/extension/proteusFog.js",
+    ":/web-client/extension/proteusLists.js",
     ":/web-client/extension/proteusTheme.js"
   };
 

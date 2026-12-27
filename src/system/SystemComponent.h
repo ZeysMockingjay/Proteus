@@ -69,6 +69,11 @@ public:
 
   // called by the web-client when everything is properly inited
   Q_INVOKABLE void hello(const QString& version);
+  Q_SIGNAL void webClientReady();
+
+  // Called by the page: "started" once its scripts run, "shown" once its first view is there.
+  Q_INVOKABLE void reportPage(const QString& stage) { emit pageReported(stage); }
+  Q_SIGNAL void pageReported(QString stage);
 
   Q_INVOKABLE QString getCapabilitiesString();
   Q_SIGNAL void capabilitiesChanged(const QString& capabilities);

@@ -1,14 +1,23 @@
-// Light behind the logo of the login screens, and what glass does with it.
+// The light behind the logo of the login screens: a lamp in haze, seen through cut glass.
 //
-// The light stays behind the blade and leans a little towards the pointer. Around the blade
-// it makes short rays in fog. Inside, every facet bends it and splits its colours, and
-// caustics (the bright lines that glass throws) wander over it.
+// The lamp hangs behind the blade and leans a little towards the pointer. All of its light is
+// neutral, and three things happen to it:
 //
-// It is made to cost little. The fog is worked out on a small picture first. Only the area
-// around the logo is drawn, at most 30 times a second, and only while something moves. A few
-// seconds after the pointer stops, all of it comes to rest and nothing is drawn any more.
+// 1. Glass. A net of rays goes from the lamp through the blade and is bent at each facet.
+//    Where the rays come closer together, it gets brighter. That is what caustics are, and
+//    they are worked out here the way games do it (Shah et al., "Caustics Mapping", 2007).
+// 2. Haze. Along each line of sight, a few samples collect the light that the haze scatters
+//    towards the eye: more of it close to the lamp, less with each bit of haze in between, and
+//    in front of the blade only what the glass lets through. The samples sit where the light is
+//    strongest (Kulla and Fajardo, "Equiangular Sampling", 2012).
+// 3. The eye looks through the facets too, and sees lamp and haze bent.
 //
-// proteusFog(logo) adds it on top of `logo`, an element that holds just the picture
+// It is made to cost little. The haze is a picture of 144 x 144 with 11 samples per point. They
+// change with each picture and get averaged over time, which hides how few they are. Only
+// the area around the logo is drawn, at most 30 times a second, and only while something
+// moves. A few seconds after the pointer stops, it comes to rest and nothing is drawn any more.
+//
+// proteusFog(logo) puts it on top of `logo`, an element that holds just the picture
 // proteus/login.svg. It returns a function that removes it again.
 (() => {
     // The outlines of the blade and of its raised middle, written by proteus/logo.py
@@ -17,133 +26,246 @@
     // In their own drawing the blade is 206 high, and its middle is at 120, 111.
     // proteus/login.svg is 400 x 346 and shows that point at 200, 135.
     const UNIT = 206;
-    const REACH = 1.7;          // from the middle of the blade to the edge of the light, in blades
-    const FOG = 176;            // size of the small picture
+    const REACH = 1.6;          // from the middle of the blade to the edge of the light, in blades
+    const HAZE = 144;           // size of the small picture
+    const GLASS = [160, 320];   // size of the picture of the glass, which is 0.75 x 1.5 blades big
     const FRAME = 1000 / 30;
-    const REST_AFTER = 4000;
+    const REST_AFTER = 3500;
 
-    const VERTEX = `
-attribute vec2 corner;
-varying vec2 at;
-varying vec2 uv;
+    // Lengths are in blades. The middle of the blade is 0, 0, 0. y points down, z to the eye.
+    const COMMON = `#version 300 es
+precision highp float;
+const float REACH = ${REACH.toFixed(2)};
+const float LAMP = 0.34;        // how far the lamp is behind the blade
+const float WALL = 0.38;        // how far in front of it the caustics are sharp
+const float INDEX = 1.52;
+uniform vec2 light;
+vec2 onGlass(vec2 p) { return vec2(p.x / 0.75, p.y / 1.5) + 0.5; }
+`;
+    const SCREEN = COMMON + `
+in vec2 corner;
+out vec2 at;
 void main() {
-    uv = corner * 0.5 + 0.5;
-    at = vec2(corner.x, -corner.y) * ${REACH.toFixed(2)};
+    at = vec2(corner.x, -corner.y) * REACH;
     gl_Position = vec4(corner, 0.0, 1.0);
 }`;
 
-    // Lengths are in blades. The middle of the blade is 0, 0, and y points down.
-    const COMMON = `
-precision highp float;
-varying vec2 at;
-varying vec2 uv;
-uniform sampler2D shape;    // red: inside, green: edges
-uniform sampler2D mist;
-uniform vec2 light;
+    // 1. Each point of the net moves to where its ray arrives, seen from the lamp
+    const NET = COMMON + `
+in vec2 corner;
+uniform sampler2D glass;        // slope of the surface, distance to the ridge and to the outline
 uniform float time;
-vec2 onShape(vec2 p) { return vec2(p.x / 0.75 + 0.5, p.y / 1.5 + 0.5); }
-`;
-
-    const FOG_SHADER = COMMON + `
-const int STEPS = 18;
+out vec2 before;
+out vec2 after;
+out float passed;
 void main() {
-    vec2 away = at - light;
-    float far = length(away);
-
-    // Walk from here to the light and collect what gets past the blade
-    vec2 stride = -away / float(STEPS) * 0.97;
-    vec2 p = at;
-    float rays = 0.0;
-    for (int i = 0; i < STEPS; i++) {
-        p += stride;
-        float open = 1.0 - 0.94 * texture2D(shape, onShape(p)).r;
-        vec2 d = p - light;
-        rays += open * exp(-dot(d, d) * 5.0);
+    vec2 p = corner * vec2(0.375, 0.75);
+    float edge = texture(glass, onGlass(p)).w;
+    // Rounded facets, and slow waves, as real glass is never quite even. Without them the
+    // light would only be shifted and not gathered into lines.
+    vec2 slope = textureLod(glass, onGlass(p), 4.0).xy * 0.22;
+    vec2 q = vec2(abs(p.x), p.y);
+    vec2 waves = vec2(0.0);
+    for (float i = 0.0; i < 7.0; i++) {
+        float angle = i * 2.399963 + 0.7;
+        vec2 way = vec2(cos(angle), sin(angle));
+        waves += way * cos(dot(way, q) * (20.0 + 7.5 * i) + i * 1.7 + time * 0.10) * 0.047;
     }
-    rays /= float(STEPS);
-
-    float turn = atan(away.y, away.x) * 0.159155;
-    float shaft = texture2D(mist, vec2(turn * 2.0 + time * 0.0025, 0.31)).r * 0.6
-                + texture2D(mist, vec2(turn * 5.0 - time * 0.004, 0.77)).r * 0.4;
-    shaft = smoothstep(0.28, 0.78, shaft);
-    float fog = texture2D(mist, at * 0.32 + vec2(time * 0.006, -time * 0.004)).r;
-
-    float fade = exp(-far * far * 1.3 - far * 2.6) * (1.0 - smoothstep(${(REACH * 0.5).toFixed(2)}, ${REACH.toFixed(2)}, length(at)));
-    float glow = rays * (0.22 + 1.5 * shaft) * (0.45 + 1.1 * fog) * 13.0 + 0.5 * exp(-far * far * 5.0);
-    // The root keeps more steps for the dark parts
-    gl_FragColor = vec4(vec3(sqrt(1.0 - exp(-glow * fade * 0.85))), 1.0);
+    // Both halves are mirrors of each other
+    waves.x *= p.x / (q.x + 0.015);
+    slope += waves;
+    vec3 ray = normalize(vec3(p - light, LAMP));
+    vec3 inside = refract(ray, vec3(0.0, 0.0, -1.0), 1.0 / INDEX);
+    vec3 normal = normalize(vec3(-slope, 1.0));
+    vec3 leaving = refract(inside, -normal, INDEX);
+    float gets = step(0.05, leaving.z);
+    vec2 wall = p + leaving.xy / max(leaving.z, 0.05) * WALL;
+    before = p;
+    after = mix(wall, light, WALL / (WALL + LAMP));
+    passed = gets * smoothstep(0.0, 0.03, edge);
+    gl_Position = vec4(after.x / 0.375, after.y / 0.75, 0.0, 1.0);
+}`;
+    // The light that fell on "before" now falls on "after"
+    const CAUSTICS = COMMON + `
+in vec2 before;
+in vec2 after;
+in float passed;
+out vec4 colour;
+void main() {
+    vec2 a = dFdx(before), b = dFdy(before), c = dFdx(after), d = dFdy(after);
+    float ratio = abs(a.x * b.y - a.y * b.x) / max(abs(c.x * d.y - c.y * d.x), 1e-9);
+    colour = vec4(min(ratio, 9.0) * passed, 0.0, 0.0, 1.0);
 }`;
 
-    const GLASS_SHADER = COMMON + `
-uniform sampler2D fog;
-uniform sampler2D facets;
-uniform float power;
+    // 2. The haze: red is in front of the blade, green is behind it
+    const HAZE_SHADER = COMMON + `
+precision highp sampler3D;
+in vec2 at;
+uniform sampler2D glass;
+uniform sampler2D caustics;
+uniform sampler3D dust;
+uniform sampler2D last;
+uniform float time;
+uniform float turn;
+uniform float share;
+out vec4 colour;
+const float EYE = 3.2;
+const float FRONT = 0.95;
+const float BACK = -0.95;
 
-// Thin bright lines, where two drifting clouds are equally dense
-float lines(vec2 p) {
-    float a = texture2D(mist, p * 0.62 + vec2(time * 0.010, time * 0.007)).r;
-    float b = texture2D(mist, p * 0.80 + vec2(0.37 - time * 0.008, 0.11 + time * 0.009)).r;
-    float d = 1.0 - min(1.0, abs(a - b) * 7.5);
-    return d * d * d;
+// How much light goes on in which direction: haze throws most of it forward
+float phase(float c) {
+    const float g = 0.58;
+    float d = 1.0 + g * g - 2.0 * g * c;
+    return 0.30 + 0.70 * (1.0 - g * g) / (d * sqrt(d));
 }
+float density(vec3 p) {
+    float cloud = texture(dust, p * 0.62 + vec3(0.012, 0.050, 0.0) * time).r;
+    return mix(0.25, 1.75, smoothstep(0.30, 0.72, cloud)) * exp(-dot(p, p) * 1.25);
+}
+// Dust close to the lamp cuts its light into shafts
+float shafts(vec3 away) {
+    float wide = texture(dust, away * 0.55 + vec3(0.0, 0.016, 0.31) * time * 0.5).r;
+    float fine = texture(dust, away * 1.9 + vec3(0.021, 0.0, 0.17) * time * 0.5).r;
+    return mix(0.30, 1.75, smoothstep(0.34, 0.66, wide)) * mix(0.62, 1.38, smoothstep(0.3, 0.7, fine));
+}
+float collect(vec3 eye, vec3 look, float from, float to, float shift, int steps, bool front) {
+    vec3 lamp = vec3(light, -LAMP);
+    float mid = dot(lamp - eye, look);
+    float gap = max(length(eye + look * mid - lamp), 0.035);
+    float first = atan((from - mid) / gap), final = atan((to - mid) / gap);
+    float sum = 0.0;
+    for (int i = 0; i < steps; i++) {
+        float t = mid + gap * tan(mix(first, final, (float(i) + shift) / float(steps)));
+        vec3 p = eye + look * t;
+        vec3 away = p - lamp;
+        float far = length(away);
+        away /= far;
+        float arrives = 1.0;
+        if (front) {
+            // Where the light of this point came through the plane of the blade
+            vec2 q = mix(p.xy, light, p.z / (p.z + LAMP));
+            vec2 uv = onGlass(q);
+            float edge = 0.010 + 0.05 * p.z;
+            float open = 1.0;
+            if (abs(q.x) < 0.374 && abs(q.y) < 0.749) {
+                open = 1.0 - smoothstep(-edge, edge, texture(glass, uv).w);
+                arrives = open + textureLod(caustics, uv, 0.5 + abs(p.z - WALL) * 3.5).r * 0.85;
+            }
+        }
+        sum += arrives * density(p) * shafts(away) * phase(-dot(away, look)) * exp(-1.15 * far);
+    }
+    return sum * (final - first) / (gap * float(steps));
+}
+void main() {
+    vec3 eye = vec3(0.0, 0.0, EYE);
+    vec3 look = normalize(vec3(at, -EYE));
+    // Another shift for each point and each picture, spread evenly over time
+    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float shift = fract(noise + turn * 0.61803399);
+    float plane = -eye.z / look.z;
+    float front = collect(eye, look, (FRONT - eye.z) / look.z, plane, shift, 6, true);
+    float back = collect(eye, look, plane, (BACK - eye.z) / look.z, fract(shift + 0.37), 5, false);
+    // It fades out before the picture ends
+    float edge = 1.0 - smoothstep(0.62, 0.99, length(at) / REACH);
+    vec2 now = vec2(front, back) * edge * edge;
+    vec2 old = texelFetch(last, ivec2(gl_FragCoord.xy), 0).rg;
+    colour = vec4(mix(old, now, share), 0.0, 1.0);
+}`;
+
+    // 3. The picture
+    const PICTURE = COMMON + `
+in vec2 at;
+uniform sampler2D glass;
+uniform sampler2D caustics;
+uniform sampler2D haze;
+uniform float power;
+uniform float pixel;
+out vec4 colour;
+
+vec2 onHaze(vec2 p) { return vec2(p.x, -p.y) / REACH * 0.5 + 0.5; }
+// Bright parts get softer instead of cut off
+vec3 film(vec3 x) { return x * (x * 1.6 + 0.12) / (x * (x * 1.52 + 0.62) + 0.13); }
 
 void main() {
-    float f = texture2D(fog, uv).r;
-    vec3 colour = vec3(0.80, 0.90, 1.0) * f * f * 0.80;
+    vec2 fog = texture(haze, onHaze(at)).rg;
+    float outside = (fog.r + fog.g) * 0.039;
+    vec3 light3 = vec3(0.93, 0.97, 1.0);
+    vec3 result = light3 * outside;
     float cover = 0.0;
 
-    // Read outside of the branches, as smooth textures need the pixels next to them
-    vec2 on = onShape(at);
-    vec4 s = texture2D(shape, on);
-    vec2 facet = texture2D(facets, on).rg * 2.0 - 1.0;
-    if (abs(at.x) < 0.33 && abs(at.y) < 0.56) {
-        if (s.r + s.g > 0.01) {
-            vec2 bend = facet * 0.30 + at * 0.16;
-            // Glass bends blue more than red
-            vec2 r = at - bend * 0.86 - light;
-            vec2 g = at - bend - light;
-            vec2 b = at - bend * 1.16 - light;
-            vec3 through = exp(-vec3(dot(r, r), dot(g, g), dot(b, b)) * vec3(9.0, 9.5, 10.0));
-            vec3 wide = exp(-vec3(dot(r, r), dot(g, g), dot(b, b)) * 2.6);
+    vec4 g = texture(glass, onGlass(at));
+    if (abs(at.x) < 0.374 && abs(at.y) < 0.749 && g.w > -0.02) {
+        cover = smoothstep(-pixel * 0.7, pixel * 0.7, g.w);
+        float middle = smoothstep(-pixel, pixel, g.z);
+        vec3 normal = normalize(vec3(-g.xy, 1.0));
+        vec3 look = normalize(vec3(at, -3.2));
+        float close = exp(-dot(at - light, at - light) * 3.2);
 
-            vec2 web = at * 1.55 + facet * 0.42 - light * 0.8;
-            vec2 split = (facet + at) * 0.017;
-            vec3 caustics = vec3(lines(web - split), lines(web), lines(web + split));
+        // What lies behind, bent by the facet
+        vec3 inside = refract(look, normal, 1.0 / INDEX);
+        vec3 leaving = refract(inside, vec3(0.0, 0.0, 1.0), INDEX);
+        float thick = 0.03 + 0.35 * min(g.w, 0.12);
+        vec2 behind = at + inside.xy / -inside.z * thick + leaving.xy / max(-leaving.z, 0.08) * LAMP;
+        vec2 off = behind - light;
+        float seen = texture(haze, onHaze(behind)).g * 0.020 + exp(-dot(off, off) * 70.0) * 0.34;
 
-            vec3 inside = through * 0.30 + caustics * (0.05 + wide * 0.62);
-            // Edges catch the light that runs along the glass
-            float near = exp(-dot(at - light, at - light) * 3.6);
-            inside += s.g * near * vec3(0.72, 0.84, 1.0) * 0.45;
-            colour = mix(colour, inside * vec3(0.90, 0.96, 1.0), s.r);
-            // Makes the drawing below darker, so that the light in it stands out
-            cover = s.r * 0.34;
-        }
+        // The surface mirrors a wide soft window above. Each facet shows another part of it.
+        float facing = clamp(-dot(look, normal), 0.0, 1.0);
+        float mirrors = 0.05 + 0.95 * pow(1.0 - facing, 5.0);
+        vec3 up = reflect(look, normal);
+        float window = smoothstep(-0.70, 0.90, -up.y - at.y * 0.55);
+        float silver = window * window * mix(0.17, 0.30, middle) + mix(0.012, 0.035, middle);
+
+        // Caustics lie in the glass as soft bright lines
+        float lines = textureLod(caustics, onGlass(at), 1.0).r;
+        float web = lines * lines / (lines * lines + 4.0) * (0.06 + 0.58 * close);
+
+        // Light that runs inside of the glass comes out where it is cut
+        float cut = 1.0 - smoothstep(0.0, 0.006 + pixel, g.w);
+        float ridge = 1.0 - smoothstep(0.0, 0.0025 + pixel, abs(g.z));
+        float rim = cut * (0.20 + 0.70 * close) + ridge * (0.08 + 0.24 * close);
+
+        float sum = silver + seen * (1.0 - mirrors) + web + rim + fog.r * 0.012;
+        result = mix(result, vec3(0.90, 0.95, 1.0) * sum, cover);
     }
-    colour *= power;
-    float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-    colour = max(colour + grain / 255.0 * step(0.004, colour.g), 0.0);
-    gl_FragColor = vec4(colour, max(cover * power, max(colour.r, max(colour.g, colour.b))));
+    // Silver: a little cooler in the dark, white in the light
+    result = film(result * power);
+    float grey = dot(result, vec3(0.2126, 0.7152, 0.0722));
+    result = mix(result * vec3(0.95, 0.985, 1.04), vec3(grey), smoothstep(0.2, 0.85, grey));
+    // Hides the steps between dark shades
+    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    result = max(result + (noise - 0.5) / 255.0 * step(0.002, grey), 0.0);
+    // Outside of the blade the light is added to the page
+    colour = vec4(result, max(cover * power, grey * 0.35));
 }`;
 
-    // Smooth noise that repeats without a seam
-    const drawMist = () => {
-        const n = 128;
-        const data = new Uint8Array(n * n);
-        const value = new Float32Array(n * n);
+    // Noise that repeats without a seam, in three dimensions
+    const drawDust = () => {
+        const n = 32;
+        const data = new Uint8Array(n * n * n);
+        const value = new Float32Array(n * n * n);
+        const ease = t => t * t * (3 - 2 * t);
         let sum = 0;
-        for (const cells of [4, 8, 16, 32]) {
-            const weight = 1 / cells;
-            const grid = Float32Array.from({ length: cells * cells }, Math.random);
-            const cell = (x, y) => grid[(y % cells) * cells + (x % cells)];
-            const ease = t => t * t * (3 - 2 * t);
+        for (const cells of [4, 8, 16]) {
+            const weight = 1 / cells ** 0.9;
+            const grid = Float32Array.from({ length: cells ** 3 }, Math.random);
+            const steps = Array.from({ length: n }, (_, i) => {
+                const g = i / n * cells;
+                return [Math.floor(g), (Math.floor(g) + 1) % cells, ease(g % 1)];
+            });
             sum += weight;
-            for (let y = 0; y < n; y++) {
-                for (let x = 0; x < n; x++) {
-                    const gx = x / n * cells, gy = y / n * cells;
-                    const ix = gx | 0, iy = gy | 0, fx = ease(gx - ix), fy = ease(gy - iy);
-                    const top = cell(ix, iy) * (1 - fx) + cell(ix + 1, iy) * fx;
-                    const low = cell(ix, iy + 1) * (1 - fx) + cell(ix + 1, iy + 1) * fx;
-                    value[y * n + x] += weight * (top * (1 - fy) + low * fy);
+            let i = 0;
+            for (const [z0, z1, fz] of steps) {
+                for (const [y0, y1, fy] of steps) {
+                    for (const [x0, x1, fx] of steps) {
+                        const row = (y, z) => {
+                            const at = (z * cells + y) * cells;
+                            return grid[at + x0] * (1 - fx) + grid[at + x1] * fx;
+                        };
+                        value[i++] += weight * ((row(y0, z0) * (1 - fy) + row(y1, z0) * fy) * (1 - fz)
+                            + (row(y0, z1) * (1 - fy) + row(y1, z1) * fy) * fz);
+                    }
                 }
             }
         }
@@ -151,59 +273,70 @@ void main() {
         return { n, data };
     };
 
-    // Two pictures of the blade, 0.75 x 1.5 blades big, with the middle of the blade in their middle
-    const drawBlade = paint => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 256;
-        canvas.height = 512;
-        const context = canvas.getContext('2d');
-        context.fillStyle = '#000';
-        context.fillRect(0, 0, 256, 512);
-        const scale = 512 / 1.5 / UNIT;
-        context.setTransform(scale, 0, 0, scale, 128 - 120 * scale, 256 - 111 * scale);
-        paint(context, new Path2D(outline), new Path2D(ridge));
-        return canvas;
-    };
-    const drawShape = () => drawBlade((context, outer, inner) => {
-        context.fillStyle = '#f00';
-        context.fill(outer);
-        context.globalCompositeOperation = 'lighter';
-        context.strokeStyle = '#0f0';
-        context.filter = 'blur(1px)';
-        context.lineWidth = 2.4;
-        context.stroke(outer);
-        context.stroke(inner);
-    });
-    // Which way each facet leans: red is left to right, green is up to down
-    const drawFacets = () => drawBlade((context, outer, inner) => {
-        const lean = (x, y) => `rgb(${Math.round(127.5 + 127.5 * x)} ${Math.round(127.5 + 127.5 * y)} 0)`;
-        const four = (clip, middle, x, up, down) => {
-            context.save();
-            context.clip(clip);
-            for (const side of [-1, 1]) {
-                context.fillStyle = lean(side * x, -up);
-                context.fillRect(side < 0 ? 0 : 120, 0, 120, middle);
-                context.fillStyle = lean(side * x * 0.6, down);
-                context.fillRect(side < 0 ? 0 : 120, middle, 120, 240 - middle);
-            }
-            context.restore();
+    // The blade as a cut piece of glass: how it slopes to the right and down, and how far it is
+    // to the ridge and to the outline (less than 0 outside of them)
+    const drawGlass = () => {
+        const [w, h] = GLASS;
+        const points = d => {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', d);
+            const length = path.getTotalLength(), count = 96;
+            return Array.from({ length: count }, (_, i) => {
+                const p = path.getPointAtLength(length * i / count);
+                return [(p.x - 120) / UNIT, (p.y - 111) / UNIT];
+            });
         };
-        context.fillStyle = lean(0, 0);
-        context.fillRect(0, 0, 240, 240);
-        four(outer, 152, 0.85, 0.25, 0.7);
-        four(inner, 146, 0.3, 0.1, 0.35);
-    });
+        // Distance to a closed line, less than 0 outside
+        const distance = (line, x, y) => {
+            let best = 9, inside = false;
+            for (let i = 0, j = line.length - 1; i < line.length; j = i++) {
+                const [ax, ay] = line[j], [bx, by] = line[i];
+                const dx = bx - ax, dy = by - ay;
+                const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+                const ex = x - ax - dx * t, ey = y - ay - dy * t;
+                best = Math.min(best, ex * ex + ey * ey);
+                if (ay > y !== by > y && x < dx * (y - ay) / dy + ax) inside = !inside;
+            }
+            return inside ? Math.sqrt(best) : -Math.sqrt(best);
+        };
+        const outer = points(outline), inner = points(ridge);
+        const out = new Float32Array(w * h), mid = new Float32Array(w * h);
+        for (let j = 0; j < h; j++) {
+            // Both sides are mirrors of each other
+            for (let i = 0; i < w / 2; i++) {
+                const x = ((i + 0.5) / w - 0.5) * 0.75, y = ((j + 0.5) / h - 0.5) * 1.5;
+                const a = distance(outer, x, y), b = a > -0.03 ? distance(inner, x, y) : -1;
+                for (const k of [j * w + i, j * w + w - 1 - i]) {
+                    out[k] = a;
+                    mid[k] = b;
+                }
+            }
+        }
+        // Each facet is flat and leans towards the line it belongs to: steeply around the
+        // ridge, and only a little on it
+        const data = new Float32Array(w * h * 4).fill(-1);
+        for (let k = w; k < w * h - w; k++) {
+            const from = mid[k] > 0 ? mid : out;
+            const lean = mid[k] > 0 ? 0.24 : 0.62;
+            data[k * 4] = (from[k + 1] - from[k - 1]) / (2 * 0.75 / w) * lean;
+            data[k * 4 + 1] = (from[k + w] - from[k - w]) / (2 * 1.5 / h) * lean;
+            data[k * 4 + 2] = mid[k];
+            data[k * 4 + 3] = out[k];
+        }
+        return data;
+    };
 
     const start = logo => {
         const canvas = document.createElement('canvas');
-        const gl = canvas.getContext('webgl', {
+        const gl = canvas.getContext('webgl2', {
             alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power'
         });
-        if (!gl) return () => {};
+        // Without these, the plain drawing of the logo stays
+        if (!gl || !gl.getExtension('EXT_color_buffer_half_float') && !gl.getExtension('EXT_color_buffer_float')) return () => {};
 
-        const build = (fragment, names) => {
+        const build = (vertex, fragment) => {
             const program = gl.createProgram();
-            for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]]) {
+            for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
                 const shader = gl.createShader(type);
                 gl.shaderSource(shader, source);
                 gl.compileShader(shader);
@@ -216,45 +349,69 @@ void main() {
             }
             gl.useProgram(program);
             const at = {};
-            for (const name of names) at[name] = gl.getUniformLocation(program, name);
-            ['shape', 'mist', 'facets', 'fog'].forEach((name, unit) => {
-                const place = gl.getUniformLocation(program, name);
-                if (place) gl.uniform1i(place, unit);
-            });
+            for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
+                const { name } = gl.getActiveUniform(program, i);
+                at[name] = gl.getUniformLocation(program, name);
+            }
+            ['glass', 'dust', 'caustics', 'haze', 'last'].forEach((name, unit) => at[name] && gl.uniform1i(at[name], Math.min(unit, 3)));
             return { program, at };
         };
-        const fog = build(FOG_SHADER, ['light', 'time']);
-        const glass = build(GLASS_SHADER, ['light', 'time', 'power']);
+        const net = build(NET, CAUSTICS);
+        const haze = build(SCREEN, HAZE_SHADER);
+        const picture = build(SCREEN, PICTURE);
 
+        // One triangle that covers everything, and the net of rays
+        const across = 80, down = 160;
+        const points = [-1, -1, 3, -1, -1, 3];
+        for (let j = 0; j <= down; j++) for (let i = 0; i <= across; i++) points.push(i / across * 2 - 1, j / down * 2 - 1);
+        const mesh = [];
+        for (let j = 0; j < down; j++) {
+            for (let i = 0; i < across; i++) {
+                const k = 3 + j * (across + 1) + i, below = k + across + 1;
+                mesh.push(k, k + 1, below, below, k + 1, below + 1);
+            }
+        }
         gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(mesh), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(0);
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-        const texture = (unit, wrap, fill, smooth = false) => {
+        const texture = (unit, kind, wrap, small, fill) => {
             const t = gl.createTexture();
             gl.activeTexture(gl.TEXTURE0 + unit);
-            gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.bindTexture(kind, t);
             fill();
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, smooth ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-            if (smooth) gl.generateMipmap(gl.TEXTURE_2D);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+            gl.texParameteri(kind, gl.TEXTURE_MIN_FILTER, small);
+            gl.texParameteri(kind, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(kind, side, wrap);
             return t;
         };
-        const picture = source => () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
-        texture(0, gl.CLAMP_TO_EDGE, picture(drawShape()), true);
-        texture(1, gl.REPEAT, () => {
-            const { n, data } = drawMist();
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, n, n, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, data);
+        const target = t => {
+            const f = gl.createFramebuffer();
+            gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+            return f;
+        };
+        texture(0, gl.TEXTURE_2D, gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR, () => {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, ...GLASS, 0, gl.RGBA, gl.FLOAT, drawGlass());
+            gl.generateMipmap(gl.TEXTURE_2D);
         });
-        texture(2, gl.CLAMP_TO_EDGE, picture(drawFacets()), true);
-        const small = texture(3, gl.CLAMP_TO_EDGE, () =>
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, FOG, FOG, 0, gl.RGBA, gl.UNSIGNED_BYTE, null));
-        const target = gl.createFramebuffer();
-        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, small, 0);
+        texture(1, gl.TEXTURE_3D, gl.REPEAT, gl.LINEAR, () => {
+            const { n, data } = drawDust();
+            gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+            gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, n, n, n, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+        });
+        const caustics = texture(2, gl.TEXTURE_2D, gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR, () =>
+            gl.texStorage2D(gl.TEXTURE_2D, 5, gl.R16F, 192, 384));
+        const onCaustics = target(caustics);
+        const hazes = [0, 1].map(() => texture(3, gl.TEXTURE_2D, gl.CLAMP_TO_EDGE, gl.LINEAR, () =>
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, HAZE, HAZE)));
+        const onHazes = hazes.map(target);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return () => {};
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.clearColor(0, 0, 0, 0);
 
         // Placed in parts of the logo, so it stays in place however the page moves
         const half = REACH * UNIT;
@@ -263,6 +420,8 @@ void main() {
         canvas.style.cssText = `position:absolute;pointer-events:none;left:${(200 - half) / 4}%;top:${(135 - half) / 3.46}%;` +
             `width:${half / 2}%;height:${half * 2 / 3.46}%`;
         logo.append(canvas);
+        // The drawing below has its own glow. It gives way to the real one.
+        const drawing = logo.querySelector('img');
 
         const still = window.matchMedia('(prefers-reduced-motion: reduce)');
         const lean = { x: 0, y: 0 };
@@ -271,31 +430,50 @@ void main() {
         let time = Math.random() * 400;
         let speed = 1;
         let power = 0;
+        let turn = 0;
         let lastDraw = 0;
         let lastMove = performance.now();
         let frame = 0;
         let stopped = false;
 
-        const draw = () => {
-            // At most a third of the way to the edge of the blade, so the light never shows itself
-            const x = lean.x * 0.085, y = 0.10 + lean.y * 0.17;
-            gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-            gl.viewport(0, 0, FOG, FOG);
-            gl.useProgram(fog.program);
-            gl.uniform2f(fog.at.light, x, y);
-            gl.uniform1f(fog.at.time, time);
-            // Not read while it is written
+        const use = ({ program, at }) => {
+            gl.useProgram(program);
+            // At most a third of the way to the edge of the blade, so the lamp stays behind it
+            gl.uniform2f(at.light, lean.x * 0.085, 0.07 + lean.y * 0.18);
+            return at;
+        };
+        const draw = share => {
+            const [from, to] = turn % 2 ? [1, 0] : [0, 1];
+
+            gl.bindFramebuffer(gl.FRAMEBUFFER, onCaustics);
+            gl.viewport(0, 0, 192, 384);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            gl.enable(gl.BLEND);
+            gl.uniform1f(use(net).time, time);
+            gl.drawElements(gl.TRIANGLES, mesh.length, gl.UNSIGNED_SHORT, 0);
+            gl.disable(gl.BLEND);
+            gl.activeTexture(gl.TEXTURE2);
+            gl.generateMipmap(gl.TEXTURE_2D);
+
+            gl.bindFramebuffer(gl.FRAMEBUFFER, onHazes[to]);
+            gl.viewport(0, 0, HAZE, HAZE);
+            let at = use(haze);
             gl.activeTexture(gl.TEXTURE3);
-            gl.bindTexture(gl.TEXTURE_2D, null);
+            gl.bindTexture(gl.TEXTURE_2D, hazes[from]);
+            gl.uniform1f(at.time, time);
+            gl.uniform1f(at.turn, turn % 64);
+            gl.uniform1f(at.share, turn ? share : 1);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
-            gl.bindTexture(gl.TEXTURE_2D, small);
+            gl.bindTexture(gl.TEXTURE_2D, hazes[to]);
+
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             gl.viewport(0, 0, canvas.width, canvas.height);
-            gl.useProgram(glass.program);
-            gl.uniform2f(glass.at.light, x, y);
-            gl.uniform1f(glass.at.time, time);
-            gl.uniform1f(glass.at.power, power);
+            at = use(picture);
+            gl.uniform1f(at.power, power);
+            gl.uniform1f(at.pixel, 2 * REACH / canvas.width);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
+            if (drawing) drawing.style.opacity = 1 - Math.min(1, power * 1.05);
+            turn++;
         };
 
         const step = now => {
@@ -322,8 +500,8 @@ void main() {
             power += (1 - power) * (1 - Math.exp(-passed * 2.5));
             const resting = now - lastMove > REST_AFTER;
             speed += ((resting ? 0 : 1) - speed) * (1 - Math.exp(-passed * 1.5));
-            time += passed * speed * 4;
-            draw();
+            time += passed * speed * 2;
+            draw(resting ? 0.07 : 0.16);
             if (!resting || speed > 0.01) frame = requestAnimationFrame(step);
         };
         const wake = () => {
@@ -339,9 +517,11 @@ void main() {
             const size = Math.max(1, Math.min(900, Math.round(canvas.clientWidth * Math.min(1.5, window.devicePixelRatio || 1))));
             if (canvas.width === size && canvas.height === size) return;
             canvas.width = canvas.height = size;
-            if (still.matches) power = 1;
             // Changing the size empties the picture
-            draw();
+            if (still.matches) {
+                power = 1;
+                for (let i = 0; i < 24; i++) draw(1 / (i + 1));
+            } else draw(0.16);
             wake();
         });
         sizes.observe(canvas);
@@ -354,6 +534,7 @@ void main() {
             sizes.disconnect();
             document.removeEventListener('pointermove', onMove);
             canvas.remove();
+            if (drawing) drawing.style.opacity = '';
             gl.getExtension('WEBGL_lose_context')?.loseContext();
         };
         canvas.addEventListener('webglcontextlost', stop, { once: true });

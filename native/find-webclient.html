@@ -24,5 +24,12 @@
             window.proteusFog?.(document.querySelector('.logo')) :
             setTimeout(light, 300);
         light();
+        // Fields and buttons light up where the pointer is
+        document.addEventListener('pointermove', ({ target, clientX, clientY }) => {
+            if (!target.matches?.('input, button')) return;
+            const box = target.getBoundingClientRect();
+            target.style.setProperty('--x', `${clientX - box.left}px`);
+            target.style.setProperty('--y', `${clientY - box.top}px`);
+        }, { passive: true });
     </script>
 </html>

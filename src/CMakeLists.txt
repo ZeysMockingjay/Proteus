@@ -224,7 +224,7 @@ if(WIN32)
 endif()
 
 if(LINUX_DBUS)
-  target_link_libraries(jmp_core Qt6::DBus)
+  target_link_libraries(jmp_core Qt6::DBus Qt6::GuiPrivate)
 endif()
 
 # Delay-load libmpv on Windows for runtime AVX2 fallback
@@ -241,6 +241,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_libraries(${MAIN_TARGET} PRIVATE ${CMAKE_DL_LIBS})
 endif()
 install(TARGETS ${MAIN_TARGET} DESTINATION ${INSTALL_BIN_DIR})
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # The font of the glass look. Inside of the Flatpak this folder is one of the system's.
+  install(FILES ${CMAKE_SOURCE_DIR}/proteus/fonts/Geist.ttf ${CMAKE_SOURCE_DIR}/proteus/fonts/OFL.txt
+          DESTINATION ${CMAKE_INSTALL_DATADIR}/fonts/proteus)
+endif()
 
 set(EXE "${MAIN_NAME}.app")
 set(LIBPATH ${CMAKE_FIND_ROOT_PATH})

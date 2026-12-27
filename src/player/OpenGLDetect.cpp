@@ -14,7 +14,7 @@
 #if defined(Q_OS_MAC)
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-void detectOpenGLEarly()
+void detectOpenGLEarly(const QString&)
 {
   // Request OpenGL 4.1 if possible on OSX, otherwise it defaults to 2.0
   // This needs to be done before we create the QGuiApplication
@@ -62,8 +62,25 @@ static QString probeHwdecInterop()
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-void detectOpenGLEarly()
+// Same order as Qt: the option, then QT_QPA_PLATFORM, then the session.
+static bool usesX11(const QString& platform)
 {
+  QString wanted = platform;
+  if (wanted.isEmpty() || wanted == "default")
+    wanted = qEnvironmentVariable("QT_QPA_PLATFORM");
+  if (!wanted.isEmpty())
+    return !wanted.startsWith("wayland") && !wanted.startsWith("offscreen");
+  return qEnvironmentVariable("XDG_SESSION_TYPE") != "wayland" || qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void detectOpenGLEarly(const QString& platform)
+{
+  // The answer only matters to Qt's X11 plugin. The probe starts a complete second player
+  // with its own window, so leave it out on Wayland, where it would only cost start time.
+  if (!usesX11(platform))
+    return;
+
   // The putenv call must happen before Qt initializes its platform stuff.
   if (probeHwdecInterop() == "vaapi-egl")
     qputenv("QT_XCB_GL_INTEGRATION", "xcb_egl");
@@ -78,7 +95,7 @@ void detectOpenGLLate()
 
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-void detectOpenGLEarly()
+void detectOpenGLEarly(const QString&)
 {
 }
 
@@ -93,7 +110,7 @@ void detectOpenGLLate()
 #else
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-void detectOpenGLEarly()
+void detectOpenGLEarly(const QString&)
 {
 }
 

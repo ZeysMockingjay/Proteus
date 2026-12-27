@@ -188,6 +188,18 @@
         "default": true
       },
       {
+        "value": "fasterPages",
+        "display_name": "Faster Pages",
+        "help": "Rewrites a few slow style rules of themes and add-ons, so that long pages react quickly. They look the same. Turn it off if a theme or an add-on looks wrong. Takes effect after a restart.",
+        "default": true
+      },
+      {
+        "value": "saveMemory",
+        "display_name": "Save Memory",
+        "help": "Cleans up the memory of the web interface while nobody uses it, and gives back what a film needed. Takes effect after a restart.",
+        "default": true
+      },
+      {
         "value": "webGpuAcceleration",
         "display_name": "Web Interface GPU Acceleration",
         "help": "Lets the web interface use the graphics card. Turn it off if the web interface shows graphics problems or uses too much memory with your graphics driver. Video playback is not affected. This setting requires an application restart to take effect.",

@@ -76,7 +76,8 @@ endforeach(COMP ${components})
 
 # QWindowsWindow's setHasBorderInFullScreen workaround needs Qt's private
 # platform window interface (see issue #1370).
-if(WIN32)
+# ScreenReaderWatch switches accessibility on and off, which Qt offers only there as well.
+if(WIN32 OR LINUX_DBUS)
   find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 endif()
 

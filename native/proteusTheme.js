@@ -17,7 +17,11 @@
     // Its edges, as a faint picture behind the pages
     const trace = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 0 140 222" fill="none" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfeaf6" stop-opacity=".2"/><stop offset="1" stop-color="#dfeaf6" stop-opacity=".07"/></linearGradient><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfeaf6" stop-opacity=".075"/><stop offset="1" stop-color="#dfeaf6" stop-opacity=".02"/></linearGradient></defs><path d="M120.00 8 C126.10 30 163.92 118 176.12 152 C161.48 160 137.08 170 120.00 214 C102.92 170 78.52 160 63.88 152 C76.08 118 113.90 30 120.00 8 Z" fill="url(#f)" stroke="url(#t)" stroke-width=".4"/><path d="M120.00 48 C123.66 64 135.86 118 141.96 146 C135.86 152 126.10 164 120.00 186 C113.90 164 104.14 152 98.04 146 C104.14 118 116.34 64 120.00 48 Z" fill="url(#f)" stroke="url(#t)" stroke-width=".4"/></svg>';
     const tick = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><path d="M3 7.4 5.9 10.2 11 4.4" fill="none" stroke="#11151a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+    const lightTick = tick.replace('%2311151a', '%23e9eef4');
     const edges = 'data:image/svg+xml,' + encodeURIComponent(trace);
+
+    // What lights up under the pointer
+    const controls = '.raised, .fab, .btnPlay, .MuiButton-root, .smart-search-btn, .emby-input, .emby-textarea, .emby-select, .MuiFilledInput-root, .MuiOutlinedInput-root';
 
     const css = `
 html:not([data-theme="light"]) {
@@ -26,11 +30,22 @@ html:not([data-theme="light"]) {
     --proteus-glass-strong: rgba(255, 255, 255, 0.12);
     --proteus-solid: rgba(21, 25, 31, 0.94);
     --proteus-veil: rgba(24, 29, 36, 0.74);
-    --proteus-line: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    --proteus-edge: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(0, 0, 0, 0.35);
-    --proteus-panel: 20px;
-    --proteus-item: 12px;
-    --proteus-metal: linear-gradient(180deg, #f3f7fb, #b9c6d4 55%, #9fb0c2);
+    /* The material. Glass bends light at its rim, so two opposite corners shine, and the rest
+       of the edge is only a thin line. All of it are shadows, which cost nothing to keep. */
+    --proteus-line: inset 0 0 0 1px rgba(255, 255, 255, 0.075), inset 1px 1px 1px -0.4px rgba(255, 255, 255, 0.4), inset -1px -1px 1px -0.4px rgba(255, 255, 255, 0.2);
+    /* The same for the many small labels on the posters, without the soft part */
+    --proteus-hair: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    /* Larger pieces are thicker: light also reaches a little into them */
+    --proteus-thick: inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 1.5px 1.5px 1.5px -0.7px rgba(255, 255, 255, 0.46), inset -1.5px -1.5px 1.5px -0.7px rgba(255, 255, 255, 0.24), inset 0 0 22px rgba(214, 228, 244, 0.07);
+    /* Fields are cut into the glass */
+    --proteus-well: inset 0 0 0 1px rgba(255, 255, 255, 0.085), inset 0 2px 5px rgba(0, 0, 0, 0.28), inset -1px -1px 1px -0.4px rgba(255, 255, 255, 0.26);
+    --proteus-edge: inset 1px 1px 1px -0.3px #fff, inset -1px -1px 1px -0.3px rgba(255, 255, 255, 0.75), inset 0 -6px 10px -6px rgba(90, 110, 132, 0.42), 0 2px 8px rgba(0, 0, 0, 0.3);
+    --proteus-panel: 26px;
+    --proteus-item: 16px;
+    --proteus-field: 22px;
+    --proteus-metal: linear-gradient(180deg, #f6f9fc, #ccd7e2 60%, #bac8d6);
+    --proteus-pane: linear-gradient(135deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.07) 46%, rgba(255, 255, 255, 0.12));
+    --proteus-ring: 0 0 0 4px rgba(200, 214, 228, 0.16);
     --proteus-back: radial-gradient(1100px 620px at 50% -8%, #1f2a37, #10151b 55%, #0a0c0f);
 
     /* Jellyfin's own colours */
@@ -57,6 +72,29 @@ html:not([data-theme="light"]) {
     --tertiary-background-transparent: rgba(27, 32, 39, 0.86) !important;
 }
 
+/* Type: Geist, which comes with Proteus. The rest are Jellyfin's own fonts for other scripts. */
+html, html body, html :is(.MuiTypography-root, .MuiButtonBase-root, .MuiInputBase-root, .MuiInputBase-input, .MuiFormLabel-root, .MuiFormHelperText-root, .MuiTableCell-root, .MuiChip-root, .MuiTooltip-tooltip, .MuiAlert-root) {
+    font-family: Geist, "Noto Sans", "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", sans-serif;
+}
+html[lang|="ja"], html[lang|="ja"] body {
+    font-family: Geist, "Noto Sans", "Noto Sans JP", "Noto Sans HK", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", sans-serif;
+}
+html[lang|="ko"], html[lang|="ko"] body {
+    font-family: Geist, "Noto Sans", "Noto Sans KR", "Noto Sans HK", "Noto Sans JP", "Noto Sans SC", "Noto Sans TC", sans-serif;
+}
+html[lang="zh-CN"], html[lang="zh-CN"] body {
+    font-family: Geist, "Noto Sans", "Noto Sans SC", "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans TC", sans-serif;
+}
+html[lang="zh-TW"], html[lang="zh-TW"] body {
+    font-family: Geist, "Noto Sans", "Noto Sans TC", "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", sans-serif;
+}
+html :is(h1, h2, h3) {
+    letter-spacing: -0.018em;
+}
+html :is(.osdTimeText, .osdPositionText, .osdDurationText, .nowPlayingBarCurrentTime, .headerClock) {
+    font-variant-numeric: tabular-nums;
+}
+
 /* Background */
 html:not([data-theme="light"]):not(.transparentDocument) .backgroundContainer:not(.withBackdrop):not(.backgroundContainer-transparent) {
     background: var(--proteus-back) !important;
@@ -77,8 +115,8 @@ html:not([data-theme="light"]):not(.transparentDocument) .backgroundContainer:no
     opacity: 0.5;
     background: url("${edges}") calc(100% + 9vh) 22vh / auto 96vh no-repeat;
 }
-html:not([data-theme="light"]) #reactRoot:has(.proteusFog) > .backgroundContainer::before,
-html:not([data-theme="light"]) #reactRoot:has(.proteusFog) > .backgroundContainer::after {
+html.proteusLogin:not([data-theme="light"]) .backgroundContainer::before,
+html.proteusLogin:not([data-theme="light"]) .backgroundContainer::after {
     display: none;
 }
 
@@ -105,10 +143,25 @@ html:not([data-theme="light"]) img[src*="icon-transparent"] {
     width: 100%;
     height: 100%;
 }
+html:not([data-theme="light"]) #loginPage > .proteusCard {
+    border-radius: 32px;
+    box-shadow: var(--proteus-thick), 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+html:not([data-theme="light"]) #loginPage .btnForgotPassword.btnForgotPassword {
+    background: none;
+    box-shadow: none;
+}
 /* In front of the light */
 .proteusLogo ~ * {
     position: relative;
     z-index: 1;
+}
+
+.proteusLens {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
 }
 
 /* Bars, menus and dialogs */
@@ -119,10 +172,15 @@ html:not([data-theme="light"]) .MuiAppBar-root:not(.osdHeader):has(> .MuiToolbar
 html:not([data-theme="light"]).layout-desktop .MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root {
     margin: 10px 24px 0;
     padding-inline: 14px !important;
-    border-radius: 24px;
-    background: rgba(30, 36, 44, 0.62);
-    backdrop-filter: blur(var(--blur, 10px));
-    box-shadow: var(--proteus-line), 0 6px 22px rgba(0, 0, 0, 0.28);
+    border-radius: 99px;
+    background: linear-gradient(180deg, rgba(48, 57, 69, 0.5), rgba(24, 30, 38, 0.56));
+    backdrop-filter: none;
+    box-shadow: var(--proteus-thick), 0 8px 26px rgba(0, 0, 0, 0.32);
+}
+/* As long as the page is at its top, nothing lies behind the bar. Leaving the effect out until
+   then makes long pages appear about 0.2 seconds sooner. */
+html:not([data-theme="light"]).layout-desktop .MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root[data-proteus-over] {
+    backdrop-filter: var(--proteus-bend, blur(var(--blur, 10px))) saturate(1.35);
 }
 html:not([data-theme="light"]) .MuiAppBar-root .MuiButton-root {
     border-radius: 99px;
@@ -133,9 +191,9 @@ html:not([data-theme="light"]) .MuiAppBar-root :is(.MuiButton-root, .MuiIconButt
 }
 html:not([data-theme="light"]) :is(.MuiMenu-paper, .MuiPopover-paper, .MuiDialog-paper, .MuiAutocomplete-paper) {
     background: var(--proteus-veil) !important;
-    backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px) saturate(1.3);
     border-radius: var(--proteus-panel) !important;
-    box-shadow: var(--proteus-line), 0 18px 50px rgba(0, 0, 0, 0.55) !important;
+    box-shadow: var(--proteus-thick), 0 18px 50px rgba(0, 0, 0, 0.55) !important;
 }
 html:not([data-theme="light"]) .MuiDrawer-paper {
     background: var(--proteus-solid) !important;
@@ -145,7 +203,7 @@ html:not([data-theme="light"]) .MuiMenuItem-root {
     margin-inline: 6px;
     border-radius: var(--proteus-item);
 }
-html:not([data-theme="light"]) :is(.headerTabs, .headerRight, .mainDetailButtons) {
+html:not([data-theme="light"]) :is(.headerTabs, .skinHeader .headerRight, .mainDetailButtons) {
     box-shadow: var(--proteus-line);
 }
 html:not([data-theme="light"]) .layout-desktop .mainDrawer,
@@ -163,9 +221,9 @@ html:not([data-theme="light"]) .navMenuOption-selected {
 }
 html:not([data-theme="light"]) .dialog:not(.dialog-fullscreen):not(.dialog-fullscreen-lowres) {
     background: var(--proteus-veil) !important;
-    backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px) saturate(1.3);
     border-radius: var(--proteus-panel) !important;
-    box-shadow: var(--proteus-line), 0 18px 50px rgba(0, 0, 0, 0.55) !important;
+    box-shadow: var(--proteus-thick), 0 18px 50px rgba(0, 0, 0, 0.55) !important;
 }
 html:not([data-theme="light"]) .dialog :is(.formDialogHeader, .formDialogFooter):not(.formDialogHeader-clear):not(.formDialogFooter-clear) {
     background: rgba(255, 255, 255, 0.04);
@@ -189,12 +247,13 @@ html:not([data-theme="light"]) :is(.detailSectionContent, .trackSelections, .det
 }
 
 /* Settings: each group is one panel */
+html:not([data-theme="light"]) .userPreferencesPage form > .MuiStack-root > .MuiStack-root:has(> h2),
 html:not([data-theme="light"]) .userPreferencesPage .settingsContainer .verticalSection:not(.verticalSection .verticalSection):not(:empty),
 html:not([data-theme="light"]) .userPreferencesPage .verticalSection:has(> .listItem-border) {
     margin-bottom: 20px;
-    padding: 20px 24px 12px !important;
+    padding: 20px 24px 14px !important;
     border-radius: var(--proteus-panel);
-    background: rgba(255, 255, 255, 0.035);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.028) 50%, rgba(255, 255, 255, 0.045));
     box-shadow: var(--proteus-line);
 }
 html:not([data-theme="light"]) .userPreferencesPage .verticalSection:has(> .listItem-border) {
@@ -216,66 +275,333 @@ html:not([data-theme="light"]) .jtLockNote {
     background: var(--proteus-glass);
     box-shadow: var(--proteus-line);
 }
-html:not([data-theme="light"]) .sectionTitle {
-    font-weight: 500;
-    letter-spacing: -0.01em;
+html:not([data-theme="light"]) :is(.sectionTitle, .userPreferencesPage h2) {
+    font-weight: 600;
+    letter-spacing: -0.018em;
 }
 
-/* Buttons and fields */
-html:not([data-theme="light"]) :is(.raised, .fab):not(.button-submit):not(.button-delete):not(.btnPlay) {
-    background: var(--proteus-glass-strong);
+/* Light under the pointer. It spreads from where the pointer came in. */
+html:not([data-theme="light"]) :is(${controls}) {
+    --proteus-spot: radial-gradient(var(--proteus-glow) circle at var(--proteus-x, -300px) var(--proteus-y, 50%), rgba(255, 255, 255, 0.2), transparent);
+}
+html:not([data-theme="light"]) :is(${controls}):hover {
+    --proteus-glow: 150px;
+}
+
+/* Buttons */
+html:not([data-theme="light"]) :is(.raised, .fab, .MuiButton-contained):not(.button-submit):not(.button-delete):not(.btnPlay):not(.MuiButton-containedPrimary) {
+    background: var(--proteus-spot), var(--proteus-pane);
     box-shadow: var(--proteus-line);
     color: #fff;
 }
-html:not([data-theme="light"]) :is(.raised, .fab):not(.button-submit):not(.button-delete):not(.btnPlay):hover {
-    background: rgba(255, 255, 255, 0.2);
+html:not([data-theme="light"]) :is(.raised, .MuiButton-contained, .MuiButton-outlined, .MuiButton-text) {
+    border-radius: 99px !important;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+}
+html:not([data-theme="light"]) .MuiButton-outlined {
+    border-color: transparent !important;
+    background: var(--proteus-spot), var(--proteus-pane);
+    box-shadow: var(--proteus-line);
 }
 html:not([data-theme="light"]) :is(.button-submit, .mainDetailButtons .btnPlay, .MuiButton-containedPrimary, .MuiButtonGroup-contained .MuiButton-contained, .smart-search-btn.active) {
-    background: var(--proteus-metal) !important;
+    background: radial-gradient(var(--proteus-glow) circle at var(--proteus-x, -300px) var(--proteus-y, 50%), #fff, transparent), var(--proteus-metal) !important;
     box-shadow: var(--proteus-edge) !important;
     color: #11151a !important;
 }
-html:not([data-theme="light"]) :is(.button-submit, .mainDetailButtons .btnPlay, .MuiButton-containedPrimary, .MuiButtonGroup-contained .MuiButton-contained, .smart-search-btn.active):hover {
-    filter: brightness(1.08);
+/* Glass gives a little when it is pressed */
+html:not([data-theme="light"]) :is(.raised, .fab, .btnPlay, .MuiButton-root, .smart-search-btn, .paper-icon-button-light):active {
+    scale: 0.97;
 }
 html:not([data-theme="light"]) .smart-search-btn {
     padding: 0.5em 1.1em !important;
     border-radius: 99px !important;
 }
 html:not([data-theme="light"]) .smart-search-btn:not(.active) {
-    background: var(--proteus-glass-strong) !important;
+    background: var(--proteus-spot), var(--proteus-pane) !important;
     box-shadow: var(--proteus-line);
     color: #fff !important;
 }
-html:not([data-theme="light"]) :is(.emby-button, .paper-icon-button-light, .listItem-border, .actionSheetMenuItem) {
-    transition: background-color 0.16s ease, color 0.16s ease, filter 0.16s ease;
+html:not([data-theme="light"]) :is(.raised, .fab, .btnPlay, .smart-search-btn, .MuiButton-root) {
+    transition: --proteus-glow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), scale 0.25s cubic-bezier(0.3, 1.6, 0.6, 1), background-color 0.16s ease, color 0.16s ease;
+}
+html:not([data-theme="light"]) :is(.paper-icon-button-light, .listItem-border, .actionSheetMenuItem) {
+    transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.6, 1), background-color 0.16s ease, color 0.16s ease;
 }
 html:not([data-theme="light"]) :is(.emby-button, .paper-icon-button-light, .MuiButtonBase-root):focus-visible {
     outline: 2px solid rgba(200, 214, 228, 0.75);
     outline-offset: 2px;
 }
-/* The plain check boxes in Client Settings and in add-ons */
-html:not([data-theme="light"]) .dialog input[type="checkbox"]:not(.emby-checkbox) {
-    appearance: none;
-    width: 18px;
-    height: 18px;
-    margin: 0 6px 0 0;
-    border-radius: 6px;
-    vertical-align: -4px;
-    background: var(--proteus-glass);
-    box-shadow: var(--proteus-line);
+
+/* Fields */
+html:not([data-theme="light"]) :is(.emby-input, .emby-textarea, .emby-select) {
+    min-height: 44px;
+    padding: 0.55em 1.15em !important;
+    border: 0 !important;
+    border-radius: var(--proteus-field) !important;
+    background: var(--proteus-spot), rgba(255, 255, 255, 0.065) !important;
+    box-shadow: var(--proteus-well) !important;
+    color: #f1f5f9;
+    outline: none !important;
+    transition: --proteus-glow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease;
+}
+html:not([data-theme="light"]) :is(.emby-input, .emby-textarea, .emby-select):focus,
+html:not([data-theme="light"]) :is(.MuiFilledInput-root, .MuiOutlinedInput-root).Mui-focused {
+    box-shadow: inset 0 0 0 1.5px rgba(214, 226, 238, 0.72), inset 0 2px 5px rgba(0, 0, 0, 0.2), var(--proteus-ring) !important;
+}
+html:not([data-theme="light"]) :is(.emby-input, .emby-textarea)::placeholder {
+    color: rgba(228, 235, 242, 0.45);
+}
+html:not([data-theme="light"]) :is(.inputLabel, .selectLabel, .textareaLabel) {
+    margin: 0 0 0.45em 1.2em;
+    color: rgba(228, 235, 242, 0.7) !important;
+    font-size: 0.93em;
+}
+html:not([data-theme="light"]) :is(.inputContainer, .selectContainer, .textareaContainer) > .fieldDescription {
+    padding-left: 1.3em;
+}
+html:not([data-theme="light"]) .selectArrowContainer {
+    right: 0.85em;
+    opacity: 0.7;
+}
+html:not([data-theme="light"]) :is(.MuiFilledInput-root, .MuiOutlinedInput-root) {
+    border-radius: var(--proteus-field) !important;
+    background: var(--proteus-spot), rgba(255, 255, 255, 0.065) !important;
+    box-shadow: var(--proteus-well);
+    transition: --proteus-glow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease;
+}
+html:not([data-theme="light"]) .MuiFilledInput-root::before,
+html:not([data-theme="light"]) .MuiFilledInput-root::after,
+html:not([data-theme="light"]) .MuiOutlinedInput-notchedOutline {
+    display: none;
+}
+html:not([data-theme="light"]) .MuiFilledInput-root:not(.MuiInputBase-multiline) > .MuiFilledInput-input {
+    padding-inline: 20px;
+    border-radius: var(--proteus-field);
+    background: none !important;
+}
+html:not([data-theme="light"]) .MuiFilledInput-multiline {
+    padding-inline: 20px;
+}
+html:not([data-theme="light"]) .MuiInputLabel-filled {
+    margin-left: 8px;
+}
+html:not([data-theme="light"]) .MuiSelect-icon {
+    right: 14px;
+}
+html:not([data-theme="light"]) .MuiFormHelperText-root {
+    margin-inline: 20px;
+}
+
+/* Lists of choices: a pane of glass that comes out of its field, see proteusLists.js */
+.proteusList {
+    position: fixed;
+    z-index: 1000000;
+    box-sizing: border-box;
+    padding: 7px;
+    border-radius: var(--proteus-panel);
+    background: var(--proteus-veil);
+    backdrop-filter: blur(18px) saturate(1.3);
+    box-shadow: var(--proteus-thick), 0 18px 50px rgba(0, 0, 0, 0.55);
+    color: #e2e9f0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    user-select: none;
+    transform-origin: 50% 0;
+    animation: proteusListIn 0.26s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.proteusList.up {
+    transform-origin: 50% 100%;
+}
+.proteusList.leaving {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+}
+@keyframes proteusListIn {
+    from { opacity: 0; scale: 0.96 0.86; }
+}
+.proteusListRow {
+    position: relative;
+    padding: 0.6em 1em 0.6em 2.4em;
+    border-radius: calc(var(--proteus-panel) - 7px);
     cursor: pointer;
 }
-html:not([data-theme="light"]) .dialog input[type="checkbox"]:not(.emby-checkbox):checked {
-    background: url("${tick}") center / 14px no-repeat, var(--proteus-metal);
+[dir="rtl"] > .proteusListRow {
+    padding: 0.6em 2.4em 0.6em 1em;
+}
+.proteusListRow.marked {
+    background: rgba(255, 255, 255, 0.13);
+    color: #fff;
+}
+.proteusListRow[aria-disabled] {
+    opacity: 0.4;
+    cursor: default;
+}
+.proteusListRow[aria-selected="true"] {
+    font-weight: 600;
+    color: #fff;
+}
+.proteusListRow[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0.85em;
+    top: calc(50% - 0.5em);
+    width: 1em;
+    height: 1em;
+    background: url("${lightTick}") center / contain no-repeat;
+}
+.proteusListTitle {
+    padding: 0.8em 1em 0.3em;
+    color: rgba(228, 235, 242, 0.55);
+    font-size: 0.85em;
+    font-weight: 600;
+}
+
+/* Check boxes: small panes, and silver once they are checked */
+html:not([data-theme="light"]) .checkboxOutline {
+    border: 0 !important;
+    border-radius: 0.5em !important;
+    background: rgba(255, 255, 255, 0.075) !important;
+    box-shadow: var(--proteus-well);
+}
+html:not([data-theme="light"]) .emby-checkbox:checked ~ .checkboxOutline {
+    background: var(--proteus-metal) !important;
     box-shadow: var(--proteus-edge);
 }
-html:not([data-theme="light"]) :is(.emby-input, .emby-textarea) {
-    background: var(--proteus-glass);
-    border-color: rgba(255, 255, 255, 0.1);
+html:not([data-theme="light"]) .emby-checkbox:focus-visible ~ .checkboxOutline {
+    outline: 2px solid rgba(200, 214, 228, 0.75);
+    outline-offset: 2px;
 }
-html:not([data-theme="light"]) :is(.emby-input, .emby-textarea):focus {
-    border-color: rgb(var(--proteus-silver)) !important;
+html:not([data-theme="light"]) .checkboxIcon-checked {
+    color: #11151a !important;
+}
+/* The plain ones in Client Settings and in add-ons */
+html:not([data-theme="light"]) .dialog input[type="checkbox"]:not(.emby-checkbox) {
+    appearance: none;
+    flex: none;
+    position: relative;
+    width: 46px;
+    height: 26px;
+    margin: 0 12px 0 0;
+    border-radius: 99px;
+    vertical-align: -8px;
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: var(--proteus-well);
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+/* In settings they are switches. The knob is a drop of glass, and gets clear while it is pressed. */
+html:not([data-theme="light"]) .userPreferencesPage .emby-checkbox-label {
+    padding-left: 60px;
+}
+html:not([data-theme="light"]) .userPreferencesPage .checkboxOutline {
+    top: 50%;
+    width: 46px;
+    height: 26px;
+    margin-top: -13px;
+    border-radius: 99px !important;
+    overflow: visible;
+    transition: background-color 0.2s ease;
+}
+html:not([data-theme="light"]) .userPreferencesPage .checkboxOutline > .checkboxIcon {
+    display: none !important;
+}
+html:not([data-theme="light"]) .userPreferencesPage .checkboxOutline::after,
+html:not([data-theme="light"]) .dialog input[type="checkbox"]:not(.emby-checkbox)::after,
+html:not([data-theme="light"]) .userPreferencesPage .MuiCheckbox-root::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 26px;
+    height: 20px;
+    border-radius: 99px;
+    background: linear-gradient(180deg, #fff, #d3dde7);
+    box-shadow: inset 1px 1px 1px -0.3px #fff, 0 1px 4px rgba(0, 0, 0, 0.45);
+    transition: translate 0.32s cubic-bezier(0.3, 1.45, 0.5, 1), scale 0.25s cubic-bezier(0.3, 1.6, 0.6, 1), background-color 0.2s ease;
+}
+html:not([data-theme="light"]) .userPreferencesPage .emby-checkbox:checked ~ .checkboxOutline,
+html:not([data-theme="light"]) .dialog input[type="checkbox"]:not(.emby-checkbox):checked,
+html:not([data-theme="light"]) .userPreferencesPage .MuiCheckbox-root.Mui-checked::before {
+    background: linear-gradient(180deg, #7f95ab, #a9bccf) !important;
+    box-shadow: inset 0 1px 4px rgba(20, 30, 42, 0.45), inset -1px -1px 1px -0.4px rgba(255, 255, 255, 0.5);
+}
+html:not([data-theme="light"]) .userPreferencesPage .emby-checkbox:checked ~ .checkboxOutline::after,
+html:not([data-theme="light"]) .dialog input[type="checkbox"]:not(.emby-checkbox):checked::after,
+html:not([data-theme="light"]) .userPreferencesPage .MuiCheckbox-root.Mui-checked::after {
+    translate: 14px;
+}
+html:not([data-theme="light"]) .userPreferencesPage .emby-checkbox-label:active .checkboxOutline::after,
+html:not([data-theme="light"]) .dialog input[type="checkbox"]:not(.emby-checkbox):active::after,
+html:not([data-theme="light"]) .userPreferencesPage .MuiCheckbox-root:active::after {
+    scale: 1.18 1.3;
+    background: rgba(255, 255, 255, 0.3);
+    box-shadow: var(--proteus-line), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+html:not([data-theme="light"]) .userPreferencesPage .MuiCheckbox-root {
+    width: 46px;
+    height: 26px;
+    margin: 8px 14px 8px 11px;
+    padding: 0;
+    border-radius: 99px;
+}
+html:not([data-theme="light"]) .userPreferencesPage .MuiCheckbox-root::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: var(--proteus-well);
+}
+html:not([data-theme="light"]) .userPreferencesPage .MuiCheckbox-root > svg {
+    display: none;
+}
+
+/* Switches and chips of the KefinTweaks add-on. It writes its blue into each of them. */
+html:not([data-theme="light"]) :is(.section-toggle-switch, .kefin-toggle-switch) {
+    background: rgba(255, 255, 255, 0.09) !important;
+    box-shadow: var(--proteus-well);
+}
+html:not([data-theme="light"]) :is(.section-toggle-switch, .kefin-toggle-switch):is([data-enabled="true"], [aria-pressed="true"]) {
+    background: linear-gradient(180deg, #7f95ab, #a9bccf) !important;
+}
+html:not([data-theme="light"]) .kefin-chip {
+    border-color: transparent !important;
+    background: var(--proteus-glass) !important;
+    box-shadow: var(--proteus-line);
+    color: rgba(228, 235, 242, 0.7) !important;
+}
+html:not([data-theme="light"]) .kefin-chip:is(.hsae-active, .active, [aria-pressed="true"]) {
+    background: rgba(214, 226, 238, 0.24) !important;
+    color: #fff !important;
+}
+html:not([data-theme="light"]) .kefin-toggle-card {
+    border-color: transparent !important;
+    border-radius: var(--proteus-item);
+    box-shadow: var(--proteus-line);
+}
+html:not([data-theme="light"]) .homeScreenSettingsContainer .paperList {
+    border-radius: var(--proteus-item);
+    background: rgba(255, 255, 255, 0.035);
+    box-shadow: var(--proteus-line);
+}
+
+/* Sliders: the knob is glass, and clear while it is moved */
+html:not([data-theme="light"]) .mdl-slider::-webkit-slider-thumb {
+    width: 24px !important;
+    height: 16px !important;
+    border: 0 !important;
+    border-radius: 99px !important;
+    background: linear-gradient(180deg, #fff, #d3dde7) !important;
+    box-shadow: inset 1px 1px 1px -0.3px #fff, 0 1px 5px rgba(0, 0, 0, 0.5) !important;
+    transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.6, 1), background-color 0.2s ease;
+}
+html:not([data-theme="light"]) .mdl-slider:active::-webkit-slider-thumb {
+    scale: 1.3 1.45;
+    background: rgba(255, 255, 255, 0.32) !important;
+    box-shadow: var(--proteus-line), 0 3px 12px rgba(0, 0, 0, 0.4) !important;
 }
 
 /* Pictures: a thin edge of light. It gets brighter near the pointer. */
@@ -306,13 +632,13 @@ html:not([data-theme="light"]) .quality-overlay-container .quality-overlay-label
     border: 0 !important;
     border-radius: 99px !important;
     background: rgba(14, 18, 23, 0.72) !important;
-    box-shadow: var(--proteus-line) !important;
+    box-shadow: var(--proteus-hair) !important;
     color: #e4ebf2 !important;
     text-shadow: none !important;
 }
 html:not([data-theme="light"]) :is(.countIndicator, .playedIndicator) {
     background: var(--proteus-metal) !important;
-    box-shadow: var(--proteus-edge) !important;
+    box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(0, 0, 0, 0.25) !important;
     color: #11151a !important;
 }
 /* While a picture loads */
@@ -358,10 +684,10 @@ html:not([data-theme="light"]).layout-desktop .videoOsdBottom {
 }
 html:not([data-theme="light"]).layout-desktop .videoOsdBottom .osdControls {
     max-width: none;
-    padding: 14px 20px 10px !important;
-    border-radius: 24px;
-    background: rgba(24, 29, 36, 0.66);
-    box-shadow: var(--proteus-line), 0 6px 22px rgba(0, 0, 0, 0.28);
+    padding: 14px 22px 10px !important;
+    border-radius: 30px;
+    background: linear-gradient(180deg, rgba(46, 55, 66, 0.6), rgba(20, 25, 32, 0.72));
+    box-shadow: var(--proteus-thick), 0 8px 26px rgba(0, 0, 0, 0.32);
 }
 html:not([data-theme="light"]).layout-desktop .videoOsdBottom .paper-icon-button-light:hover {
     background: var(--proteus-glass-strong) !important;
@@ -389,31 +715,141 @@ html:not([data-theme="light"]) .cardImageContainer .itemProgressBarForeground {
 html:not([data-theme="light"]) .itemProgressBar.itemProgressBar.itemProgressBar.itemProgressBar {
     backdrop-filter: none !important;
 }
+
+/* What the system asks for */
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-theme="light"]) :is(${controls}, .paper-icon-button-light, .checkboxOutline, .MuiCheckbox-root)::after,
+    html:not([data-theme="light"]) :is(${controls}, .paper-icon-button-light, .checkboxOutline, .proteusList) {
+        transition: none !important;
+        animation: none !important;
+        scale: none !important;
+    }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    html:not([data-theme="light"]) {
+        --proteus-veil: rgba(20, 24, 30, 0.98);
+        --proteus-line: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+        --proteus-thick: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+        --proteus-well: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+    }
+    html:not([data-theme="light"]).layout-desktop :is(.MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root.MuiToolbar-root, .videoOsdBottom .osdControls) {
+        background: rgba(20, 24, 30, 0.96);
+        backdrop-filter: none;
+    }
+}
 `;
+
+    // Known to the browser as a length, so that it can grow smoothly
+    try {
+        CSS.registerProperty({ name: '--proteus-glow', syntax: '<length>', inherits: false, initialValue: '0px' });
+    } catch {
+        // Already there, or not supported: the light then appears at once
+    }
 
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(css);
 
     const isOn = () => window.jmpInfo.settings?.main?.glassLook !== false;
 
-    // The light follows the pointer only over pictures, at most once per frame.
+    // The light follows the pointer only over pictures, buttons and fields, at most once per frame.
     let target = null;
     let event = null;
     const move = () => {
         const { clientX, clientY } = event;
         event = null;
-        const card = target?.querySelector('.cardScalable');
+        const card = target?.matches(controls) ? target : target?.querySelector('.cardScalable');
         if (!card) return;
         const box = card.getBoundingClientRect();
         card.style.setProperty('--proteus-x', `${Math.round(clientX - box.left)}px`);
         card.style.setProperty('--proteus-y', `${Math.round(clientY - box.top)}px`);
     };
     const onMove = e => {
-        target = e.target.closest?.('.cardBox:not(.visualCardBox)');
+        target = e.target.closest?.(`${controls}, .cardBox:not(.visualCardBox)`);
         if (!target) return;
         if (!event) requestAnimationFrame(move);
         event = e;
     };
+
+    // The bars at the top bend what is behind their rim, as thick glass does. For that, a small
+    // picture tells the browser how far to shift each point: not at all in the middle, and
+    // more and more towards the rim. It costs as much as the plain blur that it replaces.
+    const RIM = 20;
+    let lenses = 0;
+    const maps = new Map();
+    const drawMap = (w, h) => {
+        const r = h / 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const context = canvas.getContext('2d');
+        const picture = context.createImageData(w, h);
+        for (let y = 0, i = 0; y < h; y++) {
+            for (let x = 0; x < w; x++, i += 4) {
+                const dx = x + 0.5 - Math.max(r, Math.min(w - r, x + 0.5)), dy = y + 0.5 - r;
+                const far = Math.hypot(dx, dy) || 1;
+                const near = Math.max(0, 1 - Math.max(0, r - far) / RIM);
+                const shift = near * near * (1.4 - 0.4 * near) * 127;
+                picture.data[i] = 128 - dx / far * shift;
+                picture.data[i + 1] = 128 - dy / far * shift;
+                picture.data[i + 2] = 128;
+                picture.data[i + 3] = 255;
+            }
+        }
+        context.putImageData(picture, 0, 0);
+        return canvas.toDataURL();
+    };
+    const bend = bar => {
+        const w = bar.offsetWidth, h = bar.offsetHeight;
+        if (w < h || !h) return;
+        // The width goes back and forth with the scroll bar, so the last few are kept
+        const size = `${w}x${h}`;
+        if (!maps.has(size)) maps.set(size, drawMap(w, h));
+        if (maps.size > 4) maps.delete(maps.keys().next().value);
+        bar.proteusLens ??= Object.assign(document.createElement('div'), { className: 'proteusLens' });
+        const id = bar.dataset.proteusLens ??= `proteusLens${++lenses}`;
+        const area = `x="0" y="0" width="${w}" height="${h}"`;
+        bar.proteusLens.innerHTML = `<svg width="0" height="0" aria-hidden="true"><filter id="${id}" ${area} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feImage href="${maps.get(size)}" ${area} preserveAspectRatio="none" result="map"/><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="soft"/>
+            <feDisplacementMap in="soft" in2="map" scale="46" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
+        document.body.append(bar.proteusLens);
+        bar.style.setProperty('--proteus-bend', `url(#${id})`);
+    };
+    const waiting = new Map();
+    const bars = new ResizeObserver(entries => {
+        for (const { target: bar } of entries) {
+            // While the window is resized, the plain blur is enough
+            bar.style.removeProperty('--proteus-bend');
+            clearTimeout(waiting.get(bar));
+            waiting.set(bar, setTimeout(() => {
+                waiting.delete(bar);
+                requestIdleCallback(() => bar.isConnected && bend(bar), { timeout: 3000 });
+            }, 200));
+        }
+    });
+    const seen = new Set();
+    const findBars = () => {
+        for (const bar of seen) {
+            if (bar.isConnected) continue;
+            seen.delete(bar);
+            bars.unobserve(bar);
+            bar.proteusLens?.remove();
+        }
+        if (!isOn() || !document.documentElement.classList.contains('layout-desktop')) return;
+        for (const bar of document.querySelectorAll('.MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root')) {
+            if (seen.has(bar)) continue;
+            seen.add(bar);
+            bars.observe(bar);
+        }
+    };
+    const onScroll = () => {
+        const over = document.scrollingElement.scrollTop > 2;
+        for (const bar of seen) if (over !== 'proteusOver' in bar.dataset) bar.toggleAttribute('data-proteus-over', over);
+    };
+    document.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('viewshow', () => setTimeout(() => {
+        findBars();
+        onScroll();
+    }, 300));
 
     // The sign-in page gets the logo, with light in fog behind it.
     let login = null;
@@ -422,6 +858,7 @@ html:not([data-theme="light"]) .itemProgressBar.itemProgressBar.itemProgressBar.
         removeFog?.();
         removeFog = null;
         login = null;
+        document.documentElement.classList.remove('proteusLogin');
     };
     const enterLogin = page => {
         leaveLogin();
@@ -438,10 +875,13 @@ html:not([data-theme="light"]) .itemProgressBar.itemProgressBar.itemProgressBar.
             image.alt = '';
             image.src = 'data:image/svg+xml,' + encodeURIComponent(loginDrawing);
             logo.append(image);
+            page.firstElementChild.classList.add('proteusCard');
             page.firstElementChild.prepend(logo);
         }
+        document.documentElement.classList.add('proteusLogin');
         removeFog = window.proteusFog(logo);
     };
+    document.addEventListener('viewshow', () => window.apiPromise.then(api => api.system.reportPage('shown')), { once: true });
     document.addEventListener('viewshow', e => {
         if (e.target.id === 'loginPage') enterLogin(e.target);
         else leaveLogin();

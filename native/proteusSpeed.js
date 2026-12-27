@@ -1,0 +1,337 @@
+// Lets pages with many themes and add-ons react quickly. Nothing looks different.
+//
+// Rules like "html:has(#reactRoot main) .detailSection" hang on the root of the page. The
+// browser can not tell which change matters to them, so each change, however small, makes it
+// check every element again: 85 ms on a home page with 20,000 elements. Here such a rule asks
+// for a mark on that element instead, and a watcher keeps the mark up to date before each
+// picture. The rule keeps its place and its weight, so it still wins and loses as before.
+//
+// The same goes for rules that end in "> :nth-child(5)" or "> * + *" and fit any element there.
+// Because of them, adding one poster or one row makes the browser check everything around it again.
+(() => {
+    if (window.jmpInfo.settings.main.fasterPages === false || !/^https?:$/.test(location.protocol)) return;
+
+    // ---- Reading selectors ----
+
+    // The index after the bracket that opens at i
+    const after = (text, i) => {
+        let depth = 0, quote = '';
+        for (; i < text.length; i++) {
+            const c = text[i];
+            if (c === '\\') i++;
+            else if (quote) quote = c === quote ? '' : quote;
+            else if (c === '"' || c === "'") quote = c;
+            else if (c === '(' || c === '[') depth++;
+            else if ((c === ')' || c === ']') && --depth === 0) return i + 1;
+        }
+        return -1;
+    };
+
+    // Cuts a selector at the characters in "at", outside of brackets. The cut parts keep their character.
+    const cut = (text, at) => {
+        const parts = [''];
+        for (let i = 0; i < text.length; i++) {
+            const c = text[i];
+            if (c === '(' || c === '[') {
+                const end = after(text, i);
+                if (end < 0) return null;
+                parts[parts.length - 1] += text.slice(i, end);
+                i = end - 1;
+            } else if (at.includes(c)) parts.push(c);
+            else parts[parts.length - 1] += c;
+        }
+        return parts;
+    };
+
+    // Elements that exist once: the root, the body, and whatever has an id
+    const anchorOf = compound => {
+        const own = compound.replace(/\([^]*\)|\[[^]*\]/g, '');
+        const id = /#([\w-]+)/.exec(own);
+        if (id) return '#' + id[1];
+        if (/(^|[\s>+~,])html(?![\w-])|:root|\.layout-(desktop|mobile|tv)(?![\w-])/.test(own)) return 'html';
+        return /(^|[\s>+~,])body(?![\w-])/.test(own) ? 'body' : null;
+    };
+    const find = anchor => anchor === 'html' ? document.documentElement : anchor === 'body' ? document.body
+        : document.getElementById(anchor.slice(1));
+
+    // ---- Marks ----
+
+    const marks = new Map();
+    const places = new Map();
+    const PLACE = 'data-proteus-place';
+    const markFor = (anchor, inner) => {
+        const key = anchor + ' ' + inner;
+        if (!marks.has(key)) {
+            // Nothing is outside of the root, so there it can do without the slower ":scope"
+            const question = cut(inner, ',').map(s => s.replace(/^,/, '').trim())
+                .map(s => anchor === 'html' && !/^[>+~]/.test(s) ? s : ':scope ' + s).join(',');
+            document.createElement('i').querySelector(question);    // Throws if it can not be asked
+            marks.set(key, { anchor, question, name: 'data-proteus-has-' + marks.size });
+            update();
+        }
+        return marks.get(key).name;
+    };
+
+    let waiting = 0;
+    const update = () => {
+        waiting = 0;
+        for (const { anchor, question, name } of marks.values()) {
+            const element = find(anchor);
+            if (element) element.toggleAttribute(name, !!element.querySelector(question));
+        }
+        for (const [parents, inside] of places) {
+            for (const parent of document.querySelectorAll(parents)) {
+                for (const element of inside ? parent.querySelectorAll('*') : parent.children) {
+                    if (!element.hasAttribute(PLACE)) element.setAttribute(PLACE, '');
+                }
+            }
+        }
+    };
+
+    // The watcher notices elements, classes, ids and styles. Whatever else a rule asks for
+    // (the pointer, the focus, other attributes) stays with the browser.
+    const canWatch = inner => !/:has\(|&|::/.test(inner)
+        && !/\[(?!(class|id|style|hidden)[\]~|^$*=])/.test(inner)
+        && !/:(?!(not|is|where)\(|(first|last|only)-child|empty|nth-(last-)?child\()/.test(inner.replace(/\[[^\]]*\]/g, ''));
+
+    // ":has(x)" becomes ":is(:where([mark]), x:not(*))". The first part answers the question,
+    // the second one never applies and only gives the rule the weight it had.
+    const replaceHas = (compound, anchor) => {
+        let out = '', i = 0;
+        while (i < compound.length) {
+            if (compound.startsWith(':has(', i)) {
+                const end = after(compound, i + 4);
+                const inner = compound.slice(i + 5, end - 1);
+                if (end < 0 || !canWatch(inner)) return null;
+                const weight = cut(inner, ',').map(s => s.replace(/^[\s,>+~]+/, '').trim() + ':not(*)').join(',');
+                out += `:is(:where([${markFor(anchor, inner)}]),${weight})`;
+                i = end;
+            } else if (/^:(not|is|where)\(/.test(compound.slice(i))) {
+                const open = compound.indexOf('(', i), end = after(compound, open);
+                if (end < 0) return null;
+                const inner = compound.slice(open + 1, end - 1);
+                // With another element in between, it is no longer about the anchor
+                const parts = inner.includes(':has(') && cut(inner.trim(), ' >+~').length === 1 && replaceHas(inner, anchor);
+                out += compound.slice(i, open + 1) + (parts || inner) + ')';
+                i = end;
+            } else if (compound[i] === '[') {
+                const end = after(compound, i);
+                out += compound.slice(i, end);
+                i = end;
+            } else out += compound[i++];
+        }
+        return out;
+    };
+
+    const rewrite = selector => {
+        const parts = cut(selector, ' >+~,');
+        return parts && parts.map(part => {
+            if (!part.includes(':has(')) return part;
+            const anchor = anchorOf(part);
+            if (anchor) return replaceHas(part, anchor) ?? part;
+            // ":where(#reactRoot:has(x))": the anchor is one level further in
+            let out = '', i = 0;
+            for (let found; (found = /:(not|is|where)\(/.exec(part.slice(i))); ) {
+                const open = i + found.index + found[0].length, end = after(part, open - 1);
+                if (end < 0) return part;
+                out += part.slice(i, open) + (rewrite(part.slice(open, end - 1)) ?? part.slice(open, end - 1)) + ')';
+                i = end;
+            }
+            return out + part.slice(i);
+        }).join('');
+    };
+
+    // Without the brackets of the given pseudo classes, and what is in them
+    const without = (text, names) => {
+        for (let found; (found = names.exec(text)); ) {
+            const end = after(text, found.index + found[0].length - 1);
+            if (end < 0) return text;
+            text = text.slice(0, found.index) + text.slice(end);
+        }
+        return text;
+    };
+
+    // "x > :last-child" becomes "x > :where([place]):last-child", and all children of x get
+    // that mark. So the browser knows which elements it has to look at. "x > * + *" is the same.
+    // A tag alone does not help: "div + div" fits most of the page.
+    const isBare = compound => !/[.#[]/.test(without(compound, /:not\(/));
+    const markPlaces = selector => cut(selector, ',')?.map(part => {
+        if (part.includes('&') || !/:(nth|first|last|only)-|[+~]/.test(part)) return part;
+        const steps = [];           // Each compound with the combinator before it
+        let combinator = '';
+        for (const piece of cut(part.replace(/^,/, '').trim(), ' >+~')) {
+            const sign = /^[ >+~]/.test(piece) ? piece[0] : '';
+            if (sign && (sign !== ' ' || !combinator)) combinator = sign;
+            const compound = piece.slice(sign.length);
+            if (!compound) continue;
+            steps.push({ combinator, compound });
+            combinator = '';
+        }
+        const last = steps.length - 1;
+        const isSlow = /:(nth|first|last|only)-/.test(part)
+            || steps.some((step, i) => /[+~]/.test(step.combinator) && isBare(steps[i - 1].compound));
+        if (!isSlow || !isBare(steps[last].compound) || steps[last].compound.includes('|')) return part;
+        let i = last;
+        while (i > 0 && /[+~]/.test(steps[i].combinator)) i--;
+        if (i === 0) return part;
+        const write = list => list.map(s => (s.combinator.trim() ? ` ${s.combinator} ` : s.combinator) + s.compound).join('');
+        // Marking a few more does no harm
+        const parents = without(write(steps.slice(0, i)), /:(not|has)\(/).trim();
+        if (!parents || /::|[>+~]$|[>+~]\s+[>+~]/.test(parents)) return part;
+        document.createElement('i').querySelector(parents);
+        places.set(parents, places.get(parents) || steps[i].combinator === ' ');
+        // The browser would go by the tag if it saw one, so an unknown one stands in for its weight
+        steps[last].compound = steps[last].compound.replace(/^(\*|[\w-]*)/, tag => /\w/.test(tag)
+            ? `:is(:where(${tag}[${PLACE}]),proteus-none)` : `${tag}:where([${PLACE}])`);
+        return (part.startsWith(',') ? ', ' : '') + write(steps);
+    }).join('') ?? selector;
+
+    // ---- Style sheets ----
+
+    // Jellyfin marks the body when the pointer rests. Only TVs have rules for every link and
+    // button then, but without a TV too the browser would go through all of them.
+    const isTv = () => document.documentElement.classList.contains('layout-tv');
+    const tvRules = [];
+    const leaveOutTv = rule => {
+        const text = rule.selectorText;
+        const parts = cut(text, ',');
+        const rest = parts?.map(s => s.replace(/^,/, '').trim()).filter(s => !/^\.layout-tv\s.*\.mouseIdle/.test(s));
+        if (!rest?.length || rest.length === parts.length) return;
+        tvRules.push({ rule, text, rest: rest.join(',') });
+        if (!isTv()) rule.selectorText = rest.join(',');
+    };
+
+    const readRules = rules => {
+        for (const rule of rules) {
+            if (rule.selectorText) {
+                const old = rule.selectorText;
+                let text = old.includes(':has(') && rewrite(old) || old;
+                if (/:(nth|first|last|only)-|[+~]/.test(text)) text = markPlaces(text);
+                if (text !== old) rule.selectorText = text;
+                if (rule.selectorText.includes('.mouseIdle')) leaveOutTv(rule);
+            }
+            if (rule.cssRules?.length) readRules(rule.cssRules);
+        }
+    };
+
+    // Themes and add-ons often come from other sites, where scripts may not read them. A copy
+    // of the same file takes their place. Without an answer, everything stays as it is.
+    const SLOW = /:has\(|:(nth|first|last|only)-|[+~]\s*[*:]/;
+    const copies = new Map();
+    const removeCopies = owner => {
+        copies.get(owner)?.forEach(copy => copy.remove());
+        copies.delete(owner);
+    };
+    const fetchText = async href => {
+        const answer = await fetch(href, { cache: 'force-cache', credentials: 'omit' });
+        if (!answer.ok) throw new Error(answer.status);
+        const place = u => /^(["']?)(data:|#)/.test(u) ? u : `"${new URL(u.replace(/^["']|["']$/g, ''), answer.url).href}"`;
+        return (await answer.text())
+            .replace(/@import\s+(["'])(.*?)\1/g, (m, q, u) => `@import url(${place(u)})`)
+            .replace(/url\(\s*((["']?)[^]*?\2)\s*\)/g, (m, u) => `url(${place(u)})`);
+    };
+    const putCopies = (owner, texts, put) => {
+        removeCopies(owner);
+        const made = texts.map(text => {
+            const copy = document.createElement('style');
+            copy.dataset.proteusCopy = '';
+            copy.textContent = text;
+            put(copy);
+            return copy;
+        });
+        copies.set(owner, made);
+        made.forEach(copy => read(copy.sheet));
+    };
+    const readImports = async (sheet, imports) => {
+        const owner = sheet.ownerNode;
+        if (!owner || imports.some(r => r.media.length || r.layerName != null || r.supportsText)) return;
+        const texts = await Promise.all(imports.map(r => fetchText(new URL(r.href, owner.baseURI).href)));
+        if (!owner.isConnected || owner.sheet !== sheet || !texts.some(t => SLOW.test(t))) return;
+        imports.forEach(() => sheet.deleteRule(0));
+        putCopies(owner, texts, copy => owner.before(copy));
+    };
+    const readLink = async (sheet, link) => {
+        if (link.media && link.media !== 'all') return;
+        const text = await fetchText(link.href);
+        if (!link.isConnected || link.sheet !== sheet || sheet.disabled || !SLOW.test(text)) return;
+        const before = marks.size + places.size;
+        const test = new CSSStyleSheet();
+        test.replaceSync(text.replace(/@import[^;]+;/g, ''));
+        readRules(test.cssRules);
+        if (marks.size + places.size === before) return;    // Nothing in it is slow
+        sheet.disabled = true;
+        putCopies(link, [text], copy => link.after(copy));
+    };
+
+    const seen = new WeakSet();
+    const growing = new Map();
+    const readNew = () => {
+        for (const [sheet, count] of growing) {
+            if (!sheet.ownerNode?.isConnected) growing.delete(sheet);
+            else if (sheet.cssRules.length !== count) {
+                growing.set(sheet, sheet.cssRules.length);
+                readRules([...sheet.cssRules].slice(sheet.cssRules.length > count ? count : 0));
+            }
+        }
+    };
+    const read = sheet => {
+        if (!sheet || seen.has(sheet)) return;
+        const owner = sheet.ownerNode;
+        const text = owner?.nodeName === 'STYLE' ? owner.textContent : null;
+        let rules;
+        try { rules = sheet.cssRules; } catch { rules = null; }
+        if (text === '' && rules) {         // Filled by a script, rule by rule
+            growing.set(sheet, growing.get(sheet) ?? 0);
+            return;
+        }
+        seen.add(sheet);
+        if (!rules) {
+            if (owner?.nodeName === 'LINK') readLink(sheet, owner).catch(() => {});
+            return;
+        }
+        const imports = [];
+        for (const rule of rules) {
+            if (!(rule instanceof CSSImportRule)) break;
+            imports.push(rule);
+        }
+        if (imports.length) readImports(sheet, imports).catch(() => {});
+        if (text === null || SLOW.test(text) || text.includes('.mouseIdle')) readRules(rules);
+    };
+    const readAll = () => {
+        for (const sheet of document.styleSheets) {
+            try { read(sheet); } catch (e) { console.warn('Faster pages: a style sheet stays as it is', e); }
+        }
+        for (const owner of copies.keys()) if (!owner.isConnected) removeCopies(owner);
+    };
+
+    // ---- Keeping up with the page ----
+
+    const isStyle = node => node.nodeName === 'STYLE' || node.nodeName === 'LINK';
+    new MutationObserver(records => {
+        let styles = false;
+        for (const { type, target, addedNodes, removedNodes } of records) {
+            if (type === 'childList' && (target.nodeName === 'STYLE' || [...addedNodes].some(isStyle) || [...removedNodes].some(isStyle))) styles = true;
+            if (type === 'attributes' && target === document.documentElement) tvRules.forEach(r => {
+                const want = isTv() ? r.text : r.rest;
+                if (r.shown !== want) r.rule.selectorText = r.shown = want;
+            });
+        }
+        if (styles) readAll();
+        if (!waiting) waiting = requestAnimationFrame(() => {
+            readNew();
+            update();
+        });
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'id', 'style', 'hidden'] });
+    document.addEventListener('load', e => { if (e.target.nodeName === 'LINK') readAll(); }, true);
+
+    // ---- Scrolling ----
+
+    // A script that is passed around for Jellyfin marks the body while a page scrolls, to turn
+    // off hover effects. That alone stops the page for half a second each time, and the browser
+    // holds back hover effects while scrolling anyway.
+    document.addEventListener('DOMContentLoaded', () => {
+        const list = window.proteusBodyClasses = document.body.classList;
+        const add = list.add;
+        list.add = (...names) => add.apply(list, names.filter(name => name !== 'is-scrolling'));
+    });
+})();

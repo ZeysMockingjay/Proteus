@@ -30,9 +30,106 @@ Window
 
   signal reloadWebClient()
 
+  // With a saved server, its web client is loaded at once. The start page first asks the
+  // server twice and then loads the same client, which takes more than half a second.
+  // The start page still takes over whenever the server does not answer as it should: it
+  // knows how to retry, tells what is wrong and lets the user pick another server.
+  property string savedServer: ""
+  property bool quickStart: false
+
+  function useStartPage(reason) {
+    if (!quickStart)
+      return
+    console.log("Quick start: " + reason + ", opening the start page")
+    quickStart = false
+    web.stop()
+    web.url = components.settings.getWebClientUrl(webDesktopMode)
+  }
+
   Component.onCompleted: {
     if (components && components.settings) {
-      webUrl = components.settings.getWebClientUrl(webDesktopMode)
+      savedServer = components.settings.getSavedServerUrl()
+      quickStart = savedServer !== ""
+      webUrl = quickStart ? savedServer : components.settings.getWebClientUrl(webDesktopMode)
+    }
+  }
+
+  // No page yet
+  Timer {
+    id: answerTimer
+    interval: 3000
+    running: mainWindow.quickStart
+    onTriggered: mainWindow.useStartPage("no answer")
+  }
+
+  // A page, but not the web client: ask the server whether it still is a Jellyfin server
+  Timer {
+    id: clientTimer
+    interval: 8000
+    onTriggered: {
+      if (!mainWindow.quickStart)
+        return
+      components.system.checkServerConnectivity(mainWindow.savedServer)
+      identityTimer.start()
+    }
+  }
+
+  // The check repeats itself for a long time before it says no
+  Timer {
+    id: identityTimer
+    interval: 4000
+    onTriggered: mainWindow.useStartPage("this is no Jellyfin server")
+  }
+
+  Connections {
+    target: components.system
+    function onPageReported(stage) {
+      answerTimer.stop()
+      if (stage === "shown" || !mainWindow.quickStart)
+        splash.done = true
+      else
+        clientTimer.start()
+    }
+    function onWebClientReady() {
+      mainWindow.quickStart = false
+      clientTimer.stop()
+      identityTimer.stop()
+    }
+    function onServerConnectivityResult(url, success, result) {
+      if (!mainWindow.quickStart)
+        return
+      identityTimer.stop()
+      if (success)
+        mainWindow.quickStart = false
+      else
+        mainWindow.useStartPage("this is no Jellyfin server")
+    }
+  }
+
+  // The logo from the first picture on, until the first page is there. It takes no input.
+  Rectangle {
+    id: splash
+    property bool done: false
+    z: 101
+    anchors.fill: parent
+    color: "#0b0c0f"
+    visible: opacity > 0
+    opacity: done ? 0 : 1
+    Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+
+    Image {
+      anchors.centerIn: parent
+      height: 206
+      fillMode: Image.PreserveAspectFit
+      source: "qrc:/web-client/extension/logo.png"
+      sourceSize.height: 206 * Screen.devicePixelRatio
+    }
+
+    // Never stand in the way, whatever the page does
+    Timer {
+      interval: 6000
+      running: true
+      onTriggered: splash.done = true
     }
   }
 
@@ -329,6 +426,12 @@ Window
       else if (loadingInfo.status == WebEngineView.LoadFailedStatus)
       {
         console.log("WebEngineLoadRequest failure: " + loadingInfo.url + " error code: " + loadingInfo.errorCode);
+        if (mainWindow.quickStart)
+        {
+          mainWindow.useStartPage("the page did not load")
+          return
+        }
+        splash.done = true
         errorLabel.visible = true
         errorLabel.text = "Error loading client, this is bad and should not happen<br>" +
                           "You can try to <a href='reload'>reload</a> or head to our <a href='http://jellyfin.org'>support page</a><br><br>Actual Error: <pre>" +
