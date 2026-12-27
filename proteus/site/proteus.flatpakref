@@ -1,0 +1,9 @@
+[Flatpak Ref]
+Title=Proteus
+Name=io.github.zeysmockingjay.Proteus
+Branch=master
+Url=https://zeysmockingjay.github.io/Proteus/repo/
+SuggestRemoteName=proteus
+Homepage=https://github.com/ZeysMockingjay/Proteus
+IsRuntime=false
+RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo

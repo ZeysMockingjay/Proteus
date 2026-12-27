@@ -1,0 +1,85 @@
+# Builds Proteus for Linux as a Flatpak, installs it from its own web files, and starts it.
+# Runs on request, and for tags such as v1.2.0: then the files go to the web space of this project
+# (GitHub Pages), where Flatpak finds the new version, and Proteus with it.
+name: Proteus for Linux
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  APP: io.github.zeysmockingjay.Proteus
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        submodules: recursive
+    - name: The tag has to fit the version
+      if: github.ref_type == 'tag'
+      run: test "v$(tr -d '[:space:]' < proteus/VERSION)" = "$GITHUB_REF_NAME"
+    - name: Flatpak and the tools
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+        sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq flatpak ostree > /dev/null
+        flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+        flatpak install --user --noninteractive flathub org.flatpak.Builder org.kde.Sdk//6.11 org.kde.Platform//6.11 io.qt.qtwebengine.BaseApp//6.11 | tail -3
+        df -h / | tail -1
+    - name: Parts that were built before
+      uses: actions/cache@v6
+      with:
+        path: ~/work/${{ github.event.repository.name }}/build-state
+        key: linux-${{ hashFiles('proteus/io.github.zeysmockingjay.Proteus.yml', 'proteus/*.patch') }}-${{ github.sha }}
+        restore-keys: |
+          linux-${{ hashFiles('proteus/io.github.zeysmockingjay.Proteus.yml', 'proteus/*.patch') }}-
+          linux-
+    - name: Build, with the tests of the project
+      run: INSTALL=no proteus/build.sh
+    - name: Web files
+      run: |
+        repo=../build-repo
+        for ref in $(ostree refs --repo=$repo | grep '\.Debug/'); do ostree refs --repo=$repo --delete $ref; done
+        flatpak build-update-repo --title=Proteus --default-branch=master --prune --prune-depth=0 --generate-static-deltas $repo
+        cp -r proteus/site ../site
+        mv $repo ../site/repo
+        du -sh ../site
+        find ../site -type f | wc -l
+    - name: Install like a person would, and try it
+      run: |
+        python3 -m http.server 8123 --directory ../site > /dev/null 2>&1 &
+        sed 's#https://zeysmockingjay.github.io/Proteus/#http://127.0.0.1:8123/#' proteus/site/proteus.flatpakref > /tmp/test.flatpakref
+        flatpak install --user --noninteractive --from /tmp/test.flatpakref
+        dbus-run-session -- flatpak run --env=QT_QPA_PLATFORM=offscreen $APP --remote-debugging-port=9333 > /tmp/log.txt 2>&1 &
+        for i in $(seq 60); do
+          curl -s http://127.0.0.1:9333/json | grep -q 'find-webclient' && echo "ok  starts after $i s" && exit 0
+          sleep 1
+        done
+        tail -40 /tmp/log.txt
+        exit 1
+    - name: Files
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: ../site
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+    - id: pages
+      uses: actions/deploy-pages@v5

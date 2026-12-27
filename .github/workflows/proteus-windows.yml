@@ -27,7 +27,7 @@ jobs:
     - name: The tag has to fit the version
       if: github.ref_type == 'tag'
       shell: bash
-      run: test "v$(tr -d '[:space:]' < proteus/VERSION)" = "$GITHUB_REF_NAME"
+      run: test "v$(tr -d '[:space:]' < proteus/VERSION)" = "$GITHUB_REF_NAME" && test -f "proteus/releases/$GITHUB_REF_NAME.md"
     - name: Qt
       uses: jurplel/install-qt-action@v4
       with:
@@ -113,10 +113,11 @@ jobs:
     permissions:
       contents: write
     steps:
-    - uses: actions/download-artifact@v7
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
       with:
         name: Proteus-windows
     - name: Release
       env:
         GH_TOKEN: ${{ github.token }}
-      run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Proteus ${GITHUB_REF_NAME#v}" --generate-notes Proteus-*
+      run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Proteus ${GITHUB_REF_NAME#v}" --notes-file "proteus/releases/$GITHUB_REF_NAME.md" Proteus-*
