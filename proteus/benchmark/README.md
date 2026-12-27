@@ -4,7 +4,7 @@ Compares [Jellyfin Desktop](https://github.com/jellyfin/jellyfin-desktop) with P
 
 ## Results
 
-Jellyfin Desktop 2.0.0 and Proteus 1.1.1, on Ubuntu 26.10 and an Intel Core i7-6500U with HD Graphics 520. Measured on 27 December 2026 in 4 rounds, 8 for everything about the start, and 3 with five films each for opening films. The touchpad and the mouse wheel were measured with Proteus 1.1.0, which scrolls the same way. While the start with a server and opening again were measured, a browser and a chat program were busy as well. That is why these numbers are higher and vary more. The apps took turns, so both had the same conditions.
+Jellyfin Desktop 2.0.0 and Proteus 1.1.1, on Ubuntu 26.10 and an Intel Core i7-6500U with HD Graphics 520. Measured on 27 December 2026 in 4 rounds, 8 for everything about the start, and 3 with five films each for opening films. The touchpad and the mouse wheel were measured with Proteus 1.1.0, which scrolls the same way. While the start with a server and opening again were measured, a browser and a chat program were busy as well. That is why these numbers are higher and vary more. For the start, the apps took turns, so both had the same conditions.
 
 | Median (range) | Jellyfin Desktop | Proteus |
 |---|---|---|
