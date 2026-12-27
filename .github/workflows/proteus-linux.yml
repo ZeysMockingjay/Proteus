@@ -33,13 +33,10 @@ jobs:
         sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
         # The Flatpak of this Ubuntu is too old for the tools
         sudo add-apt-repository -y ppa:flatpak/stable > /dev/null
-        sudo apt-get install -y -qq flatpak ostree > /dev/null
+        sudo apt-get install -y -qq flatpak ostree dbus-daemon > /dev/null
         flatpak --version
-        # The builder looks for its tools there, too, and gives up if it is not set up
-        sudo flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
         flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
         flatpak install --user --noninteractive flathub org.flatpak.Builder org.kde.Sdk//6.11 org.kde.Platform//6.11 io.qt.qtwebengine.BaseApp//6.11 | tail -3
-        flatpak run --env=FLATPAK_USER_DIR="$HOME/.local/share/flatpak" --command=flatpak org.flatpak.Builder info --show-commit org.kde.Sdk//6.11
         df -h / | tail -1
     - name: Parts that were built before
       uses: actions/cache@v6
@@ -50,7 +47,8 @@ jobs:
           linux-${{ hashFiles('proteus/io.github.zeysmockingjay.Proteus.yml', 'proteus/*.patch') }}-
           linux-
     - name: Build, with the tests of the project
-      run: INSTALL=no proteus/build.sh
+      # The builder asks the Flatpak outside of its sandbox, through a session bus
+      run: INSTALL=no dbus-run-session -- proteus/build.sh
     - name: Web files
       run: |
         repo=../build-repo
