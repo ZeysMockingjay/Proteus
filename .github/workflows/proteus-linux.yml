@@ -24,8 +24,6 @@ jobs:
     timeout-minutes: 120
     steps:
     - uses: actions/checkout@v7
-      with:
-        submodules: recursive
     - name: The tag has to fit the version
       if: github.ref_type == 'tag'
       run: test "v$(tr -d '[:space:]' < proteus/VERSION)" = "$GITHUB_REF_NAME"

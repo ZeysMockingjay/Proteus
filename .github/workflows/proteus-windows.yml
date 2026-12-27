@@ -22,8 +22,13 @@ jobs:
     timeout-minutes: 60
     steps:
     - uses: actions/checkout@v7
-      with:
-        submodules: recursive
+    - name: MpvQt, from KDE or its copy on GitHub
+      shell: bash
+      run: |
+        git submodule update --init --depth=1 || {
+          git config --global url.https://github.com/KDE/.insteadOf https://invent.kde.org/libraries/
+          git submodule update --init --force
+        }
     - name: The tag has to fit the version
       if: github.ref_type == 'tag'
       shell: bash
