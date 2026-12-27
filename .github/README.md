@@ -35,7 +35,7 @@ Every feature of the original, in silver and glass.
 - **Finds your language:** the audio button is there for every film, with the language you prefer right next to it
 - **Says hello:** a short greeting that fits the time of day, while the first posters load. Your name and the switch are in Client Settings
 - **Two themes:** *Proteus*, and *Legacy Jellyfin* for the plain original look
-- **Keeps itself up to date** in the background, on Linux and on Windows
+- **Keeps itself up to date** in the background: on Windows from the releases of this project, on Linux through Flatpak
 - Installs next to Jellyfin Desktop, and can take over its login
 
 <div align="center">
@@ -78,6 +78,8 @@ flatpak install --user flathub org.flatpak.Builder org.kde.Sdk//6.11 io.qt.qtweb
 git clone https://github.com/ZeysMockingjay/Proteus.git
 Proteus/proteus/build.sh
 ```
+
+For a new version, run `git pull` and `proteus/build.sh` again. You don't have to close Proteus for that: it notices the new version, and changes to it the next time it starts.
 
 <details>
 <summary>Take over your login from Jellyfin Desktop</summary>

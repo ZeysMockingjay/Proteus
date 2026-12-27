@@ -19,6 +19,9 @@ MEGABYTES = lambda v: f'{v:.0f} MB'
 CARDS = (
     ('open_ms', 'Start until your server shows up', 'faster', SECONDS),
     ('reopen_ms', 'Opening it again, kept ready', 'faster', SECONDS),
+    ('film_page_ms', 'Click on a poster until its page is there', 'faster', SECONDS),
+    ('film_controls_ms', 'Play until the player can be used', 'faster', SECONDS),
+    ('film_first_picture_ms', 'Play until the film runs', 'faster', SECONDS),
     ('idle_cpu_percent', 'An open home page', 'less', PERCENT),
     ('h264', 'Playing a film, H.264', 'less', PERCENT),
     ('hevc10', 'Playing a film, HEVC with 10 bit', 'less', PERCENT),

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Compares Jellyfin Desktop and Proteus: how long they take to start, and what they use while
 // the home page is open and nobody touches it, or while a film plays. See README.md.
-//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|reopen|back|scroll|films] > proteus/benchmark/results.jsonl
+//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|reopen|back|scroll|films|watch] > proteus/benchmark/results.jsonl
 // The films are the ones that clips.sh of proteus-libmpv makes, in the folder "films" next to the profiles.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -235,6 +235,80 @@ const scroll = async (name, round) => {
     await close(app);
 };
 
+// Opens films of the server like a person: the pointer goes to a poster on the home page, rests
+// for a moment, clicks, and presses Play two seconds later. The server never hears of it: every
+// message about playing is answered here.
+const watch = async (name, round) => {
+    const app = open(name, name);
+    for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
+    await wait(5000);
+    const page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find(t => t.type === 'page');
+    const socket = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise(r => { socket.onopen = r; });
+    const waiting = new Map();
+    let id = 0;
+    const send = (method, params = {}) => new Promise(r => { waiting.set(++id, r); socket.send(JSON.stringify({ id, method, params })); });
+    socket.onmessage = m => {
+        const { id: answered, result, method, params } = JSON.parse(m.data);
+        waiting.get(answered)?.(result);
+        waiting.delete(answered);
+        const allow = ['Origin', 'Headers', 'Methods'].map(x => ({ name: `Access-Control-Allow-${x}`, value: '*' }));
+        if (method === 'Fetch.requestPaused') send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 204, responseHeaders: allow });
+    };
+    const js = async expression => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }))?.result?.value;
+    await send('Fetch.enable', { patterns: ['*/Sessions/Playing*', '*/PlayingItems/*', '*/PlayedItems/*', '*/UserPlayedItems/*', '*/UserData*'].map(urlPattern => ({ urlPattern })) });
+    // The same inside the page, so that it holds even if this program is stopped
+    await js(`(() => {
+        const about = u => /\\/Sessions\\/Playing|\\/PlayingItems\\/|\\/(User)?PlayedItems\\/|\\/UserData/i.test(String(u?.url ?? u));
+        const { fetch, navigator } = window, { open } = XMLHttpRequest.prototype, beacon = navigator.sendBeacon;
+        window.fetch = function (u, ...more) { return about(u) ? Promise.resolve(new Response(null, { status: 204 })) : fetch.call(this, u, ...more); };
+        XMLHttpRequest.prototype.open = function (method, u, ...more) { return open.call(this, method, about(u) ? 'data:,' : u, ...more); };
+        navigator.sendBeacon = function (u, ...more) { return about(u) || beacon.call(this, u, ...more); };
+    })()`);
+    await js(`window.shown = selector => [...document.querySelectorAll(selector)].find(e => e.getClientRects().length && +getComputedStyle(e).opacity > 0.5);
+        window.moment = null;
+        window.until = test => new Promise(r => { const end = performance.now() + 20000; const look = () => test() || performance.now() > end ? r(performance.timeOrigin + performance.now()) : requestAnimationFrame(look); look(); });
+        api.player.setMuted(true); api.player.playing.connect(() => { moment ??= performance.timeOrigin + performance.now(); }); 1`);
+    const point = async (selector, type, x = 0) => {
+        const at = JSON.parse(await js(`(() => { const e = ${selector}; ${type === 'click' ? '' : "e.scrollIntoView({ block: 'center', behavior: 'instant' });"} const b = e.getBoundingClientRect(); return JSON.stringify([b.x + b.width / 2, b.y + b.height / 3]); })()`));
+        const event = more => send('Input.dispatchMouseEvent', { x: at[0] + x, y: at[1], button: 'none', ...more });
+        await event({ type: 'mouseMoved' });
+        if (type !== 'click') return 0;
+        const start = Date.now();
+        event({ type: 'mousePressed', button: 'left', clickCount: 1 });
+        event({ type: 'mouseReleased', button: 'left', clickCount: 1 });
+        return start;
+    };
+    const PLAY = "shown('.itemDetailPage:not(.hide) .btnPlay, .itemDetailPage:not(.hide) .btnReplay')";
+    const details = [], controls = [], film = [];
+    for (let i = 0; i < 5; i++) {
+        const poster = `[...document.querySelectorAll('.page:not(.hide) .overflowPortraitCard[data-type="Movie"] .cardScalable')].filter(e => e.getClientRects().length)[${(round - 1) * 5 + i}]`;
+        await js(`until(() => location.hash.includes('/home') && ${poster})`);
+        await wait(1500);
+        await point(poster, 'move');
+        await wait(500);
+        await point(poster, 'move', 1);
+        await wait(300);
+        const opened = await point(poster, 'click', 2);
+        details.push(await js(`until(() => location.hash.includes('/details') && ${PLAY} && shown('.itemDetailPage:not(.hide) .itemName'))`) - opened);
+        await wait(2000);
+        await js('moment = null');
+        const pressed = await point(PLAY, 'click');
+        controls.push(await js("until(() => location.hash.includes('/video') && shown('.videoOsdBottom'))") - pressed);
+        await js('until(() => moment)');
+        film.push(await js('moment') - pressed);
+        await wait(1500);
+        for (const page of ['/video', '/details']) {
+            if (await js(`location.hash.includes('${page}')`)) await js('history.back()');
+            await wait(1500);
+        }
+    }
+    const middle = list => Math.round(list.sort((a, b) => a - b)[list.length >> 1]);
+    console.log(JSON.stringify({ app: name, round, film_page_ms: middle(details), film_controls_ms: middle(controls), film_first_picture_ms: middle(film) }));
+    socket.close();
+    await close(app);
+};
+
 const run = async (name, round, record = true) => {
     const start = performance.now();
     const app = open(name, name);
@@ -287,4 +361,13 @@ if (!part || part === 'scroll') {
 }
 if (!part || part === 'films') {
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await films(name, round);
+}
+if (!part || part === 'watch') {
+    for (let round = 1; round <= +rounds; round++) for (const name of order(round)) {
+        try { await watch(name, round); } catch (error) {
+            console.error(name, round, error.message);
+            await evaluate('window.api.system.exit()');
+            await wait(4000);
+        }
+    }
 }
