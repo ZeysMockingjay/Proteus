@@ -240,34 +240,35 @@ void main() {
     colour = vec4(result, max(cover * power, grey * 0.35));
 }`;
 
-    // Noise that repeats without a seam, in three dimensions
+    // Noise that repeats without a seam, in three dimensions. A few coarse grids are stretched to
+    // the full size, one direction after the other, so each step only mixes two numbers.
     const drawDust = () => {
         const n = 32;
         const data = new Uint8Array(n * n * n);
         const value = new Float32Array(n * n * n);
-        const ease = t => t * t * (3 - 2 * t);
+        // Each of the "rows" of numbers, "size" apart, becomes n long
+        const stretch = (from, cells, size, rows) => {
+            const to = new Float32Array(rows * n * size);
+            for (let i = 0; i < n; i++) {
+                const g = i / n * cells, g0 = Math.floor(g), t = g - g0;
+                const share = t * t * (3 - 2 * t);
+                const a = g0 * size, b = (g0 + 1) % cells * size;
+                for (let row = 0; row < rows; row++) {
+                    const start = row * cells * size, out = (row * n + i) * size;
+                    for (let k = 0; k < size; k++) to[out + k] = from[start + a + k] * (1 - share) + from[start + b + k] * share;
+                }
+            }
+            return to;
+        };
         let sum = 0;
         for (const cells of [4, 8, 16]) {
             const weight = 1 / cells ** 0.9;
-            const grid = Float32Array.from({ length: cells ** 3 }, Math.random);
-            const steps = Array.from({ length: n }, (_, i) => {
-                const g = i / n * cells;
-                return [Math.floor(g), (Math.floor(g) + 1) % cells, ease(g % 1)];
-            });
+            let grid = Float32Array.from({ length: cells ** 3 }, Math.random);
+            grid = stretch(grid, cells, 1, cells * cells);
+            grid = stretch(grid, cells, n, cells);
+            grid = stretch(grid, cells, n * n, 1);
+            for (let i = 0; i < value.length; i++) value[i] += weight * grid[i];
             sum += weight;
-            let i = 0;
-            for (const [z0, z1, fz] of steps) {
-                for (const [y0, y1, fy] of steps) {
-                    for (const [x0, x1, fx] of steps) {
-                        const row = (y, z) => {
-                            const at = (z * cells + y) * cells;
-                            return grid[at + x0] * (1 - fx) + grid[at + x1] * fx;
-                        };
-                        value[i++] += weight * ((row(y0, z0) * (1 - fy) + row(y1, z0) * fy) * (1 - fz)
-                            + (row(y0, z1) * (1 - fy) + row(y1, z1) * fy) * fz);
-                    }
-                }
-            }
         }
         for (let i = 0; i < data.length; i++) data[i] = value[i] / sum * 255;
         return { n, data };
@@ -277,39 +278,76 @@ void main() {
     // to the ridge and to the outline (less than 0 outside of them)
     const drawGlass = () => {
         const [w, h] = GLASS;
-        const points = d => {
-            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            path.setAttribute('d', d);
-            const length = path.getTotalLength(), count = 96;
-            return Array.from({ length: count }, (_, i) => {
-                const p = path.getPointAtLength(length * i / count);
-                return [(p.x - 120) / UNIT, (p.y - 111) / UNIT];
-            });
+        // The right half of a drawing as short lines, from the tip to the lower end. Four of them
+        // in a row share a circle around them.
+        const lines = d => {
+            const v = d.match(/-?[\d.]+/g).map(Number);
+            const at = [];
+            for (let i = 0; i < v.length / 2; i++) at.push((v[i * 2] - 120) / UNIT, (v[i * 2 + 1] - 111) / UNIT);
+            const x = [at[0]], y = [at[1]];
+            for (let c = 0; c < 2; c++) {
+                for (let i = 1; i <= 24; i++) {
+                    const t = i / 24, u = 1 - t, m = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+                    const mix = o => m.reduce((sum, part, k) => sum + part * at[(c * 3 + k) * 2 + o], 0);
+                    x.push(mix(0));
+                    y.push(mix(1));
+                }
+            }
+            const circles = [];
+            for (let i = 0; i < 48; i += 4) {
+                const cx = (x[i] + x[i + 4]) / 2, cy = (y[i] + y[i + 4]) / 2;
+                let r = 0;
+                for (let k = i; k <= i + 4; k++) r = Math.max(r, Math.hypot(x[k] - cx, y[k] - cy));
+                circles.push(cx, cy, r);
+            }
+            return { x: Float64Array.from(x), y: Float64Array.from(y), circles: Float64Array.from(circles), near: 0 };
         };
-        // Distance to a closed line, less than 0 outside
-        const distance = (line, x, y) => {
-            let best = 9, inside = false;
-            for (let i = 0, j = line.length - 1; i < line.length; j = i++) {
-                const [ax, ay] = line[j], [bx, by] = line[i];
-                const dx = bx - ax, dy = by - ay;
-                const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-                const ex = x - ax - dx * t, ey = y - ay - dy * t;
-                best = Math.min(best, ex * ex + ey * ey);
-                if (ay > y !== by > y && x < dx * (y - ay) / dy + ax) inside = !inside;
+        // Distance to such a line, less than 0 outside. Only right of the middle: both sides are
+        // mirrors of each other, so the closest place is always on the same side. Neighbours are
+        // close to the same part, so this starts there and skips every part that is too far away.
+        const distance = (line, px, py) => {
+            const { x, y, circles } = line;
+            let best = 81, near = line.near;
+            for (let n = -1; n < 12; n++) {
+                const part = n < 0 ? line.near : n;
+                if (n >= 0) {
+                    if (n === line.near) continue;
+                    const cx = px - circles[n * 3], cy = py - circles[n * 3 + 1], reach = Math.sqrt(best) + circles[n * 3 + 2];
+                    if (cx * cx + cy * cy >= reach * reach) continue;
+                }
+                for (let i = part * 4; i < part * 4 + 4; i++) {
+                    const dx = x[i + 1] - x[i], dy = y[i + 1] - y[i], ax = px - x[i], ay = py - y[i];
+                    let t = (ax * dx + ay * dy) / (dx * dx + dy * dy);
+                    t = t < 0 ? 0 : t > 1 ? 1 : t;
+                    const ex = ax - dx * t, ey = ay - dy * t, far = ex * ex + ey * ey;
+                    if (far < best) {
+                        best = far;
+                        near = part;
+                    }
+                }
+            }
+            line.near = near;
+            // Inside, if the line is further right at this height
+            let inside = false;
+            if (py > y[0] && py <= y[48]) {
+                let low = 0, high = 48;
+                while (high - low > 1) {
+                    const half = (low + high) >> 1;
+                    if (y[half] < py) low = half; else high = half;
+                }
+                inside = px < x[low] + (x[high] - x[low]) * (py - y[low]) / (y[high] - y[low]);
             }
             return inside ? Math.sqrt(best) : -Math.sqrt(best);
         };
-        const outer = points(outline), inner = points(ridge);
+        const outer = lines(outline), inner = lines(ridge);
         const out = new Float32Array(w * h), mid = new Float32Array(w * h);
         for (let j = 0; j < h; j++) {
-            // Both sides are mirrors of each other
             for (let i = 0; i < w / 2; i++) {
-                const x = ((i + 0.5) / w - 0.5) * 0.75, y = ((j + 0.5) / h - 0.5) * 1.5;
+                const x = (i + 0.5) / w * 0.75, y = ((j + 0.5) / h - 0.5) * 1.5;
                 const a = distance(outer, x, y), b = a > -0.03 ? distance(inner, x, y) : -1;
-                for (const k of [j * w + i, j * w + w - 1 - i]) {
-                    out[k] = a;
-                    mid[k] = b;
-                }
+                const right = j * w + w / 2 + i, left = j * w + w / 2 - 1 - i;
+                out[right] = out[left] = a;
+                mid[right] = mid[left] = b;
             }
         }
         // Each facet is flat and leans towards the line it belongs to: steeply around the
@@ -344,6 +382,9 @@ void main() {
             }
             gl.bindAttribLocation(program, 0, 'corner');
             gl.linkProgram(program);
+            return program;
+        };
+        const finish = program => {
             if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
                 throw new Error(gl.getAttachedShaders(program).map(s => gl.getShaderInfoLog(s)).join('\n'));
             }
@@ -356,9 +397,12 @@ void main() {
             ['glass', 'dust', 'caustics', 'haze', 'last'].forEach((name, unit) => at[name] && gl.uniform1i(at[name], Math.min(unit, 3)));
             return { program, at };
         };
-        const net = build(NET, CAUSTICS);
-        const haze = build(SCREEN, HAZE_SHADER);
-        const picture = build(SCREEN, PICTURE);
+        // The graphics driver translates these while the glass and the dust are worked out here.
+        // Asking for a result would wait for it, so that comes last.
+        const programs = [[NET, CAUSTICS], [SCREEN, HAZE_SHADER], [SCREEN, PICTURE]].map(parts => build(...parts));
+        gl.flush();
+        const glass = drawGlass(), dust = drawDust();
+        const [net, haze, picture] = programs.map(finish);
 
         // One triangle that covers everything, and the net of rays
         const across = 80, down = 160;
@@ -395,11 +439,11 @@ void main() {
             return f;
         };
         texture(0, gl.TEXTURE_2D, gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR, () => {
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, ...GLASS, 0, gl.RGBA, gl.FLOAT, drawGlass());
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, ...GLASS, 0, gl.RGBA, gl.FLOAT, glass);
             gl.generateMipmap(gl.TEXTURE_2D);
         });
         texture(1, gl.TEXTURE_3D, gl.REPEAT, gl.LINEAR, () => {
-            const { n, data } = drawDust();
+            const { n, data } = dust;
             gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
             gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, n, n, n, 0, gl.RED, gl.UNSIGNED_BYTE, data);
         });

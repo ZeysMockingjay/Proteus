@@ -212,7 +212,7 @@
       {
         "value": "fasterPages",
         "display_name": "Faster Pages",
-        "help": "Rewrites a few slow style rules of themes and add-ons, and tells add-ons about changes in bundles, so that long pages react quickly. They look the same. Turn it off if a theme or an add-on looks wrong. Takes effect after a restart.",
+        "help": "Rewrites a few slow style rules of themes and add-ons, tells add-ons about changes in bundles, and builds long libraries bit by bit, so that pages react quickly. They look the same. Turn it off if a theme or an add-on looks wrong. Takes effect after a restart.",
         "default": true
       },
       {

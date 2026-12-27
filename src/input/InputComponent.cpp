@@ -39,6 +39,20 @@
 InputComponent::InputComponent(QObject* parent) : ComponentBase(parent)
 {
   m_mappings = new InputMapping(this);
+
+  // for auto-repeating inputs
+  //
+  m_autoRepeatTimer = new QTimer(this);
+  connect(m_autoRepeatTimer, &QTimer::timeout, this, [this]()
+  {
+    if (!m_autoRepeatActions.isEmpty())
+    {
+      qDebug() << "Emit input action (autorepeat):" << m_autoRepeatActions;
+      emit hostInput(m_autoRepeatActions);
+    }
+
+    m_autoRepeatTimer->setInterval(AUTOREPEAT_MSEC);
+  });
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -57,20 +71,6 @@ bool InputComponent::addInput(InputBase* base)
   // needs to be remaped in remapInput and then finally send it out to JS land.
   //
   connect(base, &InputBase::receivedInput, this, &InputComponent::remapInput);
-
-  // for auto-repeating inputs
-  //
-  m_autoRepeatTimer = new QTimer(this);
-  connect(m_autoRepeatTimer, &QTimer::timeout, [=]()
-  {
-    if (!m_autoRepeatActions.isEmpty())
-    {
-      qDebug() << "Emit input action (autorepeat):" << m_autoRepeatActions;
-      emit hostInput(m_autoRepeatActions);
-    }
-
-    m_autoRepeatTimer->setInterval(AUTOREPEAT_MSEC);
-  });
 
   return true;
 }

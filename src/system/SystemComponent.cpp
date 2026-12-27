@@ -695,6 +695,7 @@ QString SystemComponent::getNativeShellScript()
     ":/web-client/extension/connectivityHelper.js",
     ":/web-client/extension/nativeshell.js",
     ":/web-client/extension/proteusAhead.js",
+    ":/web-client/extension/proteusCards.js",
     ":/web-client/extension/proteusMemory.js",
     ":/web-client/extension/proteusSpeed.js",
     ":/web-client/extension/proteusFog.js",
@@ -706,6 +707,11 @@ QString SystemComponent::getNativeShellScript()
   };
 
   cachedScript = jmpInfoDeclaration;
+
+  // Add-ons of the server write about a thousand notes while the home page opens. Each one goes
+  // from the page to this program and into the log file. Warnings and errors still do.
+  if (!Log::EveryDetail())
+    cachedScript += "console.log = console.info = console.debug = () => {};\n";
 
 #ifndef Q_OS_LINUX
   // The Flatpak has the font of the glass look among those of the system. Elsewhere, the page

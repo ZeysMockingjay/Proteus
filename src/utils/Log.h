@@ -15,6 +15,8 @@ namespace Log
   void ApplyConfigLogLevel();
   void CensorAuthTokens(QString& msg);
   void SetLogLevel(const QString& level);
+  // Whether the program was started with --log-level=debug
+  bool EveryDetail();
   int ParseLogLevel(const QString& level);
 }
 

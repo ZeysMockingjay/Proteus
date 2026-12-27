@@ -18,6 +18,10 @@ bool InputSDLWorker::initialize()
 {
   // close if it was previously inited
   close();
+  {
+    QMutexLocker lock(&m_sleepMutex);
+    m_closing = false;
+  }
 
   // init SDL
   if (SDL_Init(SDL_INIT_JOYSTICK) < 0)
@@ -48,6 +52,10 @@ void InputSDLWorker::close()
     SDL_Event event;
     event.type = SDL_QUIT;
     SDL_PushEvent(&event);
+
+    QMutexLocker lock(&m_sleepMutex);
+    m_closing = true;
+    m_sleepCondition.wakeAll();
   }
 }
 
@@ -182,9 +190,14 @@ void InputSDLWorker::run()
       }
     }
 
-    // make the poll time fixed to SDL_POLL_TIME
-    if (polltimer.elapsed() < SDL_POLL_TIME)
-      QThread::msleep(SDL_POLL_TIME - polltimer.elapsed());
+    // make the poll time fixed
+    const qint64 pause = (m_joysticks.isEmpty() ? SDL_IDLE_POLL_TIME : SDL_POLL_TIME) - polltimer.elapsed();
+    if (pause > 0)
+    {
+      QMutexLocker lock(&m_sleepMutex);
+      if (!m_closing)
+        m_sleepCondition.wait(&m_sleepMutex, static_cast<unsigned long>(pause));
+    }
   }
 }
 

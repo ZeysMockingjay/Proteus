@@ -26,7 +26,6 @@ MprisComponent::MprisComponent(QObject* parent)
   , m_playbackStatus("Stopped")
   , m_position(0)
   , m_duration(0)
-  , m_positionTimer(nullptr)
   , m_canGoNext(false)
   , m_canGoPrevious(false)
   , m_shuffle(false)
@@ -118,14 +117,6 @@ void MprisComponent::componentPostInitialize()
     connect(m_player->albumArtProvider(), &AlbumArtProvider::artworkUnavailable,
             this, &MprisComponent::onAlbumArtUnavailable);
   }
-
-  m_positionTimer = new QTimer(this);
-  m_positionTimer->setInterval(500);
-  connect(m_positionTimer, &QTimer::timeout, [this]() {
-    if (m_playbackStatus == "Playing")
-    {
-    }
-  });
 }
 
 void MprisComponent::connectPlayerSignals()
@@ -500,9 +491,6 @@ void MprisComponent::notifyPlaybackState(const QString& state)
     properties["Rate"] = m_rate;
     properties["Metadata"] = m_metadata;
     emitMultiplePropertyChanges("org.mpris.MediaPlayer2.Player", properties);
-
-    if (m_positionTimer)
-      m_positionTimer->start();
   }
   else if (state == "Paused")
   {
@@ -516,15 +504,9 @@ void MprisComponent::notifyPlaybackState(const QString& state)
     properties["CanPause"] = canPause();
     properties["CanControl"] = canControl();
     emitMultiplePropertyChanges("org.mpris.MediaPlayer2.Player", properties);
-
-    if (m_positionTimer)
-      m_positionTimer->stop();
   }
   else if (state == "Stopped")
   {
-    if (m_positionTimer)
-      m_positionTimer->stop();
-
     m_position = 0;
     m_duration = 0;
 
@@ -616,24 +598,17 @@ void MprisComponent::onPlayerPlaying()
   properties["Rate"] = m_rate;
   properties["Metadata"] = m_metadata;
   emitMultiplePropertyChanges("org.mpris.MediaPlayer2.Player", properties);
-
-  if (m_positionTimer)
-    m_positionTimer->start();
 }
 
 void MprisComponent::onPlayerPaused()
 {
   qDebug() << "MPRIS: Player paused";
   updatePlaybackStatus("Paused");
-  if (m_positionTimer)
-    m_positionTimer->stop();
 }
 
 void MprisComponent::onPlayerStopped()
 {
   qDebug() << "MPRIS: Player stopped";
-  if (m_positionTimer)
-    m_positionTimer->stop();
 
   m_position = 0;
   m_duration = 0;
@@ -655,8 +630,6 @@ void MprisComponent::onPlayerStopped()
 void MprisComponent::onPlayerFinished()
 {
   updatePlaybackStatus("Stopped");
-  if (m_positionTimer)
-    m_positionTimer->stop();
 
   qDebug() << "MPRIS: Playback finished, clearing metadata";
   m_position = 0;

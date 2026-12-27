@@ -97,7 +97,8 @@ void PlayerComponent::initializeMpv()
   // Properties that needed to be set before init were set in MpvVideoItem constructor
 
   mpv_request_log_messages(m_mpv->mpv(), "terminal-default");
-  m_mpv->setProperty("msg-level", "all=v");
+  // Each line goes through the main thread and into a file, also while a film starts
+  m_mpv->setProperty("msg-level", Log::EveryDetail() ? "all=v" : "all=info");
 
   mpv_set_wakeup_callback(m_mpv->mpv(), wakeup_cb, this);
 
@@ -661,8 +662,13 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
       else if (strcmp(prop->name, "video-dec-params") == 0)
       {
         // Aspect might be known now (or it changed during playback), so update settings
-        // dependent on the aspect ratio.
-        updateVideoAspectSettings();
+        // dependent on the aspect ratio. Only one of them is.
+        //
+        // This happens while mpv waits for the first picture to be drawn. Drawing needs this
+        // thread, and each question to mpv from here waits for mpv. That circle ended only when
+        // mpv gave up after 200 ms, so most films started that much later.
+        if (SettingsComponent::Get().value(SETTINGS_SECTION_VIDEO, "aspect").toString() == "force_16_9_if_4_3")
+          updateVideoAspectSettings();
       }
       break;
     }

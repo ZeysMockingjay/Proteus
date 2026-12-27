@@ -5,7 +5,6 @@
 #include <QDBusConnection>
 #include <QDBusObjectPath>
 #include <QVariantMap>
-#include <QTimer>
 #include <memory>
 
 #include "ComponentManager.h"
@@ -133,7 +132,6 @@ private:
   QString m_currentTrackId;
   QString m_currentMediaType;
 
-  QTimer* m_positionTimer;
   bool m_canGoNext;
   bool m_canGoPrevious;
 

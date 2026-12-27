@@ -31,6 +31,7 @@ Every feature of the original, in silver and glass.
 - **One glass design** for every page, from the posters to the settings and the player controls. On GNOME, the window bar belongs to it too: it is made of the page behind it
 - **Scrolls smoothly:** the page follows your finger twice as closely as in Jellyfin Desktop and in even steps, a wheel glides instead of jumping, and a flick runs out gently instead of stopping dead
 - **Works with your server:** its theme and its add-ons stay. Only seasonal pictures and snow are left out
+- **Libraries open sooner:** the posters you see come first, and the rest follows while you look at them
 - **Films open sooner:** Proteus gets the page of a film while your pointer rests on its poster, and the first seconds of the film while you read that page. If you left it halfway, it gets them from there
 - **Finds your language:** the audio button is there for every film, with the language you prefer right next to it
 - **Says hello:** a short greeting that fits the time of day, while the first posters load. Your name and the switch are in Client Settings
@@ -107,6 +108,7 @@ Proteus/proteus/build.sh
 - [`native/proteusTheme.js`](../native/proteusTheme.js) is the glass look, [`native/proteusLists.js`](../native/proteusLists.js) the lists, and [`native/proteusFog.js`](../native/proteusFog.js) the light on the login screens.
 - [`src/ui/WindowBar.qml`](../src/ui/WindowBar.qml) and [`src/ui/WindowFrame.cpp`](../src/ui/WindowFrame.cpp) are the window bar, the round corners and the shadow, and [`src/ui/Scrolling.cpp`](../src/ui/Scrolling.cpp) is the way the page scrolls. `PROTEUS_SYSTEM_FRAME=1` brings back the bar that Qt draws.
 - [`native/proteusSpeed.js`](../native/proteusSpeed.js) rewrites slow style rules of themes and add-ons and spares them needless work, and [`native/proteusMemory.js`](../native/proteusMemory.js) cleans up while nobody uses the page. Both can be turned off in Client Settings.
+- [`native/proteusCards.js`](../native/proteusCards.js) shows a library after its first posters are built, and loads the next ones while the page is quiet.
 - [`native/proteusAhead.js`](../native/proteusAhead.js) fetches what will probably be needed next, also the first seconds of a film, and [`native/proteusPlayer.js`](../native/proteusPlayer.js) are the menus of the player.
 - [`native/proteusWelcome.js`](../native/proteusWelcome.js) is the greeting, [`native/proteusAbout.js`](../native/proteusAbout.js) the card in Client Settings.
 - [`src/system/UpdateComponent.cpp`](../src/system/UpdateComponent.cpp) gets updates: from Flatpak on Linux, and from the releases of this project on Windows. For a new version, raise [`proteus/VERSION`](../proteus/VERSION), write what is new into `proteus/releases/v1.2.0.md` and the [app description](../proteus/io.github.zeysmockingjay.Proteus.metainfo.xml), and push it. Then start the release with `git push origin HEAD:refs/tags/v1.2.0`. (Don't use `git tag` for that: the old versions of Jellyfin have the same names.) GitHub builds, installs and tests both versions, and publishes them.
@@ -131,6 +133,8 @@ Proteus is made by Maximilian Rosenbaum and based on **[Jellyfin Desktop](https:
 The font is [Geist](https://github.com/vercel/geist-font) by Vercel, under the [SIL Open Font License](../proteus/fonts/OFL.txt). The light on the login screens follows [Importance Sampling Techniques for Path Tracing in Participating Media](https://doi.org/10.1111/j.1467-8659.2012.03148.x) (Kulla and Fajardo, 2012) for the haze, and [Caustics Mapping](https://doi.org/10.1109/TVCG.2007.32) (Shah, Konttinen and Pattanaik, 2007) for the glass.
 
 Films play through [mpv](https://mpv.io) and [ffmpeg](https://ffmpeg.org), with the ffmpeg improvements that Tim Soret made for [Deckard Player](https://deckardplayer.com).
+
+Some ideas come from other people who make Jellyfin faster: building a library bit by bit and loading posters ahead from [the desktop client of drodriguez97](https://github.com/drodriguez97/jellyfin-desktop), and looking for controllers less often from [the fork of Alex Stapleton](https://github.com/AlexStapleton/jellyfin-desktop).
 
 Proteus is not made or supported by the Jellyfin project. Found a bug? Please [report it here](https://github.com/ZeysMockingjay/Proteus/issues), not to Jellyfin.
 
