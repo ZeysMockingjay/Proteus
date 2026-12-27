@@ -31,11 +31,11 @@ Every feature of the original, in silver and glass.
 - **One glass design** for every page, from the posters to the settings and the player controls. On GNOME, the window bar belongs to it too: it is made of the page behind it
 - **Scrolls smoothly:** a wheel glides instead of jumping, and a flick on the touchpad runs out gently instead of stopping dead
 - **Works with your server:** its theme and its add-ons stay. Only seasonal pictures and snow are left out
-- **Films open sooner:** Proteus gets the page of a film while your pointer rests on its poster, and the controls are there with your click
+- **Films open sooner:** Proteus gets the page of a film while your pointer rests on its poster, and the first seconds of the film while you read that page. If you left it halfway, it gets them from there
 - **Finds your language:** the audio button is there for every film, with the language you prefer right next to it
 - **Says hello:** a short greeting that fits the time of day, while the first posters load. Your name and the switch are in Client Settings
 - **Two themes:** *Proteus*, and *Legacy Jellyfin* for the plain original look
-- **Keeps itself up to date** in the background: on Windows from the releases of this project, on Linux through Flatpak
+- **Keeps itself up to date** in the background: new versions are built and tested on GitHub, and load while you use the app
 - Installs next to Jellyfin Desktop, and can take over its login
 
 <div align="center">
@@ -70,16 +70,14 @@ On Windows, films play through a normal mpv for now. The window has the frame of
 
 ### Linux
 
-With [Flatpak](https://flatpak.org/setup/). The first build downloads about 5 GB of tools and takes up to half an hour. Later ones take a few minutes.
+With [Flatpak](https://flatpak.org/setup/), for PCs with an Intel or AMD processor (x86_64):
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user flathub org.flatpak.Builder org.kde.Sdk//6.11 io.qt.qtwebengine.BaseApp//6.11
-git clone https://github.com/ZeysMockingjay/Proteus.git
-Proteus/proteus/build.sh
+flatpak install --user https://zeysmockingjay.github.io/Proteus/proteus.flatpakref
 ```
 
-For a new version, run `git pull` and `proteus/build.sh` again. You don't have to close Proteus for that: it notices the new version, and changes to it the next time it starts.
+New versions come from the same place. Proteus asks once whether it may update itself, and then loads them in the background.
 
 <details>
 <summary>Take over your login from Jellyfin Desktop</summary>
@@ -98,12 +96,20 @@ The two apps then share one login. If you sign out in one of them, you may have 
 <details>
 <summary>Change the code</summary>
 
+To build it yourself on Linux: the first time downloads about 5 GB of tools and takes up to half an hour, later ones take a few minutes.
+
+```sh
+flatpak install --user flathub org.flatpak.Builder org.kde.Sdk//6.11 io.qt.qtwebengine.BaseApp//6.11
+git clone https://github.com/ZeysMockingjay/Proteus.git
+Proteus/proteus/build.sh
+```
+
 - [`native/proteusTheme.js`](../native/proteusTheme.js) is the glass look, [`native/proteusLists.js`](../native/proteusLists.js) the lists, and [`native/proteusFog.js`](../native/proteusFog.js) the light on the login screens.
 - [`src/ui/WindowBar.qml`](../src/ui/WindowBar.qml) and [`src/ui/WindowFrame.cpp`](../src/ui/WindowFrame.cpp) are the window bar, the round corners and the shadow, and [`src/ui/Scrolling.cpp`](../src/ui/Scrolling.cpp) is the way the page scrolls. `PROTEUS_SYSTEM_FRAME=1` brings back the bar that Qt draws.
 - [`native/proteusSpeed.js`](../native/proteusSpeed.js) rewrites slow style rules of themes and add-ons and spares them needless work, and [`native/proteusMemory.js`](../native/proteusMemory.js) cleans up while nobody uses the page. Both can be turned off in Client Settings.
-- [`native/proteusAhead.js`](../native/proteusAhead.js) fetches what will probably be needed next, and [`native/proteusPlayer.js`](../native/proteusPlayer.js) are the menus of the player.
+- [`native/proteusAhead.js`](../native/proteusAhead.js) fetches what will probably be needed next, also the first seconds of a film, and [`native/proteusPlayer.js`](../native/proteusPlayer.js) are the menus of the player.
 - [`native/proteusWelcome.js`](../native/proteusWelcome.js) is the greeting, [`native/proteusAbout.js`](../native/proteusAbout.js) the card in Client Settings.
-- [`src/system/UpdateComponent.cpp`](../src/system/UpdateComponent.cpp) gets updates: from Flatpak on Linux, and from the releases of this project on Windows. For a new release, raise [`proteus/VERSION`](../proteus/VERSION) and push a tag such as `v1.2.0`. GitHub then builds, installs and tests the Windows version, and publishes it.
+- [`src/system/UpdateComponent.cpp`](../src/system/UpdateComponent.cpp) gets updates: from Flatpak on Linux, and from the releases of this project on Windows. For a new version, raise [`proteus/VERSION`](../proteus/VERSION), write what is new into `proteus/releases/v1.2.0.md` and the [app description](../proteus/io.github.zeysmockingjay.Proteus.metainfo.xml), and push it. Then start the release with `git push origin HEAD:refs/tags/v1.2.0`. (Don't use `git tag` for that: the old versions of Jellyfin have the same names.) GitHub builds, installs and tests both versions, and publishes them.
 - [Would Proteus be faster in Rust?](../proteus/RUST.md) Measured, and answered.
 - [`proteus/logo.py`](../proteus/logo.py) draws the logo and puts it everywhere it is used.
 - The user agent, the client name and the settings files are the same as in Jellyfin Desktop on purpose, so that logins and rules on the server keep working.

@@ -10,5 +10,13 @@
     <p>Proteus is an unofficial client for Jellyfin, based on Jellyfin Desktop. It is not made or supported by the Jellyfin project.</p>
   </description>
   <launchable type="desktop-id">io.github.zeysmockingjay.Proteus.desktop</launchable>
+  <url type="homepage">https://github.com/ZeysMockingjay/Proteus</url>
+  <url type="bugtracker">https://github.com/ZeysMockingjay/Proteus/issues</url>
   <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-27">
+      <description><p>The first version of Proteus.</p></description>
+      <url>https://github.com/ZeysMockingjay/Proteus/releases/tag/v1.0.0</url>
+    </release>
+  </releases>
 </component>
