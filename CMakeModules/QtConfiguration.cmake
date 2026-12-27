@@ -81,6 +81,9 @@ if(WIN32 OR LINUX_DBUS)
   find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 endif()
 
+# Turns the shaders of the window bar into the format of Qt
+find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
+
 if(QT6_CFLAGS)
 	list(REMOVE_DUPLICATES QT6_CFLAGS)
   if(WIN32)

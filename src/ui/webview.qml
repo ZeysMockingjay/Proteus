@@ -16,7 +16,9 @@ Window
   minimumWidth: 213
   minimumHeight: 120
   visible: true
-  color: "#000000"
+  // Around a window with its own frame, only the shadow is drawn
+  color: windowFrame.shadow > 0 ? "transparent" : "#000000"
+  flags: windowFrame.active ? Qt.Window | Qt.FramelessWindowHint : Qt.Window
 
   // Properties previously from KonvergoWindow
   property bool webDesktopMode: true
@@ -117,7 +119,7 @@ Window
     id: splash
     property bool done: false
     z: 101
-    anchors.fill: parent
+    anchors.fill: frame
     color: "#0b0c0f"
     visible: opacity > 0
     opacity: done ? 0 : 1
@@ -187,7 +189,8 @@ Window
   }
 
   function toggleFullscreen() {
-    visibility = (visibility === Window.FullScreen) ? Window.Windowed : Window.FullScreen
+    // This one remembers whether the window was maximized
+    components.window.toggleFullscreen()
   }
 
   function toggleDebug() {
@@ -195,7 +198,7 @@ Window
   }
 
   function setFullScreen(enable) {
-    visibility = enable ? Window.FullScreen : Window.Windowed
+    components.window.setFullScreen(enable)
   }
 
   function minimizeWindow() {
@@ -359,17 +362,109 @@ Window
     when: !components.settings.allowBrowserZoom()
   }
 
+  // The window without its shadow. All of this is empty with a frame of the desktop.
+  Item
+  {
+    id: frame
+    anchors.fill: parent
+    anchors.margins: windowFrame.shadow
+  }
+
+  // Everything below the window bar
+  Item
+  {
+    id: page
+    anchors.fill: frame
+    anchors.topMargin: windowBar.visible ? windowBar.height : 0
+  }
+
+  Rectangle
+  {
+    visible: windowFrame.shadow > 0
+    anchors.fill: frame
+    color: "#000000"
+  }
+
+  WindowBar
+  {
+    id: windowBar
+    z: 102
+    visible: windowFrame.active && mainWindow.visibility !== Window.FullScreen
+    anchors { left: frame.left; right: frame.right; top: frame.top }
+    height: windowFrame.barHeight
+    window: mainWindow
+    page: web
+    ready: splash.done
+    corner: windowFrame.shadow > 0 ? windowFrame.radius : 0
+  }
+
+  // Round corners, a thin line of light around the window, and its shadow
+  CornerCut
+  {
+    z: 103
+    visible: windowFrame.shadow > 0
+    anchors.fill: frame
+    radius: windowFrame.radius
+  }
+
+  Rectangle
+  {
+    z: 104
+    visible: windowFrame.shadow > 0
+    anchors.fill: frame
+    radius: windowFrame.radius
+    color: "transparent"
+    border { width: 1; color: windowFrame.lightPage ? "#24000000" : "#17ffffff" }
+    antialiasing: true
+  }
+
+  BorderImage
+  {
+    z: 105
+    visible: windowFrame.shadow > 0
+    anchors.fill: parent
+    source: visible ? "qrc:/images/window-shadow.png" : ""
+    border { left: 72; right: 72; top: 72; bottom: 72 }
+    opacity: mainWindow.active ? 1 : 0.62
+  }
+
+  // The edges of the window change its size. Everything inside of the window lies above this.
+  MouseArea
+  {
+    z: -1
+    enabled: windowFrame.shadow > 0
+    anchors.fill: parent
+    hoverEnabled: true
+    readonly property int corner: windowFrame.shadow + 18
+    readonly property int edges: (mouseX < corner && (mouseX < windowFrame.shadow || mouseY < corner || mouseY > height - corner) ? Qt.LeftEdge : 0)
+                                 | (mouseX > width - corner && (mouseX > width - windowFrame.shadow || mouseY < corner || mouseY > height - corner) ? Qt.RightEdge : 0)
+                                 | (mouseY < corner && (mouseY < windowFrame.shadow || mouseX < corner || mouseX > width - corner) ? Qt.TopEdge : 0)
+                                 | (mouseY > height - corner && (mouseY > height - windowFrame.shadow || mouseX < corner || mouseX > width - corner) ? Qt.BottomEdge : 0)
+    cursorShape:
+    {
+      switch (edges)
+      {
+        case Qt.LeftEdge: case Qt.RightEdge: return Qt.SizeHorCursor
+        case Qt.TopEdge: case Qt.BottomEdge: return Qt.SizeVerCursor
+        case Qt.LeftEdge | Qt.TopEdge: case Qt.RightEdge | Qt.BottomEdge: return Qt.SizeFDiagCursor
+        case Qt.RightEdge | Qt.TopEdge: case Qt.LeftEdge | Qt.BottomEdge: return Qt.SizeBDiagCursor
+      }
+      return Qt.ArrowCursor
+    }
+    onPressed: if (edges) mainWindow.startSystemResize(edges)
+  }
+
   MpvVideoItem
   {
     id: video
     objectName: "video"
     enabled: true
 
-    width: mainWindow.contentItem.width
-    height: mainWindow.contentItem.height
-    anchors.left: mainWindow.contentItem.left
-    anchors.right: mainWindow.contentItem.right
-    anchors.top: mainWindow.contentItem.top
+    width: page.width
+    height: page.height
+    anchors.left: page.left
+    anchors.right: page.right
+    anchors.top: page.top
 
     Component.onCompleted: {
       console.log("MpvVideoItem size:", width, "x", height, "visible:", visible)
@@ -382,8 +477,10 @@ Window
   {
     id: web
     objectName: "web"
-    width: mainWindow.width
-    height: mainWindow.height
+    x: page.x
+    y: page.y
+    width: page.width
+    height: page.height
     z: 100
     backgroundColor: "transparent"
 

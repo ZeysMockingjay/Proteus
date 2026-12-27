@@ -129,6 +129,7 @@ public:
   Q_INVOKABLE void setWebPlaylist(const QVariantList& playlist, const QString& currentItemId);
 
   // True while the video output is up (stays true while paused).
+  bool showsVideo() const { return m_windowVisible; }   // The same without a line in the log
   Q_INVOKABLE bool isVideoWindowVisible() const { qInfo() << m_windowVisible; return m_windowVisible; }
 
   QRect videoRectangle() { return m_videoRectangle; }

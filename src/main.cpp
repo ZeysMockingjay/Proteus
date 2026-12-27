@@ -35,6 +35,8 @@
 #include "settings/SettingsComponent.h"
 #include "settings/SettingsSection.h"
 #include "ui/EventFilter.h"
+#include "ui/Scrolling.h"
+#include "ui/WindowFrame.h"
 #include "ui/WindowManager.h"
 #include "Globals.h"
 #include "ui/ErrorMessage.h"
@@ -739,6 +741,11 @@ int main(int argc, char *argv[])
 
     Globals::SetContextProperty("components", &ComponentManager::Get().getQmlPropertyMap());
 
+    // The window bar and the frame that Proteus draws itself
+    WindowFrame::Get().prepare();
+    Globals::SetContextProperty("windowFrame", &WindowFrame::Get());
+    qmlRegisterType<CornerCut>("Konvergo", 1, 0, "CornerCut");
+
     // the only way to detect if QML parsing fails is to hook to this signal and then see
     // if we get a valid object passed to it. Any error messages will be reported on stderr
     // but since no normal user should ever see this it should be fine
@@ -812,7 +819,10 @@ int main(int argc, char *argv[])
       Q_ASSERT(webChannel);
       ComponentManager::Get().setWebChannel(qobject_cast<QWebChannel*>(webChannel));
 
+      window->installEventFilter(new Scrolling(window));
+
       // Initialize WindowManager with window reference
+      WindowFrame::Get().setWindow(window);
       WindowManager::Get().initializeWindow(window);
 
       // Handle other app focus by raising window

@@ -1,4 +1,5 @@
 #include "WindowManager.h"
+#include "WindowFrame.h"
 #include "core/Globals.h"
 #include "settings/SettingsComponent.h"
 #include "settings/SettingsSection.h"
@@ -249,7 +250,9 @@ void WindowManager::setFullScreen(bool enable)
     {
       // show() + showMaximized()
       qDebug() << "setFullScreen(false): show + showMaximized";
-      m_window->show();
+      // Without this step in between, GNOME still knows the size from before maximizing
+      if (!WindowFrame::Get().active())
+        m_window->show();
       m_window->showMaximized();
     }
     else
@@ -258,6 +261,12 @@ void WindowManager::setFullScreen(bool enable)
       m_window->showNormal();
     }
   }
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void WindowManager::setLightPage(bool light)
+{
+  WindowFrame::Get().setLightPage(light);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -578,7 +587,7 @@ void WindowManager::loadGeometry()
   }
 
   // Restore size first
-  m_window->resize(rect.size());
+  m_window->resize(WindowFrame::Get().windowSize(rect.size()));
   m_windowedGeometry = rect;
 
   // Store the default size so saveWindowSize() can tell whether the user ever changed
@@ -647,6 +656,8 @@ void WindowManager::saveWindowSize()
 
   bool isMaximized = m_window->windowState() & Qt::WindowMaximized;
   bool isFullScreen = m_window->windowState() & Qt::WindowFullScreen;
+  if (WindowFrame::Get().isTiled())
+    return;
 
   qDebug() << "saveWindowSize: windowState=" << m_window->windowState()
            << "isMaximized=" << isMaximized << "isFullScreen=" << isFullScreen
@@ -656,7 +667,7 @@ void WindowManager::saveWindowSize()
   // Only save size if NOT maximized or fullscreen
   if (!isMaximized && !isFullScreen)
   {
-    QSize size = m_window->size();
+    QSize size = WindowFrame::Get().pageSize(m_window->size());
     m_windowedGeometry.setSize(size);
 
     // Revert to default only if the window still has the untouched default size it was

@@ -184,7 +184,7 @@
       {
         "value": "glassLook",
         "display_name": "Glass Look",
-        "help": "Shows Jellyfin in the silver glass style of Proteus. Turn it off to use the theme of your server.",
+        "help": "Shows Jellyfin in the silver glass style of Proteus. Turn it off to use the theme of your server. The window bar follows after a restart.",
         "default": true
       },
       {

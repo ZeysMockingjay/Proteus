@@ -147,12 +147,55 @@
         return null;
     };
     const markPlace = element => { if (!element.hasAttribute(PLACE)) element.setAttribute(PLACE, ''); };
-    const markInside = (parent, inside) => {
+    // Everything inside of these has the mark already, and whatever is added there gets it at
+    // once. So a change in a large part of the page does not mean going through all of it again.
+    let full = new WeakSet();
+    const isInFull = element => {
+        for (let e = element; e; e = e.parentElement) if (full.has(e)) return true;
+        return false;
+    };
+    const markInside = (parent, inside, again) => {
+        if (!again && isInFull(parent)) return;
         for (const element of inside ? parent.querySelectorAll('*') : parent.children) markPlace(element);
+        if (inside) full.add(parent);
+    };
+    const updatePlaces = many => {
+        const newer = [], other = [];
+        for (const element of added) {
+            if (!element.isConnected) continue;
+            if (!isInFull(element)) newer.push(element);
+            else {
+                markPlace(element);
+                for (const e of element.querySelectorAll('*')) markPlace(e);
+            }
+        }
+        for (const element of changed) if (element.isConnected && !isInFull(element)) other.push(element);
+        for (const [parents, place] of places) {
+            if (place.fresh || many || !place.near) {
+                place.fresh = false;
+                for (const parent of document.querySelectorAll(parents)) markInside(parent, place.inside);
+                continue;
+            }
+            for (const element of newer) {
+                const parent = place.inside ? element.parentElement?.closest(parents) : element.parentElement?.matches(parents);
+                if (parent) markPlace(element);
+                // What was not in the page for a while may have changed unseen
+                if (parent && place.inside) markInside(element, true, true);
+                else {
+                    if (element.matches(parents)) markInside(element, place.inside, true);
+                    for (const found of element.querySelectorAll(parents)) markInside(found, place.inside, true);
+                }
+            }
+            for (const element of other) {
+                if (element.matches(parents)) markInside(element, place.inside);
+                for (const found of element.querySelectorAll(parents)) markInside(found, place.inside);
+            }
+        }
     };
     const update = () => {
         waiting = 0;
         const many = tooMany || added.size + changed.size > 400;
+        if (tooMany) full = new WeakSet();      // Some of what was added is not known
         tooMany = false;
         for (const mark of marks.values()) {
             const { anchor, question, name, near } = mark;
@@ -163,28 +206,7 @@
             }
             find(anchor)?.toggleAttribute(name, !!mark.hit);
         }
-        for (const [parents, place] of places) {
-            if (place.fresh || many || !place.near) {
-                place.fresh = false;
-                for (const parent of document.querySelectorAll(parents)) markInside(parent, place.inside);
-                continue;
-            }
-            for (const element of added) {
-                if (!element.isConnected) continue;
-                const parent = place.inside ? element.parentElement?.closest(parents) : element.parentElement?.matches(parents);
-                if (parent) markPlace(element);
-                if (parent && place.inside) markInside(element, true);
-                else {
-                    if (element.matches(parents)) markInside(element, place.inside);
-                    for (const found of element.querySelectorAll(parents)) markInside(found, place.inside);
-                }
-            }
-            for (const element of changed) {
-                if (!element.isConnected) continue;
-                if (element.matches(parents)) markInside(element, place.inside);
-                for (const found of element.querySelectorAll(parents)) markInside(found, place.inside);
-            }
-        }
+        if (places.size) updatePlaces(many);
         added.clear();
         changed.clear();
         styled.clear();

@@ -157,6 +157,20 @@ html:not([data-theme="light"]) #loginPage .btnForgotPassword.btnForgotPassword {
     z-index: 1;
 }
 
+.proteusTop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 2px;
+    pointer-events: none;
+}
+.proteusWarm {
+    position: fixed;
+    border-radius: 99px;
+    opacity: 0.008;
+    pointer-events: none;
+}
 .proteusLens {
     position: absolute;
     width: 0;
@@ -763,7 +777,11 @@ html:not([data-theme="light"]) .itemProgressBar.itemProgressBar.itemProgressBar.
         card.style.setProperty('--proteus-x', `${Math.round(clientX - box.left)}px`);
         card.style.setProperty('--proteus-y', `${Math.round(clientY - box.top)}px`);
     };
+    // While the page scrolls, posters pass below a pointer that rests. That needs no light.
+    let scrolled = 0;
+    document.addEventListener('scroll', e => { scrolled = e.timeStamp; }, { capture: true, passive: true });
     const onMove = e => {
+        if (e.timeStamp - scrolled < 150) return;
         target = e.target.closest?.(`${controls}, .cardBox:not(.visualCardBox)`);
         if (!target) return;
         if (!event) requestAnimationFrame(move);
@@ -813,6 +831,21 @@ html:not([data-theme="light"]) .itemProgressBar.itemProgressBar.itemProgressBar.
             <feDisplacementMap in="soft" in2="map" scale="46" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
         document.body.append(bar.proteusLens);
         bar.style.setProperty('--proteus-bend', `url(#${id})`);
+        warmUp(bar, id);
+    };
+    // The graphics chip has to prepare this effect when it is used for the first time, and the
+    // page then stands still for 50 ms. So that does not happen with the first step of scrolling,
+    // it is used once now, while nobody does anything, for a copy that can not be seen.
+    let warm = false;
+    const warmUp = (bar, id) => {
+        if (warm) return;
+        warm = true;
+        const { left, top, width, height } = bar.getBoundingClientRect();
+        const copy = document.createElement('div');
+        copy.className = 'proteusWarm';
+        copy.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px;backdrop-filter:url(#${id}) saturate(1.35)`;
+        document.body.append(copy);
+        setTimeout(() => copy.remove(), 500);
     };
     const waiting = new Map();
     const bars = new ResizeObserver(entries => {
@@ -841,15 +874,36 @@ html:not([data-theme="light"]) .itemProgressBar.itemProgressBar.itemProgressBar.
             bars.observe(bar);
         }
     };
-    const onScroll = () => {
-        const over = document.scrollingElement.scrollTop > 2;
+    // Whether something lies behind the bars. Asking the page for its position on every step of
+    // scrolling makes the browser work out the whole page each time (30 ms). Instead, the
+    // browser tells when the first two pixels of the page come and go.
+    let over = false;
+    const markBars = () => {
         for (const bar of seen) if (over !== 'proteusOver' in bar.dataset) bar.toggleAttribute('data-proteus-over', over);
     };
-    document.addEventListener('scroll', onScroll, { passive: true });
+    const top = Object.assign(document.createElement('div'), { className: 'proteusTop' });
+    new IntersectionObserver(entries => {
+        over = !entries.at(-1).isIntersecting;
+        markBars();
+    }).observe(top);
     document.addEventListener('viewshow', () => setTimeout(() => {
+        if (!top.isConnected) document.body.append(top);
         findBars();
-        onScroll();
+        markBars();
     }, 300));
+
+    // The window bar follows a light theme
+    let light = false;
+    const tellTheme = () => {
+        const now = document.documentElement.dataset.theme === 'light';
+        if (now === light) return;
+        light = now;
+        window.apiPromise.then(api => api.window.setLightPage?.(light));
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+        new MutationObserver(tellTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        tellTheme();
+    });
 
     // The sign-in page gets the logo, with light in fog behind it.
     let login = null;

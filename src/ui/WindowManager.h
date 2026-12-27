@@ -44,6 +44,9 @@ public:
   Q_INVOKABLE void setFullScreen(bool enable);
   Q_INVOKABLE bool isFullScreen() const;
 
+  // The page tells its theme, for the window bar
+  Q_INVOKABLE void setLightPage(bool light);
+
   // Cursor visibility
   Q_INVOKABLE void setCursorVisibility(bool visible);
 

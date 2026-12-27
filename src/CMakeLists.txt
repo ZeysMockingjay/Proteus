@@ -156,11 +156,27 @@ endif()
 set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ui/webview.qml
   PROPERTIES QT_RESOURCE_ALIAS webview.qml
 )
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ui/WindowBar.qml
+  PROPERTIES QT_RESOURCE_ALIAS WindowBar.qml
+)
 qt_add_qml_module(${MAIN_TARGET}
   URI Konvergo
   VERSION 1.0
-  QML_FILES ${CMAKE_CURRENT_SOURCE_DIR}/ui/webview.qml
+  QML_FILES ${CMAKE_CURRENT_SOURCE_DIR}/ui/webview.qml ${CMAKE_CURRENT_SOURCE_DIR}/ui/WindowBar.qml
   NO_RESOURCE_TARGET_PATH
+)
+
+# The glass of the window bar and its buttons, and the round corners of the window
+set(BAR_SHADERS cornercut.vert cornercut.frag windowbar.frag windowblur.frag windowbutton.frag)
+foreach(S ${BAR_SHADERS})
+  list(APPEND BAR_SHADER_FILES ui/shaders/${S})
+  list(APPEND BAR_SHADER_OUTPUTS ${S}.qsb)
+endforeach()
+qt_add_shaders(${MAIN_TARGET} "window_shaders"
+  BATCHABLE
+  PREFIX "/shaders"
+  FILES ${BAR_SHADER_FILES}
+  OUTPUTS ${BAR_SHADER_OUTPUTS}
 )
 
 find_library(MINIZIP_LIBRARY minizip)
@@ -225,6 +241,25 @@ endif()
 
 if(LINUX_DBUS)
   target_link_libraries(jmp_core Qt6::DBus Qt6::GuiPrivate)
+
+  # The own window frame on GNOME (WindowFrame.cpp), and noticing fingers that are laid on the
+  # touchpad (Scrolling.cpp)
+  pkg_check_modules(WAYLAND_CLIENT IMPORTED_TARGET wayland-client)
+  pkg_get_variable(WAYLAND_PROTOCOLS wayland-protocols pkgdatadir)
+  find_program(WAYLAND_SCANNER wayland-scanner)
+  set(GESTURES ${WAYLAND_PROTOCOLS}/unstable/pointer-gestures/pointer-gestures-unstable-v1.xml)
+  if(WAYLAND_CLIENT_FOUND AND WAYLAND_SCANNER AND EXISTS ${GESTURES})
+    set(GESTURES_OUT ${CMAKE_CURRENT_BINARY_DIR}/wayland)
+    file(MAKE_DIRECTORY ${GESTURES_OUT})
+    execute_process(COMMAND ${WAYLAND_SCANNER} client-header ${GESTURES} ${GESTURES_OUT}/pointer-gestures-client.h COMMAND_ERROR_IS_FATAL ANY)
+    execute_process(COMMAND ${WAYLAND_SCANNER} private-code ${GESTURES} ${GESTURES_OUT}/pointer-gestures.c COMMAND_ERROR_IS_FATAL ANY)
+    target_sources(jmp_core PRIVATE ${GESTURES_OUT}/pointer-gestures.c)
+    target_include_directories(jmp_core PRIVATE ${GESTURES_OUT})
+    target_compile_definitions(jmp_core PRIVATE PROTEUS_FRAME)
+    target_link_libraries(jmp_core PkgConfig::WAYLAND_CLIENT)
+  else()
+    message(STATUS "No Wayland files, the window keeps the frame of the desktop")
+  endif()
 endif()
 
 # Delay-load libmpv on Windows for runtime AVX2 fallback
