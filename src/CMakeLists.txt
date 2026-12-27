@@ -27,7 +27,7 @@ if(LINUX_DBUS)
 endif()
 
 get_property(ALL_SRCS GLOBAL PROPERTY SRCS_LIST)
-set(MAIN_SRCS main.cpp)
+set(MAIN_SRCS main.cpp GetAddrInfo.cpp)
 
 source_group("Source Files" FILES ${MAIN_SRCS})
 
@@ -234,6 +234,12 @@ if(WIN32)
 endif()
 
 target_link_libraries(${MAIN_TARGET} PRIVATE jmp_core)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # See GetAddrInfo.cpp: the libraries have to find this one before the one of glibc
+  target_link_options(${MAIN_TARGET} PRIVATE -Wl,--export-dynamic-symbol=getaddrinfo)
+  target_link_libraries(${MAIN_TARGET} PRIVATE ${CMAKE_DL_LIBS})
+endif()
 install(TARGETS ${MAIN_TARGET} DESTINATION ${INSTALL_BIN_DIR})
 
 set(EXE "${MAIN_NAME}.app")
