@@ -36,6 +36,11 @@ modules:
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
       - -DUSE_STATIC_MPVQT=OFF
+    # A failing test stops the build, so a broken version is never installed.
+    run-tests: true
+    test-rule: ''
+    test-commands:
+      - QT_QPA_PLATFORM=offscreen ctest --output-on-failure
     post-install:
       - install -Dm644 proteus/io.github.zeysmockingjay.Proteus.desktop /app/share/applications/io.github.zeysmockingjay.Proteus.desktop
       - install -Dm644 proteus/icon.png /app/share/icons/hicolor/256x256/apps/io.github.zeysmockingjay.Proteus.png
