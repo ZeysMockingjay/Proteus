@@ -66,7 +66,14 @@
     };
 
     const open = XMLHttpRequest.prototype.open;
-    XMLHttpRequest.prototype.open = function(method, url) {
+    XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+        // Before the first film, the web app loads up to 4.5 MB to measure the connection, and the
+        // film waits for it. In the network of the server, it then takes 140 Mbit/s whatever the
+        // result is, so a short answer does the same.
+        if (/[/]Playback[/]BitrateTest$/i.test(pathOf(url))) {
+            if (window.ApiClient?.getSavedEndpointInfo?.()?.IsInNetwork) return open.call(this, 'GET', 'data:text/plain,0', ...rest);
+            dropPrepared();     // would make the connection look slower than it is
+        }
         if (!/^(GET|HEAD|OPTIONS)$/i.test(method) && !HARMLESS.test(pathOf(url))) {
             forget();
             this.addEventListener('loadend', forget, { once: true });
@@ -144,6 +151,11 @@
         preparedAt = at;
         window.api?.player?.prepare?.(url, at);
     };
+    function dropPrepared() {
+        if (!prepared) return;
+        prepared = null;
+        window.api?.player?.prepare?.('', 0);
+    }
     window.proteusAhead = {
         // Told by the player what is really played
         played(url) {
@@ -160,10 +172,7 @@
         clearTimeout(later);
         const id = shown();
         if (!id) {
-            if (prepared && !/\/video/.test(location.hash)) {
-                prepared = null;
-                window.api?.player?.prepare?.('', 0);
-            }
+            if (!/\/video/.test(location.hash)) dropPrepared();
             return;
         }
         later = setTimeout(() => whenIdle(() => {

@@ -326,7 +326,7 @@ void PlayerComponent::prepare(const QString& url, const QVariant& startMilliseco
   QStringList command("prefetch");
   command << (url.isEmpty() ? url : QUrl(url).toString(QUrl::FullyEncoded));
   QString start = startPosition(startMilliseconds);
-  command << "8MiB"; // How much is loaded ahead: some seconds
+  command << "4MiB"; // How much is loaded ahead. More would hold up other things on slow connections
   if (!start.isEmpty())
     command << start;
   m_mpv->command(command);
