@@ -281,6 +281,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # The font of the glass look. Inside of the Flatpak this folder is one of the system's.
   install(FILES ${CMAKE_SOURCE_DIR}/proteus/fonts/Geist.ttf ${CMAKE_SOURCE_DIR}/proteus/fonts/OFL.txt
           DESTINATION ${CMAKE_INSTALL_DATADIR}/fonts/proteus)
+elseif(WIN32)
+  install(FILES ${CMAKE_SOURCE_DIR}/proteus/fonts/Geist.ttf ${CMAKE_SOURCE_DIR}/proteus/fonts/OFL.txt DESTINATION fonts)
 endif()
 
 set(EXE "${MAIN_NAME}.app")

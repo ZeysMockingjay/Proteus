@@ -124,8 +124,8 @@
       },
       {
         "value": "checkForUpdates",
-        "display_name": "Check For Updates",
-        "help": "Allows user to disable update check plugin script.",
+        "display_name": "Update by Itself",
+        "help": "Gets new versions of Proteus in the background. They are used from the next start on.",
         "default": true
       },
       {

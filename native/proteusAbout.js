@@ -1,4 +1,4 @@
-// The card at the top of Client Settings: version, bug report and support.
+// The card at the top of Client Settings: version, updates, bug report and support.
 // The two icons have a light that follows the pointer.
 (() => {
     const ISSUES = 'https://github.com/ZeysMockingjay/Proteus/issues';
@@ -25,6 +25,9 @@
 .proteusAbout > div { flex: 1 1 130px; display: flex; flex-direction: column; gap: 3px; }
 .proteusAbout strong { font-size: 118%; font-weight: 600; letter-spacing: -0.01em; }
 .proteusAbout span.version { font-size: 86%; opacity: 0.6; }
+.proteusAbout span.version button { all: unset; cursor: pointer; }
+.proteusAbout span.version button:is(:hover, :focus-visible) { text-decoration: underline; }
+.proteusAbout > .restart { flex: 1 1 100%; margin: 0 !important; }
 .proteusAbout nav { flex: 1 1 340px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .proteusAbout nav button { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0 !important; white-space: nowrap; }
 .proteusAbout svg { flex: none; }
@@ -39,6 +42,40 @@
         return element;
     };
 
+    // What the update in the background is doing (see UpdateComponent.h)
+    const showUpdates = async (card, line) => {
+        const { update } = await window.apiPromise;
+        if (!update) return;
+        const plain = line.textContent;
+        const show = ({ state, version, percent }) => {
+            const name = version.replace(/^v/, '');
+            const says = {
+                checking: 'Looking for updates',
+                loading: `Getting ${name || 'the new version'}${percent > 0 ? `, ${percent} %` : ''}`,
+                ready: `${name || 'A new version'} is ready`,
+                failed: 'The update did not work'
+            }[state];
+            line.textContent = says ? `${plain} · ${says}` : plain;
+            if (state === 'current' || state === 'failed') {
+                const again = Object.assign(document.createElement('button'), { type: 'button', textContent: state === 'failed' ? 'Try again' : 'Look for updates' });
+                again.addEventListener('click', () => update.check());
+                line.append(' · ', again);
+            }
+            card.querySelector('.restart')?.remove();
+            if (state === 'ready') {
+                const restart = Object.assign(document.createElement('button'), { type: 'button', className: 'raised button-submit emby-button restart', textContent: 'Restart Now' });
+                restart.addEventListener('click', () => update.restart());
+                card.append(restart);
+            }
+        };
+        const listen = status => {
+            if (card.isConnected) show(status);
+            else update.statusChanged.disconnect(listen);
+        };
+        update.statusChanged.connect(listen);
+        update.status(show);
+    };
+
     window.proteusAbout = () => {
         const card = document.createElement('div');
         card.className = 'proteusAbout dialog-content-centered';
@@ -50,6 +87,7 @@
         const text = document.createElement('div');
         text.append(Object.assign(document.createElement('strong'), { textContent: 'Proteus' }),
             Object.assign(document.createElement('span'), { className: 'version', textContent: `Version ${window.jmpInfo.proteusVersion}` }));
+        showUpdates(card, text.lastElementChild);
         const buttons = document.createElement('nav');
         buttons.append(button(bug(), 'Report a Bug', ISSUES), button(heart(), 'Buy Me a Coffee', SUPPORT));
         card.append(style, logo, text, buttons);

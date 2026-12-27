@@ -37,8 +37,9 @@ else()
   set(INSTALLER_ARCH_STR x86)
 endif()
 
-set(INSTALLER_BASE_NAME "jellyfin-desktop-windows-${INSTALLER_ARCH_STR}")
-set(INSTALLER_OUTPUT_NAME "${INSTALLER_BASE_NAME}.exe")
+# The updater looks for the ending "-setup.exe"
+set(INSTALLER_BASE_NAME "Proteus-${PROTEUS_VERSION}-windows-${INSTALLER_ARCH_STR}")
+set(INSTALLER_OUTPUT_NAME "${INSTALLER_BASE_NAME}-setup.exe")
 
 # Create the installer using Inno Setup
 add_custom_command(
@@ -46,7 +47,7 @@ add_custom_command(
   DEPENDS innosetup_install ${CMAKE_CURRENT_BINARY_DIR}/JellyfinDesktop.iss
   COMMAND ${ISCC}
     /O${CMAKE_CURRENT_BINARY_DIR}
-    /F${INSTALLER_BASE_NAME}
+    /F${INSTALLER_BASE_NAME}-setup
     ${CMAKE_CURRENT_BINARY_DIR}/JellyfinDesktop.iss
   COMMENT "Building Inno Setup installer: ${INSTALLER_OUTPUT_NAME}"
   VERBATIM

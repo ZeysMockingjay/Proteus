@@ -46,6 +46,12 @@ target_include_directories(test_window PRIVATE ${TEST_INCLUDE_DIRS})
 target_compile_definitions(test_window PRIVATE ${TEST_COMPILE_DEFS})
 add_test(NAME test_window COMMAND test_window)
 
+add_executable(test_update test_update.cpp)
+target_link_libraries(test_update jmp_core Qt6::Test)
+target_include_directories(test_update PRIVATE ${TEST_INCLUDE_DIRS})
+target_compile_definitions(test_update PRIVATE ${TEST_COMPILE_DEFS})
+add_test(NAME test_update COMMAND test_update)
+
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_executable(test_getaddrinfo test_getaddrinfo.cpp ${CMAKE_SOURCE_DIR}/src/GetAddrInfo.cpp)
   target_link_libraries(test_getaddrinfo Qt6::Test ${CMAKE_DL_LIBS})

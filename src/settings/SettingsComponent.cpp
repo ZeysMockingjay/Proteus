@@ -311,9 +311,6 @@ void SettingsComponent::loadConf(const QString& path, bool storage)
     saveSettings();
   }
 
-#ifdef DISABLE_UPDATE_CHECK
-    getSection(SETTINGS_SECTION_MAIN)->setValueHidden("checkForUpdates", "true");
-#endif
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////

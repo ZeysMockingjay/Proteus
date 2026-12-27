@@ -22,6 +22,8 @@
 
 #ifdef Q_OS_WIN
 #include <QtGui/qpa/qplatformwindow_p.h>
+#include <windows.h>
+#include <dwmapi.h>
 #endif
 
 
@@ -83,6 +85,18 @@ void WindowManager::initializeWindow(QQuickWindow* window)
   // rect exactly. See issue #1370.
   if (auto *nativeWindow = window->nativeInterface<QNativeInterface::Private::QWindowsWindow>())
     nativeWindow->setHasBorderInFullScreen(true);
+
+  // Windows 11: the title bar gets the color of the page, so that both are one surface.
+  // Older versions don't know the attributes and keep theirs.
+  if (SettingsComponent::Get().value(SETTINGS_SECTION_MAIN, "glassLook").toBool())
+  {
+    const HWND handle = reinterpret_cast<HWND>(window->winId());
+    const BOOL dark = TRUE;
+    const COLORREF color = RGB(11, 12, 15), text = RGB(200, 212, 224);
+    DwmSetWindowAttribute(handle, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+    DwmSetWindowAttribute(handle, 35 /* DWMWA_CAPTION_COLOR */, &color, sizeof(color));
+    DwmSetWindowAttribute(handle, 36 /* DWMWA_TEXT_COLOR */, &text, sizeof(text));
+  }
 #endif
 
   // Initialize components that need window reference

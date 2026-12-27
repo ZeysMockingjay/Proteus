@@ -11,8 +11,9 @@ if(APPLE)
   set(MAIN_NAME "Jellyfin Desktop")
   set(DATA_NAME "Jellyfin Desktop")
 elseif(WIN32)
-  set(MAIN_NAME "Jellyfin Desktop")
-  set(DATA_NAME "Jellyfin Desktop")
+  # A folder of its own, next to that of an installed Jellyfin Desktop
+  set(MAIN_NAME "Proteus")
+  set(DATA_NAME "Proteus")
 endif()
 
 configure_file(src/shared/Names.cpp.in src/shared/Names.cpp @ONLY)

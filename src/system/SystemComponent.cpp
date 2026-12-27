@@ -706,6 +706,16 @@ QString SystemComponent::getNativeShellScript()
   };
 
   cachedScript = jmpInfoDeclaration;
+
+#ifndef Q_OS_LINUX
+  // The Flatpak has the font of the glass look among those of the system. Elsewhere, the page
+  // has to get it from here.
+  QFile font(Paths::resourceDir("fonts/Geist.ttf"));
+  if (font.open(QIODevice::ReadOnly))
+    cachedScript += "document.fonts.add(new FontFace('Geist', Uint8Array.from(atob('" + QString::fromLatin1(font.readAll().toBase64()) +
+                    "'), c => c.charCodeAt(0)).buffer, { weight: '100 900' }));\n";
+#endif
+
   for (const QString& scriptPath : scriptPaths) {
     cachedScript += loadScript(scriptPath) + "\n";
   }

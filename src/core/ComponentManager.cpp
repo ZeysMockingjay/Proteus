@@ -10,6 +10,7 @@
 #include "player/PlayerComponent.h"
 #include "display/DisplayComponent.h"
 #include "system/SystemComponent.h"
+#include "system/UpdateComponent.h"
 #include "settings/SettingsComponent.h"
 #include "taskbar/TaskbarComponent.h"
 #include "ui/WindowManager.h"
@@ -63,6 +64,7 @@ void ComponentManager::initialize()
   registerComponent(&PowerComponent::Get());
   registerComponent(&TaskbarComponent::Get());
   registerComponent(&WindowManager::Get());
+  registerComponent(&UpdateComponent::Get());
 #ifdef LINUX_DBUS
   registerComponent(&MprisComponent::Get());
 #endif

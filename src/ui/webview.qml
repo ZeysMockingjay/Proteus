@@ -163,6 +163,8 @@ Window
   // web client there is nothing worth keeping.
   readonly property bool keepReady: components.system.isLinux && splash.done && !errorLabel.visible
                                     && !quickStart && components.settings.keepReady
+                                    // The next start then uses the new version
+                                    && !components.update.ready
   property bool asleep: false
   property double asleepSince: 0
 
@@ -176,6 +178,13 @@ Window
     web.forceActiveFocus()
     if (Date.now() - asleepSince > 15 * 60 * 1000)
       web.runJavaScript("window.proteusWokeUp?.()")
+  }
+
+  // An update came in the meantime: the next start uses it
+  Connections
+  {
+    target: components.update
+    function onChanged() { if (mainWindow.asleep && components.update.ready) Qt.quit() }
   }
 
   // The page first tells the server where the film stopped. Asleep, it runs no scripts at all.
