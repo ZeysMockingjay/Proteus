@@ -19,9 +19,9 @@
     <script src="find-webclient.lang.js"></script>
     <script src="find-webclient.js"></script>
     <script>
-        // Only once the form is shown. Most starts go straight on to the server, and must not wait for it.
+        // Only once the form is on the screen. Most starts go straight on to the server, and must not wait for it.
         const light = () => document.getElementById('address').style.visibility === 'visible' ?
-            window.proteusFog?.(document.querySelector('.logo')) :
+            requestAnimationFrame(() => setTimeout(() => window.proteusFog?.(document.querySelector('.logo')), 60)) :
             setTimeout(light, 300);
         light();
         // Fields and buttons light up where the pointer is

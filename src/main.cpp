@@ -2,6 +2,8 @@
 #include <QApplication>
 #include <QFileInfo>
 #include <QIcon>
+#include <QImageReader>
+#include <QQuickImageProvider>
 #include <QtQml>
 #include <memory>
 #ifdef __GLIBC__
@@ -181,6 +183,28 @@ static void giveBackFreeMemory(QObject* parent)
 }
 #endif
 
+/////////////////////////////////////////////////////////////////////////////////////////
+// The logo that is shown until the first page is there. With a plain image, Qt Quick asks all
+// its image plugins which formats they know. That is 30 libraries and 10 MB for one PNG.
+class LogoProvider : public QQuickImageProvider
+{
+public:
+  LogoProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+
+  QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) override
+  {
+    Q_UNUSED(id);
+    QImageReader reader(QStringLiteral(":/web-client/extension/logo.png"), "png");
+    reader.setAutoDetectImageFormat(false);
+    if (requestedSize.height() > 0)
+      reader.setScaledSize(QSize(reader.size().width() * requestedSize.height() / reader.size().height(), requestedSize.height()));
+    const QImage image = reader.read();
+    if (size)
+      *size = image.size();
+    return image;
+  }
+};
+
 #ifdef Q_OS_LINUX
 /////////////////////////////////////////////////////////////////////////////////////////
 // On GNOME, Qt loads all of GTK 3 with its icon themes to look up a few fonts and colors.
@@ -210,6 +234,11 @@ public:
 
     qunsetenv("QT_QPA_PLATFORMTHEME");
     qputenv("XDG_CURRENT_DESKTOP", m_desktop);
+
+    // The window frame takes its four icons from this theme in the end. Without a name, it
+    // first searches all of "hicolor" for them: thousands of folders, or 150 ms.
+    if (QIcon::themeName().isEmpty() || QIcon::themeName() == "hicolor")
+      QIcon::setThemeName("Adwaita");
   }
 
 private:
@@ -753,6 +782,7 @@ int main(int argc, char *argv[])
       giveBackFreeMemory(&app);
 #endif
 
+    engine->addImageProvider(QStringLiteral("proteus"), new LogoProvider);
     engine->load(QUrl(QStringLiteral("qrc:/webview.qml")));
 
     // run our application

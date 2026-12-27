@@ -9,9 +9,9 @@ Every feature of the original, in silver and glass.
 
 <sub>Based on <a href="https://github.com/jellyfin/jellyfin-desktop">Jellyfin Desktop</a> by the Jellyfin project and its contributors</sub>
 
-<img src="../proteus/page/proteus.webp" alt="The connect screen of Proteus. Light shines through fog behind a silver blade, and its rays swing around the blade as the pointer moves" width="760" />
+<img src="../proteus/page/proteus.webp" alt="The connect screen of Proteus. A light moves behind a blade of glass as the pointer moves. It shines softly through haze, and the glass bundles it into bright lines" width="760" />
 
-<sub>The light on the login screen follows your pointer, and rests when you do.</sub>
+<sub>The light follows your pointer, and rests when you do. The glass really bends it.</sub>
 
 <br />
 
@@ -23,14 +23,22 @@ Every feature of the original, in silver and glass.
 
 ## Features
 
-- Plays more formats directly, so your server has to convert less
-- Its own engine: [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
-- Hardware decoding without detours, and audio passthrough
-- One glass design for every page, from the posters to the settings and the player controls
-- A fine line on the posters that lights up near your pointer
-- Works with the theme and the add-ons of your server, but leaves out seasonal pictures and snow
+- **Quick:** goes straight to your server, and has the first posters on screen sooner
+- **Light:** needs less memory and less power, and cleans up after itself while you are away
+- **Its own engine:** [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
+- **Plays more formats directly** than a browser, so your server has to convert less. With hardware decoding without detours, and audio passthrough
+- **One glass design** for every page, from the posters to the settings and the player controls
+- **Works with your server:** its theme and its add-ons stay. Only seasonal pictures and snow are left out
 - Installs next to Jellyfin Desktop, and can take over its login
 - Prefer the plain look? Turn off *Glass Look* in Client Settings
+
+<div align="center">
+
+<img src="../proteus/page/controls.webp" alt="A list opens from its glass field, a choice is made, and a switch is turned on and off. A soft light follows the pointer through the glass" width="700" />
+
+<sub>Fields, lists and switches are glass too. They light up where your pointer is.</sub>
+
+</div>
 
 ## Compared with Jellyfin Desktop
 
@@ -66,7 +74,8 @@ The two apps then share one login. If you sign out in one of them, you may have 
 <details>
 <summary>Change the code</summary>
 
-- [`native/proteusTheme.js`](../native/proteusTheme.js) is the glass look, and [`native/proteusFog.js`](../native/proteusFog.js) the light on the login screens.
+- [`native/proteusTheme.js`](../native/proteusTheme.js) is the glass look, [`native/proteusLists.js`](../native/proteusLists.js) the lists, and [`native/proteusFog.js`](../native/proteusFog.js) the light on the login screens.
+- [`native/proteusSpeed.js`](../native/proteusSpeed.js) rewrites slow style rules of themes and add-ons, and [`native/proteusMemory.js`](../native/proteusMemory.js) cleans up while nobody uses the page. Both can be turned off in Client Settings.
 - [`proteus/logo.py`](../proteus/logo.py) draws the logo and puts it everywhere it is used.
 - The user agent, the client name and the settings files are the same as in Jellyfin Desktop on purpose, so that logins and rules on the server keep working.
 
@@ -83,6 +92,8 @@ git merge upstream/master
 ## Credits
 
 Proteus is made by Maximilian Rosenbaum and based on **[Jellyfin Desktop](https://github.com/jellyfin/jellyfin-desktop)**, built over many years by the Jellyfin project and [its contributors](https://github.com/jellyfin/jellyfin-desktop/graphs/contributors). If you like the player itself, they deserve your thanks first.
+
+The font is [Geist](https://github.com/vercel/geist-font) by Vercel, under the [SIL Open Font License](../proteus/fonts/OFL.txt). The light on the login screens follows [Importance Sampling Techniques for Path Tracing in Participating Media](https://doi.org/10.1111/j.1467-8659.2012.03148.x) (Kulla and Fajardo, 2012) for the haze, and [Caustics Mapping](https://doi.org/10.1109/TVCG.2007.32) (Shah, Konttinen and Pattanaik, 2007) for the glass.
 
 Films play through [mpv](https://mpv.io) and [ffmpeg](https://ffmpeg.org), with the ffmpeg improvements that Tim Soret made for [Deckard Player](https://deckardplayer.com).
 

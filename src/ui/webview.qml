@@ -127,7 +127,7 @@ Window
       anchors.centerIn: parent
       height: 206
       fillMode: Image.PreserveAspectFit
-      source: "qrc:/web-client/extension/logo.png"
+      source: "image://proteus/logo"
       sourceSize.height: 206 * Screen.devicePixelRatio
     }
 
