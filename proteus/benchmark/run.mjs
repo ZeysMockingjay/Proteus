@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+// Compares Jellyfin Desktop and Proteus: how long they take to start, and what they use while
+// the home page is open and nobody touches it. See README.md.
+//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|start] > proteus/benchmark/results.jsonl
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+
+const [profiles, rounds = 3, part] = process.argv.slice(2);
+const APPS = { jellyfin: 'org.jellyfin.JellyfinDesktop', proteus: 'io.github.zeysmockingjay.Proteus' };
+const PORT = 9555;
+const TICK = 100;   // clock ticks a second
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// A program and everything it started
+const family = root => {
+    const parents = new Map();
+    for (const pid of fs.readdirSync('/proc').filter(x => /^\d+$/.test(x))) {
+        try {
+            const s = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+            parents.set(+pid, +s.slice(s.lastIndexOf(')') + 2).split(' ')[1]);
+        } catch {}
+    }
+    const all = new Set([root]);
+    for (let size = 0; size !== all.size;) {
+        size = all.size;
+        for (const [pid, parent] of parents) if (all.has(parent)) all.add(pid);
+    }
+    return [...all];
+};
+const cpu = pids => pids.reduce((sum, pid) => {
+    try {
+        const s = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+        const f = s.slice(s.lastIndexOf(')') + 2).split(' ');
+        return sum + (+f[11] + +f[12]) / TICK;
+    } catch { return sum; }
+}, 0);
+const memory = pids => pids.reduce((sum, pid) => {
+    try { return sum + +/^Pss:\s+(\d+)/m.exec(fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8'))[1] / 1024; } catch { return sum; }
+}, 0);
+
+const evaluate = async expression => {
+    try {
+        const page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find(t => t.type === 'page');
+        const socket = new WebSocket(page.webSocketDebuggerUrl);
+        await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = no; });
+        const answer = await new Promise(ok => {
+            socket.onmessage = m => ok(JSON.parse(m.data));
+            setTimeout(ok, 1000);
+            socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression } }));
+        });
+        socket.close();
+        return answer?.result?.result?.value;
+    } catch { return undefined; }
+};
+
+const open = (name, profile) => spawn('flatpak', ['run', '--nosocket=x11', '--nosocket=fallback-x11', `--filesystem=${profiles}`, APPS[name],
+    '--config-dir', `${profiles}/${profile}`, `--remote-debugging-port=${PORT}`, '--windowed'], { stdio: 'ignore' });
+const close = async app => {
+    const gone = new Promise(r => app.on('exit', r));
+    await evaluate('window.api.system.exit()');
+    await Promise.race([gone, wait(5000)]);
+    await wait(800);
+};
+
+// Until the login form can be used. The profile is empty, so no server has a part in it.
+const login = async (name, round) => {
+    const start = performance.now();
+    const app = open(name, `${name}-empty`);
+    while (!await evaluate('document.getElementById("address")?.style.visibility === "visible"')) {
+        if (performance.now() - start > 20000) {
+            app.kill();
+            throw new Error(`${name} did not show its login form`);
+        }
+        await wait(20);
+    }
+    if (round) console.log(JSON.stringify({ app: name, round, start_ms: Math.round(performance.now() - start) }));
+    await wait(1200);
+    await close(app);
+};
+
+const run = async (name, round, record = true) => {
+    const start = performance.now();
+    const app = open(name, name);
+    let home;
+    while (!home && performance.now() - start < 40000) {
+        await wait(50);
+        if (await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")')) home = performance.now() - start;
+    }
+    if (home) {
+        await wait(record ? 6000 : 3000);
+        const pids = family(app.pid);
+        const load = async ms => {
+            const before = cpu(pids), at = performance.now();
+            await wait(ms);
+            return +((cpu(pids) - before) / ((performance.now() - at) / 1000) * 100).toFixed(1);
+        };
+        if (record) {
+            const idle = await load(6000);
+            // The snow of KefinTweaks only falls on the page that calls itself "home"
+            await evaluate('document.documentElement.setAttribute("data-active-page", "")');
+            await wait(700);
+            const noSnow = await load(4000);
+            console.log(JSON.stringify({ app: name, round, home_ms: Math.round(home), idle_cpu_percent: idle, idle_without_snow_cpu_percent: noSnow, memory_mb: Math.round(memory(pids)) }));
+        }
+    } else console.error(name, 'did not show its home page');
+    await close(app);
+};
+
+if (await fetch(`http://127.0.0.1:${PORT}/json`).catch(() => null)) throw new Error(`Port ${PORT} is in use. Is another measurement running?`);
+
+const order = round => round % 2 ? ['jellyfin', 'proteus'] : ['proteus', 'jellyfin'];
+if (part !== 'start') {
+    for (const name in APPS) await run(name, 0, false);     // fills the caches
+    for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await run(name, round);
+}
+if (part !== 'home') {
+    for (let round = 0; round <= 2 * rounds; round++) for (const name of order(round)) await login(name, round);
+}

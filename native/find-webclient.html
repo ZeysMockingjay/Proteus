@@ -19,7 +19,10 @@
     <script src="find-webclient.lang.js"></script>
     <script src="find-webclient.js"></script>
     <script>
-        // After a moment only, as most starts go straight on to the server
-        setTimeout(() => window.proteusFog?.(document.querySelector('.logo'), document.body), 400);
+        // Only once the form is shown. Most starts go straight on to the server, and must not wait for it.
+        const light = () => document.getElementById('address').style.visibility === 'visible' ?
+            window.proteusFog?.(document.querySelector('.logo'), document.body) :
+            setTimeout(light, 300);
+        light();
     </script>
 </html>
