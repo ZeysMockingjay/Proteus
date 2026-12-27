@@ -3,6 +3,7 @@
 import json
 import pathlib
 import statistics
+import sys
 
 HERE = pathlib.Path(__file__).parent
 FONT = "-apple-system,'Segoe UI',Ubuntu,Cantarell,'Noto Sans',Helvetica,Arial,sans-serif"
@@ -87,7 +88,13 @@ for key, label, word, show in CARDS:
 for key, label, show in ROWS:
     print(row(label, key, show))
 TOTAL = (len(CARDS) + COLUMNS - 1) // COLUMNS * (HEIGHT + GAP) - GAP
+drawn = {}
 for name, theme in THEMES.items():
     body = '\n'.join(card(theme, i, *c) for i, c in enumerate(content))
-    (HERE.parent / 'page' / f'comparison-{name}.svg').write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{TOTAL}" viewBox="0 0 {WIDTH} {TOTAL}" font-family="{FONT}">\n{body}\n</svg>\n')
+    drawn[name] = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{TOTAL}" '
+                   f'viewBox="0 0 {WIDTH} {TOTAL}" font-family="{FONT}">\n{body}\n</svg>\n')
+PAGE = HERE.parent / 'page'
+sys.path.insert(0, str(PAGE))
+sys.dont_write_bytecode = True
+from both import both
+(PAGE / 'comparison.svg').write_text(both(drawn['light'], drawn['dark']))

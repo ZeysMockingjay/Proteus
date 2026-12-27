@@ -15,7 +15,7 @@ Every feature of the original, in silver and glass.
 
 <br />
 
-<a href="https://buymeacoffee.com/MaximilianRosenbaum"><picture><source media="(prefers-color-scheme: dark)" srcset="../proteus/page/coffee-dark.svg" /><img src="../proteus/page/coffee-light.svg" alt="Buy me a coffee" height="48" /></picture></a>
+<a href="https://buymeacoffee.com/MaximilianRosenbaum"><img src="../proteus/page/coffee.svg" alt="Buy me a coffee" height="48" /></a>
 
 <sub>I build Proteus in my free time. If it makes your film night a little nicer, a coffee keeps me going.</sub>
 
@@ -42,9 +42,17 @@ Every feature of the original, in silver and glass.
 
 ## Compared with Jellyfin Desktop
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../proteus/page/comparison-dark.svg" /><img src="../proteus/page/comparison-light.svg" alt="From the start until your server shows up, it takes 3.8 seconds in Jellyfin Desktop and 3.0 in Proteus. Memory with the home page open is 638 and 546 MB. The longest pause while scrolling is 184 and 83 milliseconds. Playing an H.264 film uses 31 % of a processor core and 14 %. A 10 bit HEVC film uses 77 % and 62 %. With an open home page, it is 41 % and 8 %." width="1000" /></picture>
+<img src="../proteus/page/comparison.svg" alt="From the start until your server shows up, it takes 3.8 seconds in Jellyfin Desktop and 3.0 in Proteus. Memory with the home page open is 638 and 546 MB. The longest pause while scrolling is 184 and 83 milliseconds. Playing an H.264 film uses 31 % of a processor core and 14 %. A 10 bit HEVC film uses 77 % and 62 %. With an open home page, it is 41 % and 8 %." width="1000" />
 
 <sub>Measured with the default settings on a laptop from 2016, where 10 bit films are decoded by the processor. The home page was measured in December, on a server whose KefinTweaks add-on lets it snow. Proteus leaves the snow out. Without it, the open page is 12 % and 8 %. Building the whole home page again takes a little longer in Proteus. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
+
+## The engine: proteus-libmpv
+
+Every film in Proteus plays through [proteus-libmpv](https://github.com/ZeysMockingjay/proteus-libmpv), its own tuned version of [mpv](https://mpv.io). Films appear sooner, and the graphics chip has less to do.
+
+<a href="https://github.com/ZeysMockingjay/proteus-libmpv"><img src="../proteus/page/libmpv.svg" alt="Compared with mpv 0.42: the first picture of a film appears after 95 instead of 176 milliseconds. For each picture, the graphics chip works 6.5 instead of 9.1 milliseconds with a 1080p film, and 14.2 instead of 27.8 milliseconds with a 4K film." width="1000" /></a>
+
+<sub>The engine alone, compared with mpv 0.42 on the same laptop. [All numbers](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/benchmark/README.md)</sub>
 
 ## Installation
 
