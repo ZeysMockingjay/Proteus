@@ -378,9 +378,43 @@ Window
     anchors.topMargin: windowBar.visible ? windowBar.height : 0
   }
 
+  // The window is back, or the computer woke up: the page has to draw itself again (see "web")
+  onActiveChanged: redrawTimer.restart()
+  onVisibilityChanged: redrawTimer.restart()
+  onSceneGraphInitialized: redrawTimer.restart()
+  Timer
+  {
+    id: redrawTimer
+    interval: 60
+    onTriggered: if (mainWindow.visible) web.reapplyTransparentBackground()
+  }
+  Timer
+  {
+    property double last: 0
+    interval: 5000
+    repeat: true
+    running: mainWindow.visible && mainWindow.visibility !== Window.Minimized
+    onTriggered:
+    {
+      const now = Date.now()
+      if (last > 0 && now - last > 15000)
+        redrawTimer.restart()
+      last = now
+    }
+    onRunningChanged: last = 0
+  }
+
+  // From the moment a film is opened until it is closed
+  property bool showsFilm: false
+  Connections
+  {
+    target: components.player
+    function onFilmOpened(open) { mainWindow.showsFilm = open }
+  }
+
   Rectangle
   {
-    visible: windowFrame.shadow > 0
+    visible: windowFrame.shadow > 0 && mainWindow.showsFilm
     anchors.fill: frame
     color: "#000000"
   }
@@ -459,6 +493,8 @@ Window
     id: video
     objectName: "video"
     enabled: true
+    // It has to be there once, to get ready
+    visible: mainWindow.showsFilm || !splash.done
 
     width: page.width
     height: page.height
@@ -482,11 +518,14 @@ Window
     width: page.width
     height: page.height
     z: 100
-    backgroundColor: "transparent"
+    // Only a film needs a page that can be looked through. For everything else, the graphics
+    // chip has half as much to do if the page simply covers what is behind it.
+    backgroundColor: mainWindow.showsFilm ? "transparent" : "#0b0c0f"
 
-    // this is needed to prevent intermittent(?) black screens when unminizing
-    // or resumsing from suspend (linux/{x11/wayland}, possibly others).
-    layer.enabled: true
+    // The window can stay black after it was minimized, or after the computer slept, until the
+    // page draws something. A layer around the page helps, but copies the whole window for each
+    // picture. Instead, the page is asked to draw as soon as the window is back (see below).
+    layer.enabled: false
 
     webChannel: webChannelObject
     settings.errorPageEnabled: false
@@ -540,8 +579,8 @@ Window
     // else hits a CHECK), so go through opaque black, which is the window color anyway.
     function reapplyTransparentBackground()
     {
-      web.backgroundColor = "#000000";
-      web.backgroundColor = "transparent";
+      web.backgroundColor = mainWindow.showsFilm ? "#000000" : "#010101";
+      web.backgroundColor = Qt.binding(() => mainWindow.showsFilm ? "transparent" : "#0b0c0f");
     }
 
     onRenderProcessPidChanged: function(pid)

@@ -37,6 +37,11 @@ public:
   // Deprecated. Corresponds to stop() + queueMedia().
   Q_INVOKABLE bool load(const QString& url, const QVariantMap& options, const QVariantMap& metadata, const QVariant& audioStream = QVariant(), const QVariant& subtitleStream = QVariant());
 
+  // Opens a film that will probably be played next, and reads its beginning. Nothing of it is
+  // shown or heard. If load() gets the same address afterwards, it starts without the wait.
+  // An empty address drops the film again.
+  Q_INVOKABLE void prepare(const QString& url);
+
   // Append a media item to the internal playlist. If nothing is played yet, the
   // newly appended item will start playing immediately.
   // options:
@@ -196,6 +201,9 @@ Q_SIGNALS:
   // false if nothing is loaded, playback is paused, during seeking, or media is being loaded
   void videoPlaybackActive(bool active);
   void windowVisible(bool visible);
+  // The page has to let the film shine through: from opening a film until the page puts its
+  // player away. Between two films in a row, it stays open.
+  void filmOpened(bool open);
   // emitted as soon as the duration of the current file is known
   void updateDuration(qint64 milliseconds);
   void playbackRateChanged(double rate);
@@ -260,6 +268,8 @@ private:
   bool m_paused;
   bool m_playbackActive;
   bool m_windowVisible;
+  bool m_filmOpen = false;
+  void setFilmOpen(bool open);
   bool m_videoPlaybackActive;
   bool m_inPlayback;
   bool m_playbackCanceled;

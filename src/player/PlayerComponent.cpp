@@ -245,6 +245,17 @@ void PlayerComponent::setVideoRectangle(int x, int y, int w, int h)
     m_videoRectangle = rc;
     emit onVideoRecangleChanged();
   }
+  if (x < 0)
+    setFilmOpen(false);
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::setFilmOpen(bool open)
+{
+  if (open == m_filmOpen)
+    return;
+  m_filmOpen = open;
+  emit filmOpened(open);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -295,6 +306,17 @@ bool PlayerComponent::load(const QString& url, const QVariantMap& options, const
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::prepare(const QString& url)
+{
+  if (!m_mpv || m_state != State::finished)
+    return;
+
+  // Servers may look at the name of the client. queueMedia() sets the same one again.
+  m_mpv->setProperty("user-agent", SystemComponent::Get().getUserAgent());
+  m_mpv->command(QStringList() << "prefetch" << (url.isEmpty() ? url : QUrl(url).toString(QUrl::FullyEncoded)));
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::queueMedia(const QString& url, const QVariantMap& options, const QVariantMap &metadata, const QVariant& audioStream, const QVariant& subtitleStream)
 {
   if (!m_mpv) {
@@ -335,6 +357,8 @@ void PlayerComponent::queueMedia(const QString& url, const QVariantMap& options,
 
   if (metadata["type"] == "music")
     extraArgs += "vid=no,";
+  else
+    setFilmOpen(true);
 
   QString pause = options["autoplay"].toBool() ? "no" : "yes";
   extraArgs += "pause=" + pause + ",";

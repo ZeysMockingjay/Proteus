@@ -174,13 +174,7 @@
                     }
 
                     // Navigate to OSD view to show playback screen
-                    if (this._currentPlayOptions.fullscreen) {
-                        this.appRouter.showVideoOsd();
-                        // Lower video dialog z-index so OSD can receive input
-                        if (dlg) {
-                            dlg.style.zIndex = 'unset';
-                        }
-                    }
+                    this.showControls();
 
                     // Keep video fullscreen - native OSD is above it
                     window.api.player.setVideoRectangle(0, 0, 0, 0);
@@ -232,7 +226,7 @@
                 console.error(`media error: ${error}`);
 
                 const errorData = {
-                    type: 'mediadecodeerror'
+                    type: 'MEDIA_DECODE_ERROR'
                 };
 
                 try {
@@ -271,13 +265,35 @@
             this._waiting = false;
             this._currentTime = null;
             this._bufferedRanges = [];
+            // After an error, the same film may come again
+            this._controlsFor = null;
+            // For proteusPlayer.js
+            window.proteusFilm = () => ({
+                streams: this._currentPlayOptions?.mediaSource?.MediaStreams,
+                index: this._audioTrackIndexToSetOnPlaying
+            });
 
             this.resetSubtitleOffset();
             if (options.fullscreen) {
                 this.loading.show();
             }
             const elem = await this.createMediaElement(options);
-            return await this.setCurrentSrc(elem, options);
+            const result = await this.setCurrentSrc(elem, options);
+            // The web app has to know about the new film first
+            setTimeout(() => this.showControls(), 0);
+            return result;
+        }
+
+        // The controls come at once, and not only with the first picture. They take a moment to
+        // load, and so they do that while the film is opened.
+        showControls() {
+            if (!this._currentSrc || !this._currentPlayOptions?.fullscreen || this._controlsFor === this._currentSrc) return;
+            this._controlsFor = this._currentSrc;
+            this.appRouter.showVideoOsd();
+            // Lower video dialog z-index so OSD can receive input
+            if (this._videoDialog) {
+                this._videoDialog.style.zIndex = 'unset';
+            }
         }
 
         getSavedVolume() {
@@ -377,6 +393,7 @@
 
                 console.log('[MPV] Mapped audio index:', this._audioTrackIndexToSetOnPlaying, '->', audioRelIndex);
 
+                window.proteusAhead?.played(val);
                 player.load(val,
                     { startMilliseconds: ms, autoplay: true },
                     streamdata,
@@ -483,6 +500,7 @@
 
             this._currentTime = null;
             this._currentSrc = null;
+            this._controlsFor = null;
             this._currentPlayOptions = null;
         }
 
@@ -570,7 +588,10 @@
 
                 // Set backdrop if available
                 if (options.backdropUrl) {
-                    dlg.style.backgroundImage = `url('${options.backdropUrl}')`;
+                    // The picture that is already behind the page. A bigger one would only take
+                    // away from the film, which is loaded at the same time.
+                    const there = document.querySelector('.backdropContainer .displayingBackdropImage, .backdropContainer .backdropImage')?.style.backgroundImage;
+                    dlg.style.backgroundImage = there || `url('${options.backdropUrl}')`;
                     dlg.style.backgroundSize = 'cover';
                     dlg.style.backgroundPosition = 'center';
                 }

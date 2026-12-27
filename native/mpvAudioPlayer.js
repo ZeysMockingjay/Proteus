@@ -214,7 +214,7 @@ class mpvAudioPlayer {
 
             self.events.trigger(self, 'error', [
                 {
-                    type: 'mediadecodeerror'
+                    type: 'MEDIA_DECODE_ERROR'
                 }
             ]);
         }
