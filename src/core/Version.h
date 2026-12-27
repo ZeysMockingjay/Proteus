@@ -4,6 +4,7 @@
 namespace Version
 {
   QString GetVersionString();
+  QString GetProteusVersion();
   QString GetCanonicalVersionString();
   QString GetBuildDate();
   QString GetWebVersion();

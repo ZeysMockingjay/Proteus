@@ -183,9 +183,31 @@
       },
       {
         "value": "glassLook",
-        "display_name": "Glass Look",
-        "help": "Shows Jellyfin in the silver glass style of Proteus. Turn it off to use the theme of your server. The window bar follows after a restart.",
+        "display_name": "Theme",
+        "help": "\"Proteus\" is the silver glass look. \"Legacy Jellyfin\" is the plain dark look that Jellyfin has without any theme. The window bar follows after a restart.",
+        "possible_values": [
+          [ true, "Proteus" ],
+          [ false, "Legacy Jellyfin" ]
+        ],
         "default": true
+      },
+      {
+        "value": "welcome",
+        "display_name": "Welcome Message",
+        "help": "Greets you after the start with a message that fits the time of day.",
+        "default": true
+      },
+      {
+        "value": "welcomeName",
+        "display_name": "Your Name",
+        "help": "How the welcome message calls you. Leave it empty for a greeting without a name.",
+        "input_type": "text",
+        "default": ""
+      },
+      {
+        "value": "welcomeAsked",
+        "default": false,
+        "hidden": true
       },
       {
         "value": "fasterPages",

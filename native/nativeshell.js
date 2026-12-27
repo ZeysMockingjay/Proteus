@@ -455,6 +455,8 @@ async function showSettingsModal() {
     modalContents.style.marginBottom = "6.2em";
     modalContainer2.appendChild(modalContents);
 
+    if (window.proteusAbout) modalContents.appendChild(window.proteusAbout());
+
     const settingUpdateHandlers = {};
     for (const sectionOrder of jmpInfo.sections.sort((a, b) => a.order - b.order)) {
         const section = sectionOrder.key;
@@ -526,6 +528,21 @@ async function showSettingsModal() {
                     }
                     control.addEventListener("change", async (e) => {
                         jmpInfo.settings[section][setting.key] = safeValues[e.target.value];
+                    });
+                    const labelText = document.createElement('label');
+                    labelText.className = "inputLabel";
+                    labelText.textContent = (setting.displayName ? setting.displayName : setting.key) + ": ";
+                    label.appendChild(labelText);
+                    if (helpElement) label.appendChild(helpElement);
+                    label.appendChild(control);
+                } else if (setting.inputType === "text") {
+                    const control = document.createElement("input");
+                    control.type = "text";
+                    control.className = "emby-input";
+                    control.maxLength = 40;
+                    control.value = values[setting.key];
+                    control.addEventListener("change", e => {
+                        jmpInfo.settings[section][setting.key] = e.target.value.trim();
                     });
                     const labelText = document.createElement('label');
                     labelText.className = "inputLabel";

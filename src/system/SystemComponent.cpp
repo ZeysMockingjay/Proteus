@@ -645,6 +645,7 @@ QString SystemComponent::getNativeShellScript()
   QJsonObject clientData;
   clientData.insert("deviceName", QJsonValue::fromVariant(SettingsComponent::Get().getClientName()));
   clientData.insert("version", QJsonValue::fromVariant(Version::GetVersionString()));
+  clientData.insert("proteusVersion", QJsonValue::fromVariant(Version::GetProteusVersion()));
   clientData.insert("userAgent", QJsonValue::fromVariant(getUserAgent()));
   clientData.insert("scriptPath", QJsonValue::fromVariant("file:///" + path));
   QString defaultMode = SettingsComponent::Get().value(SETTINGS_SECTION_MAIN, "layout").toString();
@@ -693,11 +694,15 @@ QString SystemComponent::getNativeShellScript()
     ":/web-client/extension/updatePlugin.js",
     ":/web-client/extension/connectivityHelper.js",
     ":/web-client/extension/nativeshell.js",
+    ":/web-client/extension/proteusAhead.js",
     ":/web-client/extension/proteusMemory.js",
     ":/web-client/extension/proteusSpeed.js",
     ":/web-client/extension/proteusFog.js",
+    ":/web-client/extension/proteusPlayer.js",
     ":/web-client/extension/proteusLists.js",
-    ":/web-client/extension/proteusTheme.js"
+    ":/web-client/extension/proteusTheme.js",
+    ":/web-client/extension/proteusWelcome.js",
+    ":/web-client/extension/proteusAbout.js"
   };
 
   cachedScript = jmpInfoDeclaration;

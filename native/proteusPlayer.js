@@ -1,0 +1,227 @@
+// Small things for the player, in every look:
+//
+// - The menus open above the bar with the controls, and do not cover the button they belong to.
+// - The button for the audio track is always there, and the settings of the player lead to it.
+//   Jellyfin only shows it for films with several tracks, so nobody finds it.
+// - From there, the language that all films should start with can be chosen. Jellyfin has this in
+//   the settings of the user, where a second switch turns it off again.
+(() => {
+    const GAP = 10;
+    const LANGUAGES = 'proteusLanguage';
+    const TRACKS = 'proteusAudio';
+
+    const seen = (selector, root = document) => [...root.querySelectorAll(selector)].find(e => e.getClientRects().length);
+    const bar = () => seen('.videoOsdBottom .osdControls');
+
+    // The user and all languages. While a film is loaded, the server has little time for anything
+    // else, so they are fetched on the page of the film already.
+    let known = null;
+    const know = () => {
+        const id = ApiClient.getCurrentUserId();
+        if (known?.id !== id) {
+            const all = Promise.all([ApiClient.getUser(id), ApiClient.getCultures()]);
+            const entry = known = { id, all };
+            all.catch(() => { if (known === entry) known = null; });
+        }
+        return known.all;
+    };
+    document.addEventListener('viewshow', () => {
+        if (/mypreferences/.test(location.hash)) known = null;
+        else if (/\/details/.test(location.hash) && !known) setTimeout(() => requestIdleCallback(() => know().catch(() => null), { timeout: 3000 }), 1200);
+    });
+    const text = (node, name) => Object.assign(document.createElement('div'), { className: name, textContent: node });
+
+    // Three letters, as in the file, to the name in the language of the app
+    let names = null;
+    const nameOf = code => {
+        if (!code || code === 'und') return '';
+        try {
+            names ??= new Intl.DisplayNames([document.documentElement.lang || 'en'], { type: 'language' });
+            const short = new Intl.Locale(code).language;
+            const name = names.of(short);
+            return name === short ? '' : name;
+        } catch {
+            return '';
+        }
+    };
+    const film = () => window.proteusFilm?.();
+    const tracks = () => (film()?.streams || []).filter(s => s.Type === 'Audio');
+
+    // ---- Menus ----
+
+    const TALLEST = 0.56;    // of the window, for our own long list
+    const place = sheet => {
+        const controls = bar();
+        if (!controls) return;
+        const box = controls.getBoundingClientRect();
+        const room = box.top - GAP - 16;
+        if (room < 120) return;
+        // Without the size it has while it grows
+        const scroller = sheet.querySelector('.actionSheetScroller');
+        const around = scroller ? sheet.offsetHeight - scroller.offsetHeight : 0;
+        if (scroller) scroller.style.maxHeight = `${Math.max(80, Math.min(room - around, sheet.parentElement.classList.contains('proteusMenu') ? innerHeight * TALLEST : Infinity))}px`;
+        const left = parseFloat(sheet.style.left) || sheet.offsetLeft;
+        sheet.style.top = `${Math.round(box.top - GAP - sheet.offsetHeight)}px`;
+        sheet.style.left = `${Math.round(Math.max(box.left, Math.min(left, box.right - sheet.offsetWidth)))}px`;
+        sheet.style.transformOrigin = 'bottom right';
+    };
+
+    const row = (id, label, value, icon) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'listItem listItem-button actionSheetMenuItem emby-button';
+        button.dataset.id = id;
+        if (icon) button.append(Object.assign(document.createElement('span'), { className: `actionsheetMenuItemIcon listItemIcon listItemIcon-transparent material-icons ${icon}`, ariaHidden: 'true' }));
+        const body = text('', 'listItemBody actionsheetListItemBody');
+        body.append(text(label, 'listItemBodyText actionSheetItemText'));
+        button.append(body);
+        if (value) button.append(text(value, 'listItemAside actionSheetItemAsideText'));
+        return button;
+    };
+
+    // The menu would take a click for one of its own choices
+    const onChoose = (button, then) => {
+        button.addEventListener('click', e => {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            const around = button.closest('.dialogContainer');
+            around.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            around.click();
+            const wait = (left = 40) => {
+                if (around.isConnected && left) setTimeout(wait, 25, left - 1);
+                else then();
+            };
+            wait();
+        }, true);
+    };
+
+    // A menu of our own that looks like the ones of Jellyfin
+    const showMenu = (rows, anchor) => {
+        const around = Object.assign(document.createElement('div'), { className: 'dialogContainer proteusMenu' });
+        const sheet = Object.assign(document.createElement('div'), { className: 'focuscontainer dialog actionsheet-not-fullscreen actionSheet centeredDialog opened' });
+        const content = text('', 'actionSheetContent');
+        const scroller = text('', 'actionSheetScroller scrollY');
+        sheet.setAttribute('role', 'menu');
+        sheet.style.cssText = 'position:fixed;margin:0;animation:140ms ease-out scaleup';
+        scroller.append(...rows);
+        content.append(scroller);
+        sheet.append(content);
+        around.append(sheet);
+        const before = document.activeElement;
+        const close = () => {
+            around.remove();
+            document.removeEventListener('keydown', onKey, true);
+            before?.focus?.();
+        };
+        const onKey = e => {
+            const way = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+            if (way) rows.at((rows.indexOf(document.activeElement) + way + rows.length) % rows.length).focus();
+            else if (e.key === 'Escape' || e.key === 'BrowserBack') close();
+            else if (e.key.length === 1 && e.key !== ' ') rows.find(r => r.innerText.toLowerCase().startsWith(e.key.toLowerCase()))?.focus();
+            else return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        };
+        document.addEventListener('keydown', onKey, true);
+        around.addEventListener('click', e => { if (e.target === around) close(); });
+        for (const r of rows) r.addEventListener('click', close);
+        const at = anchor?.getBoundingClientRect();
+        document.body.append(around);
+        if (at && !bar()) {
+            // Out of a field: right below it, or above it if there is no room
+            sheet.style.minWidth = `${Math.round(Math.min(at.width, 420))}px`;
+            const below = at.bottom + 6 + sheet.offsetHeight < innerHeight - 12;
+            sheet.style.left = `${Math.round(at.left)}px`;
+            sheet.style.top = `${Math.round(below ? at.bottom + 6 : Math.max(12, at.top - 6 - sheet.offsetHeight))}px`;
+        } else {
+            sheet.style.left = `${Math.round((at ? at.left + at.width / 2 : innerWidth / 2) - sheet.offsetWidth / 2)}px`;
+            sheet.style.top = `${Math.round((innerHeight - sheet.offsetHeight) / 2)}px`;
+            place(sheet);
+        }
+        (rows.find(r => r.querySelector('.check')) || rows[0]).focus();
+    };
+
+    window.proteusMenu = { show: showMenu, row };
+
+    // ---- The language for all films ----
+
+    const showLanguages = async anchor => {
+        const [person, cultures] = await know();
+        const settings = person.Configuration;
+        const now = settings.PlayDefaultAudioTrack ? '' : settings.AudioLanguagePreference || '';
+        const here = new Set(tracks().map(s => s.Language));
+        const all = cultures.filter(c => c.TwoLetterISOLanguageName && c.ThreeLetterISOLanguageName)
+            .map(c => ({ code: c.ThreeLetterISOLanguageName, codes: c.ThreeLetterISOLanguageNames || [], name: nameOf(c.ThreeLetterISOLanguageName) || c.DisplayName }))
+            .sort((a, b) => a.name.localeCompare(b.name));
+        // The ones of this film first
+        const isHere = l => here.has(l.code) || l.codes.some(c => here.has(c));
+        const list = [{ code: '', name: 'As the film suggests' }, ...all.filter(isHere), ...all.filter(l => !isHere(l))];
+        const rows = list.map(l => {
+            const button = row(l.code, l.name, '', l.code === now ? 'check' : 'proteusNothing');
+            button.addEventListener('click', async () => {
+                const changed = { ...settings, AudioLanguagePreference: l.code || null, PlayDefaultAudioTrack: !l.code };
+                await ApiClient.updateUserConfiguration(person.Id, changed);
+                person.Configuration = changed;
+            });
+            return button;
+        });
+        showMenu(rows, anchor);
+    };
+
+    // ---- The rows in Jellyfin's own menus ----
+
+    let asked = '';    // which of our buttons opened the menu
+    document.addEventListener('click', e => {
+        asked = e.target.closest?.('.btnAudio') ? 'audio' : e.target.closest?.('.btnVideoOsdSettings') ? 'settings' : '';
+    }, true);
+
+    const extend = sheet => {
+        const scroller = sheet.querySelector('.actionSheetScroller');
+        if (!scroller) return;
+        const kind = asked;
+        asked = '';
+        if (kind === 'settings' && !scroller.querySelector(`[data-id="${TRACKS}"]`)) {
+            const list = tracks();
+            const current = list.find(s => s.Index === film()?.index) || list[0];
+            const button = row(TRACKS, 'Audio Language', nameOf(current?.Language) || current?.DisplayTitle?.split(' - ')[0] || '');
+            onChoose(button, () => seen('.btnAudio')?.click());
+            scroller.prepend(button);
+        } else if (kind === 'audio') {
+            const line = text('', 'actionsheetDivider');
+            const note = tracks().length < 2 ? text('This film has no other audio track', 'proteusNote') : '';
+            const button = row(LANGUAGES, 'Preferred Language', '…', scroller.querySelector('.actionsheetMenuItemIcon') ? 'language' : '');
+            onChoose(button, () => showLanguages(seen('.btnAudio')));
+            scroller.append(...[note, line, button].filter(Boolean));
+            know().then(([{ Configuration: settings }]) => {
+                button.querySelector('.actionSheetItemAsideText').textContent = settings.PlayDefaultAudioTrack || !settings.AudioLanguagePreference ? 'As the film suggests' : nameOf(settings.AudioLanguagePreference) || settings.AudioLanguagePreference;
+                if (sheet.isConnected) place(sheet);
+            }, () => button.remove());
+        }
+    };
+
+    const look = records => {
+        for (const { addedNodes } of records) {
+            for (const node of addedNodes) {
+                if (node.nodeType !== 1 || node.classList.contains('proteusMenu')) continue;
+                const sheet = node.matches('.actionSheet') ? node : node.querySelector?.(':scope > .actionSheet');
+                if (!sheet || !bar()) continue;
+                extend(sheet);
+                place(sheet);
+                // Jellyfin puts it into place a moment later
+                requestAnimationFrame(() => { if (sheet.isConnected) place(sheet); });
+            }
+        }
+    };
+
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`
+.videoOsdBottom .btnAudio.hide { display: inline-flex !important; }
+.actionsheetMenuItemIcon.proteusNothing { visibility: hidden; }
+.actionSheetScroller .proteusNote { padding: 0 18px 10px 71px; font-size: 86%; opacity: 0.6; }
+.proteusMenu .actionSheet { max-width: min(420px, 90vw); }
+`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    const start = () => new MutationObserver(look).observe(document.body, { childList: true });
+    if (document.body) start();
+    else document.addEventListener('DOMContentLoaded', start);
+})();
