@@ -34,16 +34,16 @@ def mirror(start, segments):
 
 
 def pane(d):
-    return (f'<path d="{d}" fill="url(#body)" stroke="url(#rim)" stroke-width="2.4"/>'
+    return (f'<path d="{d}" fill="url(#body)" stroke="url(#rim)" stroke-width="2.8"/>'
             f'<path d="{d}" fill="url(#sheen)"/>')
 
 
 outer, ridge = mirror(*BLADE), mirror(*RIDGE)
-blade = pane(outer) + f'<path d="{outer}" fill="#0b1118" fill-opacity=".38"/>' + pane(ridge)
+blade = pane(outer) + f'<path d="{outer}" fill="#0b1118" fill-opacity=".2"/>' + pane(ridge)
 
 DEFS = ('<defs>'
-        '<linearGradient id="body" gradientUnits="userSpaceOnUse" x1="120" y1="16" x2="120" y2="214"><stop offset="0" stop-color="#f3f7fb"/><stop offset=".3" stop-color="#aebccb"/><stop offset=".62" stop-color="#66778a"/><stop offset="1" stop-color="#a9b7c6"/></linearGradient>'
-        '<linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="120" y1="16" x2="120" y2="214"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#d5dfe9" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>'
+        '<linearGradient id="body" gradientUnits="userSpaceOnUse" x1="120" y1="16" x2="120" y2="214"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#d6e0ea"/><stop offset=".62" stop-color="#93a5b8"/><stop offset="1" stop-color="#d3dee9"/></linearGradient>'
+        '<linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="120" y1="16" x2="120" y2="214"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#eef4fa" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>'
         '<linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="120" y1="40" x2="120" y2="130"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
         '<radialGradient id="flare"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".18" stop-color="#eef6ff" stop-opacity=".5"/><stop offset=".5" stop-color="#bcd6f5" stop-opacity=".12"/><stop offset="1" stop-color="#9fc0e8" stop-opacity="0"/></radialGradient>'
         '<filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="11"/></filter>'
@@ -59,7 +59,7 @@ TILE = ('<defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offse
 # The word "PROTEUS", kept as outlines so that it looks the same without the font
 WORD = (HERE / 'wordmark.txt').read_text().strip()
 
-icon = SVG.format('width="256" height="256" viewBox="0 0 240 240"', TILE + place(120, 121, .8))
+icon = SVG.format('width="256" height="256" viewBox="0 0 240 240"', TILE + place(120, 121, .85))
 logo = SVG.format('width="512" height="512" viewBox="-24 -33 288 288"', SIGN)
 banner = SVG.format('viewBox="0 0 900 240"', place(120, 122, .92) + f'<path transform="translate(221 166)" d="{WORD}" fill="#e4ebf2"/>')
 # For the login screens: the sign with the name below it
@@ -93,7 +93,7 @@ if __name__ == '__main__':
     png(HERE / 'login.svg', 800, 692, ROOT / 'native/logo.png')
 
     # Web pages cannot load files of the app, so the scripts carry their own copies
-    for name, values in (('proteusTheme.js', {'drawing': banner, 'loginDrawing': stack, 'trace': trace}), ('proteusFog.js', {'outline': outer, 'ridge': ridge})):
+    for name, values in (('proteusTheme.js', {'drawing': banner, 'loginDrawing': stack, 'trace': trace}), ('proteusFog.js', {'outline': outer, 'ridge': ridge}), ('proteusWelcome.js', {'sign': logo})):
         script = ROOT / 'native' / name
         text = script.read_text()
         for key, value in values.items():
