@@ -7,12 +7,14 @@
 #include <QSet>
 #include <QQuickWindow>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QTextStream>
 
 #include <functional>
 
 #include "ComponentManager.h"
 #include "QtHelper.h"
+#include "SoundWaker.h"
 
 #include <mpv/client.h>
 
@@ -286,6 +288,9 @@ private:
   float m_mediaFrameRate;
   QTimer m_restoreDisplayTimer;
   QTimer m_reloadAudioTimer;
+  QTimer m_stopTimer;
+  SoundWaker m_sound;
+  QElapsedTimer m_pausedSince;
   QSet<QString> m_audioDevices;
   bool m_streamSwitchImminent;
   bool m_doAc3Transcoding;

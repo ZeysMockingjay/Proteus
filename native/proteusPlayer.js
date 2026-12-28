@@ -3,6 +3,7 @@
 // - The menus open above the bar with the controls, and do not cover the button they belong to.
 // - The button for the audio track is always there, and the settings of the player lead to it.
 //   Jellyfin only shows it for films with several tracks, so nobody finds it.
+// - A click on the film stops it at once.
 // - From there, the language that all films should start with can be chosen. Jellyfin has this in
 //   the settings of the user, where a second switch turns it off again.
 (() => {
@@ -167,6 +168,27 @@
         });
         showMenu(rows, anchor);
     };
+
+    // ---- Play and pause at once ----
+
+    // After a click on the film, Jellyfin waits 0.3 seconds for a second one, which would mean full
+    // screen. Without the wait, the film stops at once. A double click stops and starts it, and
+    // then switches to full screen.
+    const WAIT = 300;
+    window.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'mouse' || e.button || !e.target.closest?.('#videoOsdPage')) return;
+        const own = window.setTimeout;
+        const reset = () => { if (window.setTimeout === atOnce) window.setTimeout = own; };
+        function atOnce(action, time, ...more) {
+            if (time !== WAIT || typeof action !== 'function') return own.call(window, action, time, ...more);
+            reset();
+            action();
+            return 0;
+        }
+        window.setTimeout = atOnce;
+        window.addEventListener('pointerdown', reset, { once: true });
+        own.call(window, reset, 0);     // If someone keeps the event from getting there
+    }, true);
 
     // ---- The rows in Jellyfin's own menus ----
 

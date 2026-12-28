@@ -63,6 +63,15 @@ PlayerComponent::PlayerComponent(QObject* parent)
 
   connect(&DisplayComponent::Get(), &DisplayComponent::refreshRateChanged, this, &PlayerComponent::onRefreshRateChange);
 
+  // The page reports the end of a film itself. But it may already sleep, because its window was
+  // closed. Then the desktop would still show the film, and the screen would never switch off.
+  m_stopTimer.setSingleShot(true);
+  m_stopTimer.setInterval(2000);
+  connect(&m_stopTimer, &QTimer::timeout, this, [this] {
+    if (!m_inPlayback)
+      emit playbackStopped(false);
+  });
+
   m_reloadAudioTimer.setSingleShot(true);
   connect(&m_reloadAudioTimer, &QTimer::timeout, this, &PlayerComponent::updateAudioDevice);
 }
@@ -324,6 +333,8 @@ void PlayerComponent::prepare(const QString& url, const QVariant& startMilliseco
 
   // Servers may look at the name of the client. queueMedia() sets the same one again.
   m_mpv->setProperty("user-agent", SystemComponent::Get().getUserAgent());
+  if (!url.isEmpty())
+    m_sound.wake(60 * 1000);
   QStringList command("prefetch");
   command << (url.isEmpty() ? url : QUrl(url).toString(QUrl::FullyEncoded));
   QString start = startPosition(startMilliseconds);
@@ -342,6 +353,8 @@ void PlayerComponent::queueMedia(const QString& url, const QVariantMap& options,
   }
 
   InputComponent::Get().cancelAutoRepeat();
+  m_stopTimer.stop();
+  m_sound.wake(30 * 1000);
 
   m_mediaFrameRate = metadata["frameRate"].toFloat(); // returns 0 on failure
   m_serverMediaInfo = metadata["media"].toMap();
@@ -506,10 +519,13 @@ void PlayerComponent::updatePlaybackState()
     switch (newState) {
     case State::paused:
       qInfo() << "Entering state: paused";
+      m_pausedSince.start();
+      m_sound.wake(10 * 60 * 1000);
       emit paused();
       break;
     case State::playing:
       qInfo() << "Entering state: playing";
+      m_sound.sleepAfter(5000); // The film keeps the output awake now
       emit playing();
       break;
     case State::buffering:
@@ -520,11 +536,13 @@ void PlayerComponent::updatePlaybackState()
       qInfo() << "Entering state: finished";
       emit finished();
       emit stopped();
+      m_stopTimer.start();
       break;
     case State::canceled:
       qInfo() << "Entering state: canceled";
       emit canceled();
       emit stopped();
+      m_stopTimer.start();
       break;
     case State::error:
       qInfo() << ("Entering state: error (" + m_playbackError + ")");
@@ -771,7 +789,8 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
         m_subtitlesOnTheWay.clear(); // They were for the film before
         reselectStream(m_currentSubtitleStream, MediaType::Subtitle);
         reselectStream(m_currentAudioStream, MediaType::Audio);
-        mpv_hook_continue(m_mpv->mpv(), id);
+        // The film is open. Its first picture and its sound start together.
+        m_sound.whenAwake(1200, [this, id] { mpv_hook_continue(m_mpv->mpv(), id); });
         break;
       }
       break;
@@ -815,8 +834,15 @@ void PlayerComponent::play()
     qWarning() << "PlayerComponent::play: mpv not initialized yet";
     return;
   }
-  QStringList args = (QStringList() << "set" << "pause" << "no");
-  m_mpv->command( args);
+  auto start = [this] { m_mpv->command(QStringList() << "set" << "pause" << "no"); };
+  // After a long pause, the picture waits for the sound instead of starting without it
+  if (m_state == State::paused && m_pausedSince.isValid() && m_pausedSince.elapsed() > 4000)
+  {
+    m_sound.wake(30 * 1000);
+    m_sound.whenAwake(1200, start);
+  }
+  else
+    start();
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -920,6 +946,7 @@ void PlayerComponent::pause()
     qWarning() << "PlayerComponent::pause: mpv not initialized yet";
     return;
   }
+  m_sound.forget();
   QStringList args = (QStringList() << "set" << "pause" << "yes");
   m_mpv->command( args);
 }
@@ -1333,6 +1360,7 @@ void PlayerComponent::updateAudioDevice()
   }
 
   m_mpv->setProperty( "audio-device", device);
+  m_sound.setDevice(device);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
