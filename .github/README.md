@@ -23,20 +23,21 @@ Every feature of the original, in silver and glass.
 
 ## Features
 
-- **Quick:** goes straight to your server. You see your home page in half the time, and again in a tenth of a second whenever you come back to it
+- **Quick:** goes straight to your server. You see your home page in half the time, and at once whenever you come back to it
 - **Quicker still:** turn on *Keep Proteus Ready* in Client Settings, and closing the window only puts it to sleep. The next time, it is back at once, right where you were
-- **Light:** needs less memory and less of your processor, and cleans up after itself while you are away
+- **Light:** needs less memory, less of your processor and less of your disk, and cleans up after itself while you are away
 - **Its own engine:** [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
 - **Answers at once:** play and pause take a few milliseconds. On Linux, the sound output stays awake during a break, so sound and picture start together, and films keep all of their 24 pictures per second
 - **Exact colours:** [checked against known values](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/benchmark/README.md#are-the-colours-right), from DVD to HDR and Dolby Vision
 - **Plays more formats directly** than a browser, so your server has to convert less. Films go straight to your graphics chip, and sound straight to your receiver if you like
 - **One fine design** for every page, from the posters to the settings: thin lines, quiet glass, bright text. The player leaves the stage to the film. On GNOME, the window bar belongs to it too: it is made of the page behind it
+- **Posters are there when you get to them:** what comes next is loaded in the direction you scroll, and libraries show no empty places at all in our test
 - **Scrolls smoothly:** the page follows your finger more closely than in Jellyfin Desktop and in even steps, a wheel glides instead of jumping, and a flick runs out gently instead of stopping dead
 - **Works with your server:** its theme and its add-ons stay. Only seasonal pictures and snow are left out
-- **Libraries open sooner:** the posters you see come first, and the rest follows while you look at them
-- **Films open sooner:** Proteus gets the page of a film while your pointer rests on its poster, and the first seconds of the film while you read that page. If you left it halfway, it gets them from there
+- **Libraries open sooner:** Proteus asks for their list while your pointer is on the link. The posters you see come first, and the rest follows while you look at them
+- **Films open sooner:** Proteus gets the page of a film while your pointer rests on its poster, and while you read that page, the first seconds of the film and the server's answer on how to play it. If you left it halfway, it gets them from there
 - **Finds your language:** the audio button is there for every film, with the language you prefer right next to it
-- **Says hello:** a short greeting that fits the time of day, while the first posters load. Your name and the switch are in Client Settings
+- **Says hello:** a short greeting that fits the time of day, while the first posters load. Your name and the switch are in Client Settings. *Welcome Screen* in the menu of your user brings back the light and the logo whenever you like
 - **Two themes:** *Proteus*, and *Legacy Jellyfin* for the plain original look
 - **Keeps itself up to date** in the background: new versions are built and tested on GitHub, and load while you use the app
 - Installs next to Jellyfin Desktop, and can take over its login
@@ -57,9 +58,9 @@ Every feature of the original, in silver and glass.
 
 ## Compared with Jellyfin Desktop
 
-<img src="../proteus/page/comparison.svg" alt="From the start until you see your home page, it takes 6.6 seconds in Jellyfin Desktop and 3.1 seconds in Proteus. If Proteus is kept ready, opening it again takes 26 milliseconds. Going back to the home page takes 0.9 seconds and 61 milliseconds. A library is there with its posters after 1.3 seconds and 0.5 seconds. After a click on a poster, the page of the film is there after 0.7 seconds and 0.3 seconds. After Play, the film runs after 2.2 seconds and 0.6 seconds. An open home page uses 43 % of a processor core and 3 %. An H.264 film uses 31 % and 10 %. A 10 bit HEVC film uses 79 % and 64 %. Memory with the home page open is 602 and 506 MB. While you scroll, the page is 32 and 20 milliseconds behind your finger. A mouse wheel gets 19 and 50 pictures a second." width="1000" />
+<img src="../proteus/page/comparison.svg" alt="From the start until you see your home page, it takes 9.2 seconds in Jellyfin Desktop and 3.6 seconds in Proteus. If Proteus is kept ready, opening it again takes 32 milliseconds. Going back to the home page takes 1.3 seconds and 16 milliseconds. A library is there with its posters after 1.5 seconds and 0.3 seconds. While you scroll the home page quickly, 45 % of the posters in the window are still empty, and 3 %. After Play, the film runs after 2.1 seconds and 0.4 seconds. An open home page uses 45 % of a processor core and 5 %. An H.264 film uses 31 % and 9 %. A 10 bit HEVC film uses 78 % and 63 %. Memory with the home page open is 622 and 515 MB. While you scroll, the page is 41 and 24 milliseconds behind your finger. A mouse wheel gets 19 and 58 pictures a second." width="1000" />
 
-<sub>Proteus 1.4.0, measured with the default settings on a laptop from 2016, where 10 bit films are decoded by the processor. The home page was measured in December, on a server whose KefinTweaks add-on lets it snow. Proteus leaves the snow out. Without it, the open page is 11 % and 5 %. *Kept ready* is a setting that is off by default: Proteus then sleeps instead of closing, and keeps its memory. After a start and on the way back, Proteus first shows the home page as it was the last time, and swaps in the new one when that is complete. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
+<sub>Proteus 1.5.4, measured with the default settings on a laptop from 2016, where 10 bit films are decoded by the processor. The home page was measured in December, on a server whose KefinTweaks add-on lets it snow. Proteus leaves the snow out. Without it, the open page is 11 % and 5 %. *Kept ready* is a setting that is off by default: Proteus then sleeps instead of closing, and keeps its memory. After a start and on the way back, Proteus first shows the home page as it was the last time, and swaps in the new one when that is complete. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
 
 ## The engine: proteus-libmpv
 
@@ -120,8 +121,9 @@ Proteus/proteus/build.sh
 - [`native/proteusCards.js`](../native/proteusCards.js) shows a library after its first posters are built, and loads the next ones while the page is quiet.
 - [`native/proteusAhead.js`](../native/proteusAhead.js) fetches what will probably be needed next, also the first seconds of a film, and [`native/proteusPlayer.js`](../native/proteusPlayer.js) are the menus of the player.
 - [`native/proteusWelcome.js`](../native/proteusWelcome.js) is the greeting, [`native/proteusLight.js`](../native/proteusLight.js) the light behind the small logo (drawn once from the login screen by [`proteus/light.mjs`](../proteus/light.mjs)), [`native/proteusAbout.js`](../native/proteusAbout.js) the card in Client Settings.
-- [`src/system/UpdateComponent.cpp`](../src/system/UpdateComponent.cpp) gets updates: from Flatpak on Linux, and from the releases of this project on Windows. For a new version, raise [`proteus/VERSION`](../proteus/VERSION), write what is new into `proteus/releases/v1.4.0.md` and the [app description](../proteus/io.github.zeysmockingjay.Proteus.metainfo.xml), and push it. Then start the release with `git push origin HEAD:refs/tags/v1.4.0`. (Don't use `git tag` for that: the old versions of Jellyfin have the same names.) GitHub builds, installs and tests both versions, and publishes them.
+- [`src/system/UpdateComponent.cpp`](../src/system/UpdateComponent.cpp) gets updates: from Flatpak on Linux, and from the releases of this project on Windows. For a new version, raise [`proteus/VERSION`](../proteus/VERSION), write what is new into `proteus/releases/v1.5.4.md` and the [app description](../proteus/io.github.zeysmockingjay.Proteus.metainfo.xml), and push it. Then start the release with `git push origin HEAD:refs/tags/v1.5.4`. (Don't use `git tag` for that: the old versions of Jellyfin have the same names.) GitHub builds, installs and tests both versions, and publishes them.
 - [Would Proteus be faster in Rust?](../proteus/RUST.md) Measured, and answered.
+- [`src/player/MpvLibrary.cpp`](../src/player/MpvLibrary.cpp) loads the player once the window is open, so nobody waits for it.
 - [`src/player/SoundWaker.cpp`](../src/player/SoundWaker.cpp) keeps the sound output awake while a film is paused, so that Bluetooth headphones are ready at once.
 - [`proteus/windows.sh`](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/windows.sh) of proteus-libmpv builds the engine for Windows. GitHub runs it for every new version of the engine.
 - [`proteus/logo.py`](../proteus/logo.py) draws the logo and puts it everywhere it is used.

@@ -18,12 +18,13 @@ SECONDS = lambda v: f'{v / 1000:.1f} s' if v >= 100 else f'{v:.0f} ms'
 MEGABYTES = lambda v: f'{v:.0f} MB'
 MILLISECONDS = lambda v: f'{v:.0f} ms'
 NUMBER = lambda v: f'{v:.0f}'
+SHARE = lambda v: f'{v:.0f} %'
 CARDS = (
     ('home_seen_ms', 'Start until you see your home page', 'faster', SECONDS),
     ('reopen_ms', 'Opening it again, kept ready', 'faster', SECONDS),
     ('back_seen_ms', 'Back to the home page', 'faster', SECONDS),
     ('library_pictures_ms', 'Opening a library, with its posters', 'faster', SECONDS),
-    ('film_page_ms', 'Click on a poster until its page is there', 'faster', SECONDS),
+    ('home_empty_percent', 'Posters still empty while you scroll', 'fewer', SHARE),
     ('film_first_picture_ms', 'Play until the film runs', 'faster', SECONDS),
     ('idle_cpu_percent', 'An open home page', 'less', PERCENT),
     ('h264', 'Playing a film, H.264', 'less', PERCENT),
@@ -35,12 +36,16 @@ CARDS = (
 ROWS = (
     ('open_ms', 'Start until your server shows up', SECONDS),
     ('home_ms', 'Start until the first real posters', SECONDS),
+    ('home_poster_wait_ms', 'Home page, wait for a poster while scrolling', MILLISECONDS),
+    ('library_empty_percent', 'Library, posters still empty while scrolling', SHARE),
+    ('library_first_ms', 'Opening a library for the first time after a start', SECONDS),
     ('library_ms', 'Opening a library, first posters in place', SECONDS),
+    ('film_page_ms', 'Click on a poster until its page is there', SECONDS),
     ('film_controls_ms', 'Play until the player can be used', SECONDS),
     ('start_ms', 'Start until the connect form, without a server', SECONDS),
     ('h264_memory_mb', 'Memory during a film, H.264', MEGABYTES),
     ('hevc10_memory_mb', 'Memory during a film, HEVC with 10 bit', MEGABYTES),
-    ('finger_uneven_percent', 'Touchpad: how uneven the steps are', lambda v: f'{v:.0f} %'),
+    ('finger_uneven_percent', 'Touchpad: how uneven the steps are', SHARE),
     ('wheel_first_ms', 'Mouse wheel, first movement after', MILLISECONDS),
     ('finger_pictures_per_second', 'Touchpad, pictures a second', NUMBER),
     ('finger_longest_pause_ms', 'Touchpad, longest pause', MILLISECONDS),
