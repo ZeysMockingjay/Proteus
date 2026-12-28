@@ -23,15 +23,15 @@ Every feature of the original, in silver and glass.
 
 ## Features
 
-- **Quick:** goes straight to your server. The home page is there right after the start, and again in a tenth of a second whenever you come back to it
-- **Quicker still:** turn on *Keep Proteus Ready* in Client Settings, and closing the window only puts it to sleep. The next time, it is back in 0.3 seconds, right where you were
+- **Quick:** goes straight to your server. You see your home page in half the time, and again in a tenth of a second whenever you come back to it
+- **Quicker still:** turn on *Keep Proteus Ready* in Client Settings, and closing the window only puts it to sleep. The next time, it is back at once, right where you were
 - **Light:** needs less memory and less of your processor, and cleans up after itself while you are away
 - **Its own engine:** [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
 - **Answers at once:** play and pause take a few milliseconds. On Linux, the sound output stays awake during a break, so sound and picture start together, and films keep all of their 24 pictures per second
 - **Exact colours:** [checked against known values](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/benchmark/README.md#are-the-colours-right), from DVD to HDR and Dolby Vision
 - **Plays more formats directly** than a browser, so your server has to convert less. Films go straight to your graphics chip, and sound straight to your receiver if you like
 - **One fine design** for every page, from the posters to the settings: thin lines, quiet glass, bright text. The player leaves the stage to the film. On GNOME, the window bar belongs to it too: it is made of the page behind it
-- **Scrolls smoothly:** the page follows your finger twice as closely as in Jellyfin Desktop and in even steps, a wheel glides instead of jumping, and a flick runs out gently instead of stopping dead
+- **Scrolls smoothly:** the page follows your finger more closely than in Jellyfin Desktop and in even steps, a wheel glides instead of jumping, and a flick runs out gently instead of stopping dead
 - **Works with your server:** its theme and its add-ons stay. Only seasonal pictures and snow are left out
 - **Libraries open sooner:** the posters you see come first, and the rest follows while you look at them
 - **Films open sooner:** Proteus gets the page of a film while your pointer rests on its poster, and the first seconds of the film while you read that page. If you left it halfway, it gets them from there
@@ -57,15 +57,15 @@ Every feature of the original, in silver and glass.
 
 ## Compared with Jellyfin Desktop
 
-<img src="../proteus/page/comparison.svg" alt="From the start until your server shows up, it takes 3.0 seconds in Jellyfin Desktop and 1.5 in Proteus. If Proteus is kept ready, opening it again takes 0.3 seconds. A library is there with its posters after 1.4 and 0.4 seconds. After a click on a poster, the page of the film is there after 0.9 and 0.3 seconds. After Play, the film runs after 2.6 and 0.5. An open home page uses 42 % of a processor core and 3 %. An H.264 film uses 31 % and 9 %. A 10 bit HEVC film uses 79 % and 63 %. Memory with the home page open is 612 and 512 MB. While you scroll, the page is 37 and 18 milliseconds behind your finger, and its steps are 54 % and 18 % uneven. A mouse wheel gets 19 and 51 pictures a second." width="1000" />
+<img src="../proteus/page/comparison.svg" alt="From the start until you see your home page, it takes 6.6 seconds in Jellyfin Desktop and 3.1 seconds in Proteus. If Proteus is kept ready, opening it again takes 26 milliseconds. Going back to the home page takes 0.9 seconds and 61 milliseconds. A library is there with its posters after 1.3 seconds and 0.5 seconds. After a click on a poster, the page of the film is there after 0.7 seconds and 0.3 seconds. After Play, the film runs after 2.2 seconds and 0.6 seconds. An open home page uses 43 % of a processor core and 3 %. An H.264 film uses 31 % and 10 %. A 10 bit HEVC film uses 79 % and 64 %. Memory with the home page open is 602 and 506 MB. While you scroll, the page is 32 and 20 milliseconds behind your finger. A mouse wheel gets 19 and 50 pictures a second." width="1000" />
 
-<sub>Measured with the default settings on a laptop from 2016, where 10 bit films are decoded by the processor. The home page was measured in December, on a server whose KefinTweaks add-on lets it snow. Proteus leaves the snow out. Without it, the open page is 14 % and 5 %. *Kept ready* is a setting that is off by default: Proteus then sleeps instead of closing, and keeps its memory. Going back to the home page takes about as long in both apps. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
+<sub>Proteus 1.4.0, measured with the default settings on a laptop from 2016, where 10 bit films are decoded by the processor. The home page was measured in December, on a server whose KefinTweaks add-on lets it snow. Proteus leaves the snow out. Without it, the open page is 11 % and 5 %. *Kept ready* is a setting that is off by default: Proteus then sleeps instead of closing, and keeps its memory. After a start and on the way back, Proteus first shows the home page as it was the last time, and swaps in the new one when that is complete. [All numbers, and how to repeat the test](../proteus/benchmark/README.md)</sub>
 
 ## The engine: proteus-libmpv
 
 Every film in Proteus plays through [proteus-libmpv](https://github.com/ZeysMockingjay/proteus-libmpv), its own tuned version of [mpv](https://mpv.io). Films start and jump much sooner, also from a server that is far away, and the graphics chip has less to do.
 
-<a href="https://github.com/ZeysMockingjay/proteus-libmpv"><img src="../proteus/page/libmpv.svg" alt="Compared with mpv 0.42: the first picture of a film appears after 56 instead of 164 milliseconds, and after 399 instead of 781 if the film is on a distant server. A jump takes 17 instead of 21 milliseconds, and 105 instead of 204 on a distant server. For each picture, the graphics chip works 6.2 instead of 7.2 milliseconds with a 1080p film, and 12.4 instead of 23.7 milliseconds with a 4K film." width="1000" /></a>
+<a href="https://github.com/ZeysMockingjay/proteus-libmpv"><img src="../proteus/page/libmpv.svg" alt="Compared with mpv 0.42: the first picture of a film appears after 56 instead of 164 milliseconds, and after 405 instead of 785 if the film is on a distant server. A jump takes 16 instead of 23 milliseconds, and 110 instead of 210 on a distant server. For each picture, the graphics chip works 6.6 instead of 9.2 milliseconds with a 1080p film, and 13.8 instead of 26.7 milliseconds with a 4K film." width="1000" /></a>
 
 <sub>The engine alone, compared with mpv 0.42 on the same laptop. [All numbers](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/benchmark/README.md)</sub>
 
