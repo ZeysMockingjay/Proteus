@@ -23,14 +23,9 @@ finish-args:
 cleanup:
   - '*.a'
   - '*.la'
-  - /bin/event_rpcgen.py
   - /include
   - /lib/cmake
-  - /lib/metatypes
-  - /lib/modules
   - /lib/pkgconfig
-  - /lib/sbom
-  - /mkspecs
   - /share/man
 modules:
   - name: jellyfin-desktop
@@ -53,6 +48,8 @@ modules:
       - rm -f /app/share/applications/org.jellyfin.JellyfinDesktop.desktop
       - rm -f /app/share/metainfo/org.jellyfin.JellyfinDesktop.appdata.xml
       - rm -f /app/share/icons/hicolor/scalable/apps/org.jellyfin.JellyfinDesktop.svg
+      # The base package brings a lot that is only for developers
+      - proteus/slim.sh /app
     sources:
       - type: dir
         path: ..

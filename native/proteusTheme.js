@@ -1315,8 +1315,14 @@ ${on} #jellyfin-enhanced-panel .preset-box[style*="164, 220"] {
         // Already there, or not supported: the light then appears at once
     }
 
+    // The browser sorts its rules by the last class of each, and only tries those that can fit. A rule
+    // that ends in a choice, like ":is(.a, .b)", goes on the pile that is tried on every single element.
+    // So the choice becomes a list of rules. All of its parts are one class, so none of them wins or
+    // loses against another rule because of it.
+    const sorted = css.replace(/^(html[^\n]*[ >~+]):is\((\.[\w-]+(?:, \.[\w-]+)+)\)([^\s{},]*)( \{|,)$/gm,
+        (all, before, choice, after, end) => choice.split(', ').map(part => before + part + after).join(',\n') + end);
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(css);
+    sheet.replaceSync(sorted);
 
     const isOn = () => window.jmpInfo.settings?.main?.glassLook !== false;
 

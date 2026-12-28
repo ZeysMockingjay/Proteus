@@ -3,8 +3,6 @@ import Konvergo 1.0
 import QtWebEngine
 import QtWebChannel
 import QtQuick.Window
-import QtQuick.Controls
-import Qt.labs.platform as Labs
 import "qrc:/web-client/extension/proteusGreeting.js" as Greeting
 
 Window
@@ -137,7 +135,7 @@ Window
     visible: opacity > 0
     onVisibleChanged: if (!visible) web.runJavaScript("performance.mark('proteusStart')")     // for the benchmark
     opacity: done ? 0 : 1
-    Behavior on opacity { NumberAnimation { duration: splash.greeting ? 340 : 220; easing.type: splash.greeting ? Easing.InQuad : Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: splash.greeting ? 260 : 200; easing.type: splash.greeting ? Easing.InQuad : Easing.OutCubic } }
 
     Connections {
       target: mainWindow
@@ -145,7 +143,7 @@ Window
       function onFrameSwapped() { message.shown = true }
     }
     Timer {
-      interval: 1250
+      interval: 900
       running: message.shown
       onTriggered: {
         splash.isRead = true
@@ -168,9 +166,9 @@ Window
       opacity: shown ? 1 : 0
       transform: Translate {
         y: splash.done ? -34 : message.shown ? 0 : 22
-        Behavior on y { NumberAnimation { duration: splash.done ? 340 : 480; easing.type: splash.done ? Easing.InQuad : Easing.OutExpo } }
+        Behavior on y { NumberAnimation { duration: splash.done ? 260 : 400; easing.type: splash.done ? Easing.InQuad : Easing.OutExpo } }
       }
-      Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
     }
 
     // The logo is drawn at once. As soon as the light is loaded, it takes the place of the blade.
@@ -184,7 +182,7 @@ Window
       // Moved like this, it doesn't run after a window that changes its size
       transform: Translate {
         y: splash.done && splash.greeting ? -34 : 0
-        Behavior on y { NumberAnimation { duration: 340; easing.type: Easing.InQuad } }
+        Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.InQuad } }
       }
 
       Item {
@@ -345,30 +343,30 @@ Window
       web.triggerWebAction(action)
   }
 
-  Action
+  Shortcut
   {
     enabled: mainWindow.webDesktopMode
-    shortcut:
+    sequence:
     {
       if (components.system.isMacos) return "Ctrl+Meta+F"
       return "F11"
     }
-    onTriggered: mainWindow.toggleFullscreen()
+    onActivated: mainWindow.toggleFullscreen()
   }
 
-  Action
+  Shortcut
   {
-    shortcut: "Alt+Return"
+    sequence: "Alt+Return"
     enabled:
     {
       if (mainWindow.webDesktopMode && components.system.isWindows)
         return true;
       return false;
     }
-    onTriggered: mainWindow.toggleFullscreen()
+    onActivated: mainWindow.toggleFullscreen()
   }
 
-  Action
+  Shortcut
   {
     enabled:
     {
@@ -378,102 +376,102 @@ Window
         return true;
       return false;
     }
-    shortcut: "Escape"
-    onTriggered: components.window.setFullScreen(false)
+    sequence: "Escape"
+    onActivated: components.window.setFullScreen(false)
   }
 
-  Action
+  Shortcut
   {
     enabled: mainWindow.webDesktopMode
-    shortcut: StandardKey.Close
-    onTriggered: mainWindow.close()
+    sequence: StandardKey.Close
+    onActivated: mainWindow.close()
   }
 
-  Action
+  Shortcut
   {
     enabled: mainWindow.webDesktopMode
-    shortcut: {
+    sequence: {
       if (components.system.isMacos) return "Ctrl+M";
       return "Meta+Down";
     }
-    onTriggered: mainWindow.minimizeWindow()
+    onActivated: mainWindow.minimizeWindow()
   }
 
-  Action
+  Shortcut
   {
     enabled: mainWindow.webDesktopMode
-    shortcut: components.system.isWindows ? "Ctrl+Q" : StandardKey.Quit
-    onTriggered: Qt.quit()
+    sequence: components.system.isWindows ? "Ctrl+Q" : StandardKey.Quit
+    onActivated: Qt.quit()
   }
 
-  Action
+  Shortcut
   {
-    shortcut: "Ctrl+Shift+D"
+    sequence: "Ctrl+Shift+D"
     enabled: mainWindow.webDesktopMode
-    onTriggered: mainWindow.toggleDebug()
+    onActivated: mainWindow.toggleDebug()
   }
 
-  Action
+  Shortcut
   {
-    shortcut: StandardKey.Copy
-    onTriggered: runWebAction(WebEngineView.Copy)
+    sequence: StandardKey.Copy
+    onActivated: runWebAction(WebEngineView.Copy)
     id: action_copy
   }
 
-  Action
+  Shortcut
   {
-    shortcut: StandardKey.Cut
-    onTriggered: runWebAction(WebEngineView.Cut)
+    sequence: StandardKey.Cut
+    onActivated: runWebAction(WebEngineView.Cut)
     id: action_cut
   }
 
-  Action
+  Shortcut
   {
-    shortcut: StandardKey.Paste
-    onTriggered: runWebAction(WebEngineView.Paste)
+    sequence: StandardKey.Paste
+    onActivated: runWebAction(WebEngineView.Paste)
     id: action_paste
   }
 
-  Action
+  Shortcut
   {
-    shortcut: StandardKey.SelectAll
-    onTriggered: runWebAction(WebEngineView.SelectAll)
+    sequence: StandardKey.SelectAll
+    onActivated: runWebAction(WebEngineView.SelectAll)
     id: action_selectall
   }
 
-  Action
+  Shortcut
   {
-    shortcut: StandardKey.Undo
-    onTriggered: runWebAction(WebEngineView.Undo)
+    sequence: StandardKey.Undo
+    onActivated: runWebAction(WebEngineView.Undo)
     id: action_undo
   }
 
-  Action
+  Shortcut
   {
-    shortcut: StandardKey.Redo
-    onTriggered: runWebAction(WebEngineView.Redo)
+    sequence: StandardKey.Redo
+    onActivated: runWebAction(WebEngineView.Redo)
     id: action_redo
   }
 
-  Action
+  Shortcut
   {
-    shortcut: StandardKey.Back
-    onTriggered: runWebAction(WebEngineView.Back)
+    sequence: StandardKey.Back
+    onActivated: runWebAction(WebEngineView.Back)
     id: action_back
   }
 
-  Action
+  Shortcut
   {
-    shortcut: StandardKey.Forward
-    onTriggered: runWebAction(WebEngineView.Forward)
+    sequence: StandardKey.Forward
+    onActivated: runWebAction(WebEngineView.Forward)
     id: action_forward
   }
 
-  Action
+  Shortcut
   {
     enabled: mainWindow.webDesktopMode
-    shortcut: "Ctrl+0"
-    onTriggered: web.zoomFactor = 1.0
+    sequence: "Ctrl+0"
+    onActivated: web.zoomFactor = 1.0
   }
 
   WebChannel
@@ -885,33 +883,12 @@ Window
 
   property QtObject webChannel: web.webChannel
 
-  Labs.SystemTrayIcon {
-    visible: showSystemTrayIcon
-    icon.source: "qrc:/images/icon.png"
-    tooltip: "Proteus"
-
-    onActivated: function(reason) {
-      if (reason === Labs.SystemTrayIcon.Context) {
-        // Right click: open context menu
-        contextMenu.open()
-        components.window.setCursorVisibility(true)
-      } else {
-        // All other clicks: restore window
-        restoreWindow()
-      }
-    }
-
-    menu: Labs.Menu {
-      id: contextMenu
-      Labs.MenuItem {
-        text: qsTr("Restore")
-        onTriggered: restoreWindow()
-      }
-      Labs.MenuSeparator {}
-      Labs.MenuItem {
-        text: qsTr("Quit")
-        onTriggered: Qt.quit()
-      }
+  Loader {
+    active: mainWindow.showSystemTrayIcon
+    source: active ? "TrayIcon.qml" : ""
+    onLoaded: {
+      item.restoreWanted.connect(mainWindow.restoreWindow)
+      item.menuOpened.connect(() => components.window.setCursorVisibility(true))
     }
   }
 }

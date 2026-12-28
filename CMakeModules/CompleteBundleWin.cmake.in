@@ -5,7 +5,8 @@ message(STATUS "Running windeployqt from: ${QTROOT}/bin/windeployqt.exe")
 message(STATUS "Target: ${CMAKE_INSTALL_PREFIX}/Proteus.exe")
 
 execute_process(
-  COMMAND "${QTROOT}/bin/windeployqt.exe" --verbose 9 --qmldir @SOURCE_ROOT@/src/ui "${CMAKE_INSTALL_PREFIX}/Proteus.exe"
+  COMMAND "${QTROOT}/bin/windeployqt.exe" --verbose 9 --qmldir @SOURCE_ROOT@/src/ui
+          --qmldir "${QTROOT}/qml/QtWebEngine/ControlsDelegates" "${CMAKE_INSTALL_PREFIX}/Proteus.exe"
   RESULT_VARIABLE WINDEPLOYQT_RESULT
 )
 
@@ -30,6 +31,17 @@ if(IS_DIRECTORY "${WEBENGINE_DELEGATES_DIR}")
   message(STATUS "Deployed QtWebEngine.ControlsDelegates")
 else()
   message(WARNING "QtWebEngine.ControlsDelegates not found at ${WEBENGINE_DELEGATES_DIR}; web view tooltips and dialogs will not work")
+endif()
+
+# What nothing here uses: looks for buttons other than the one of Windows and the one it is based on,
+# and the window for inspecting pages (chrome://inspect in another browser does the same)
+file(GLOB UNUSED "${CMAKE_INSTALL_PREFIX}/Qt6QuickControls2Imagine*" "${CMAKE_INSTALL_PREFIX}/Qt6QuickControls2Material*"
+  "${CMAKE_INSTALL_PREFIX}/Qt6QuickControls2Universal*" "${CMAKE_INSTALL_PREFIX}/Qt6QuickControls2FluentWinUI3*"
+  "${CMAKE_INSTALL_PREFIX}/qml/QtQuick/Controls/Imagine" "${CMAKE_INSTALL_PREFIX}/qml/QtQuick/Controls/Material"
+  "${CMAKE_INSTALL_PREFIX}/qml/QtQuick/Controls/Universal" "${CMAKE_INSTALL_PREFIX}/qml/QtQuick/Controls/FluentWinUI3"
+  "${CMAKE_INSTALL_PREFIX}/resources/qtwebengine_devtools_resources.pak")
+if(UNUSED)
+  file(REMOVE_RECURSE ${UNUSED})
 endif()
 
 # on windows windeployqt doesnt install non qt libraries, let cmake do that

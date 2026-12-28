@@ -74,6 +74,12 @@
         wanted.push(...addresses.filter(a => a && !kept.has(a) && !wanted.includes(a)));
         bringNext();
     };
+    const fetchNow = address => {
+        if (!address || kept.has(address)) return;
+        const picture = new Image();
+        kept.set(address, picture);
+        picture.src = address;
+    };
     const isThere = e => {
         if (!inSight || !e.target.closest?.('.card')) return;
         inSight--;
@@ -100,15 +106,16 @@
     // ---- Posters, bit by bit ----
 
     const AT_ONCE = 12;         // milliseconds of work with one picture, when they are about to be seen
-    const AT_LEAST = 12;        // built right away, however small the window is
+    const PICTURES_AT_ONCE = 27;
+    const AT_LEAST = 5;         // built right away, however small the window is
 
     let size = { width: 180, height: 320 };     // of one poster, until one was measured
     const claimed = new WeakMap();              // the options of a list -> how many it has so far
     const mayBuildNow = list => {
         const count = claimed.get(list) || 0;
         claimed.set(list, count + 1);
-        const fit = Math.max(1, Math.floor(innerWidth / size.width)) * Math.ceil(innerHeight / size.height);
-        return count < Math.max(AT_LEAST, fit);
+        // One row. The rest of the window follows with the next picture.
+        return count < Math.max(AT_LEAST, Math.floor(innerWidth / size.width));
     };
 
     const waiting = new Map();  // place -> what builds its poster, in the order of the page
@@ -140,8 +147,13 @@
         running = null;
     };
     const buildRest = whenQuiet(() => build(waiting, Math.max(1, Math.min(8, Math.floor(SLICE / each)))));
+    // The pictures in the window come before the next posters, unless somebody is on the way there
+    let restsUntil = 0, rest = 0;
     const goOn = () => {
-        if (near.size) {
+        const pause = restsUntil - performance.now();
+        if (near.size && pause > 0 && !isMoving()) {
+            rest ||= setTimeout(() => { rest = 0; goOn(); }, pause);
+        } else if (near.size) {
             nextPicture ||= requestAnimationFrame(() => {
                 nextPicture = 0;
                 build(near, Math.max(3, Math.min(12, Math.floor(AT_ONCE / each))));
@@ -153,15 +165,21 @@
 
     const NativeObserver = window.IntersectionObserver;
     const watcher = new NativeObserver(entries => {
-        for (const { target, isIntersecting } of entries) {
+        const seen = new Map();
+        for (const { target, isIntersecting, boundingClientRect: box } of entries) {
             if (isIntersecting && waiting.has(target)) {
                 if (!target.dataset.proteusSoon) giveSize(target.parentNode);
                 near.add(target);
+                if (box.top < innerHeight && box.bottom > 0) seen.set(target);
             } else {
                 near.delete(target);
             }
         }
-        goOn();
+        // Those in the window all at once
+        if (seen.size && !running) {
+            restsUntil = performance.now() + 250;
+            build(seen, seen.size);
+        } else goOn();
     }, { rootMargin: '100% 50% 150% 50%' });
 
     // Gives all places in a list the size of its real posters. Their height differs a little, so
@@ -204,7 +222,12 @@
             let Patient = patient.get(Card);
             if (Patient) return Patient;
             Patient = props => {
-                const [ready, setReady] = React.useState(() => mayBuildNow(props.cardOptions));
+                const [ready, setReady] = React.useState(() => {
+                    const count = claimed.get(props.cardOptions) || 0;
+                    // The pictures for the window are fetched while its posters are still being built
+                    if (count < PICTURES_AT_ONCE) fetchNow(addressOf(props.item));
+                    return mayBuildNow(props.cardOptions);
+                });
                 const ref = React.useRef(null);
                 const held = React.useRef(null);
                 React.useLayoutEffect(() => {
@@ -235,16 +258,29 @@
             patient.set(Card, Patient);
             return Patient;
         };
+        // Until a picture is there, a blurred one is calculated in its place. That takes longer than to
+        // show a picture out of the cache, so it only happens if there is something to wait for.
+        const Blur = ({ type, props }) => {
+            const [late, setLate] = React.useState(false);
+            React.useEffect(() => {
+                const timer = setTimeout(() => setLate(true), 150);
+                return () => clearTimeout(timer);
+            }, []);
+            return late ? React.createElement(type, props) : null;
+        };
         // A poster is known by what it gets: a film and the options of its list
         const { jsx } = runtime;
         runtime.jsx = function (type, props, key) {
             if (key !== undefined && typeof type === 'function' && props?.item?.Id && props.cardOptions && !props.children) {
                 return jsx(patientOf(type), props, key);
             }
+            if (typeof props?.hash === 'string' && type?.defaultProps?.resolutionX) return jsx(Blur, { type, props }, key);
             if (typeof props?.src === 'string' && props.src.includes('quality=96')) {
                 const src = light(props.src);
                 learn(src);
-                return jsx(type, { ...props, src }, key);
+                // A picture that is there already doesn't have to wait until its frame is seen
+                const picture = kept.get(src);
+                return jsx(type, picture?.complete && picture.naturalWidth ? { ...props, src, visibleByDefault: true } : { ...props, src }, key);
             }
             return jsx.apply(this, arguments);
         };
@@ -396,7 +432,7 @@
             target.classList.add('proteusNear');
             reach.unobserve(target);
         }
-    }, { rootMargin: '0px 150%' });
+    }, { rootMargin: '0px 200%' });
     const opened = new WeakMap();   // row -> its last poster at that time
     const openRow = e => {
         const row = e.target.closest?.('.verticalSection')?.querySelector('.scrollSlider') || e.target.closest?.('.scrollSlider');
@@ -423,7 +459,7 @@
         { is: (o, callback) => !o.root && o.threshold === undefined && /^\d+px$/.test(o.rootMargin), can: e => typeof e.onVisible === 'function', load: e => e.onVisible(), ahead: 500, moving: 200 },
         // Posters and pictures of the add-on that builds the home page, and its rows
         { is: (o, callback) => o.rootMargin === '50%' && callback.includes('startLazyImageLoad') || callback.includes('handleLazyImageIntersection'), ahead: 300, moving: 200 },
-        { is: (o, callback) => callback.includes('sectionEnhancePending'), ahead: 200, moving: 350, isRow: true }
+        { is: (o, callback) => callback.includes('sectionEnhancePending'), ahead: 120, moving: 350, isRow: true }
     ];
     const TOGETHER = 6;         // pictures on their way while the page is quiet
     const PER_PICTURE = 6;      // that start with one picture of the window while it moves

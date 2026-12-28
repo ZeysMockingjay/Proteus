@@ -77,7 +77,11 @@
     const picture = content => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + content + '</svg>') + '")';
     const on = 'html:not([data-theme="light"])';
     const laid = mask => `mask: ${mask} center / contain no-repeat;`;
-    const glyph = (where, content) => `${on} ${where}::before { content: ""; display: block; width: 1em; height: 1em; background: currentColor; ${laid(picture(content))} }\n`;
+    // Lists instead of ":is()", which the browser would have to try on every element of the page
+    const PARTS = ['path', 'g', 'circle', 'rect', 'polygon'];
+    const list = (places, after = '') => places.map(where => `${on} ${where}${after}`).join(', ');
+    const empty = places => `${PARTS.map(part => list(places, ` > ${part}`)).join(', ')} { display: none; }\n`;
+    const glyph = (where, content) => `${list([where].flat(), '::before')} { content: ""; display: block; width: 1em; height: 1em; background: currentColor; ${laid(picture(content))} }\n`;
 
     const length = (name, usual) => {
         const user = window.ApiClient?.getCurrentUserId?.();
@@ -88,10 +92,10 @@
         let css = '';
         for (const [content, names, pictures] of Object.values(icons)) {
             const glyphs = names.split(' ').filter(Boolean).map(name => `.material-icons.${name}`);
-            if (glyphs.length) css += glyph(`:is(${glyphs.join(', ')})`, content);
+            if (glyphs.length) css += glyph(glyphs, content);
             const drawn = pictures.split(' ').filter(Boolean).map(name => `svg[data-testid="${name}"]`);
             if (!drawn.length) continue;
-            css += `${on} :is(${drawn.join(', ')}) { background: currentColor; ${laid(picture(content))} }\n${on} :is(${drawn.join(', ')}) > * { display: none; }\n`;
+            css += `${list(drawn)} { background: currentColor; ${laid(picture(content))} }\n${empty(drawn)}`;
         }
         // What is liked is filled
         css += glyph('.material-icons.favorite.ratingbutton-icon-withrating', solid(HEART));
@@ -112,7 +116,7 @@
             css += `${on} ${where} { font-size: 0 !important; min-width: ${size}px; min-height: ${size}px; }\n`;
         }
         for (const [where, content] of [['#randomItemButton svg', icons.dice[0]], ['.videoOsdBottom #popupPreviewButton svg', line('M5 10.5h10.5A1.5 1.5 0 0 1 17 12v5.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5V12A1.5 1.5 0 0 1 5 10.5zM6.5 7.6h11.7A1.6 1.6 0 0 1 19.8 9.2v6M9.5 4.7h11')]]) {
-            css += `${on} ${where} { background: currentColor; ${laid(picture(content))} }\n${on} ${where} > * { display: none; }\n`;
+            css += `${on} ${where} { background: currentColor; ${laid(picture(content))} }\n${empty([where])}`;
         }
         return css;
     };
