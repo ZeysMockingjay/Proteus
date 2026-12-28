@@ -12,12 +12,58 @@ permissions:
   contents: read
 
 env:
-  # Both from the build of Jellyfin Desktop. Newer versions of Qt lose memory: QTBUG-141377
-  MPV_VERSION: "20261108-git-55d3feb45c"
+  # From the build of Jellyfin Desktop. Newer versions of Qt lose memory: QTBUG-141377
   QT_VERSION: "6.9.3"
 
 jobs:
+  # proteus-libmpv with Deckard's FFmpeg, the same versions as in the Flatpak. Built once for each of
+  # them, and kept.
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: ghcr.io/ffmpeg-builds/ffmpeg-builds/win64-gpl:latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        sparse-checkout: proteus/io.github.zeysmockingjay.Proteus.yml
+        sparse-checkout-cone-mode: false
+    - name: Which versions?
+      id: versions
+      shell: bash
+      run: |
+        commit() { grep -A3 "$1.git" proteus/io.github.zeysmockingjay.Proteus.yml | sed -n 's/^ *commit: *//p' | head -1; }
+        mpv=$(commit proteus-libmpv) ffmpeg=$(commit deckard-ffmpeg)
+        test ${#mpv} = 40 && test ${#ffmpeg} = 40
+        echo "mpv=$mpv" >> "$GITHUB_OUTPUT"
+        echo "ffmpeg=$ffmpeg" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: kept
+      with:
+        path: engine/artifact-libmpv
+        key: engine-${{ steps.versions.outputs.mpv }}-${{ steps.versions.outputs.ffmpeg }}
+    - name: Build
+      if: steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        FFMPEG_COMMIT: ${{ steps.versions.outputs.ffmpeg }}
+      run: |
+        rm -rf engine && git init -q engine && cd engine
+        git fetch -q --depth=1 https://github.com/ZeysMockingjay/proteus-libmpv.git ${{ steps.versions.outputs.mpv }}
+        git checkout -q FETCH_HEAD
+        ./proteus/windows.sh
+    - uses: actions/cache/save@v6
+      if: steps.kept.outputs.cache-hit != 'true'
+      with:
+        path: engine/artifact-libmpv
+        key: engine-${{ steps.versions.outputs.mpv }}-${{ steps.versions.outputs.ffmpeg }}
+    - uses: actions/upload-artifact@v7
+      with:
+        name: engine
+        path: engine/artifact-libmpv
+
   build:
+    needs: engine
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -44,18 +90,13 @@ jobs:
       shell: pwsh
       run: |
         if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+    - uses: actions/download-artifact@v8
+      with:
+        name: engine
+        path: build/mpv
     - name: libmpv
       shell: bash
-      run: |
-        mkdir -p build/mpv build/mpv-fallback
-        for arch in x86_64-v3 x86_64; do
-          curl -fsSL --retry 5 -o $arch.7z "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-$arch-$MPV_VERSION.7z/download"
-          7z x -y $arch.7z -o$arch > /dev/null
-        done
-        sha256sum *.7z
-        cp -r x86_64-v3/include x86_64-v3/libmpv-2.dll x86_64-v3/libmpv.dll.a build/mpv/
-        cp x86_64/libmpv-2.dll build/mpv-fallback/
-        cd build/mpv && gendef libmpv-2.dll && mv libmpv-2.def mpv.def
+      run: cd build/mpv && sha256sum libmpv-2.dll && gendef libmpv-2.dll && mv libmpv-2.def mpv.def
     - name: Runtime of Visual C++
       shell: pwsh
       run: |
