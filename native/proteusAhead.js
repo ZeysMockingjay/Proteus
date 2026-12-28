@@ -43,6 +43,42 @@
         entry.answer.then(r => { if (!r.ok) drop(); }, drop);
         return entry.answer;
     };
+    // Settings of add-ons. Whenever the home page opens, they are asked for up to six times, and its first
+    // row waits for the answers. The last one is used at once, and a new one is fetched for the next time.
+    const SETTINGS = /\/(CustomTabs\/Config|HomeScreen\/Meta)$/i;
+    const CHANGES_SETTINGS = /\/(Plugins|Packages|System|CustomTabs|HomeScreen)\b/i;
+    const SETTINGS_AGE = 600000, RENEW_AFTER = 4000;
+    const settings = new Map();         // address -> { user, at, answer, renews }
+    const settingsFor = (url, init) => {
+        const user = window.ApiClient?.accessToken?.();
+        const { signal, ...rest } = init || {};
+        const fetchNow = () => {
+            const entry = { user, at: Date.now(), answer: ask.call(window, url, rest) };
+            const drop = () => { if (settings.get(url) === entry) settings.delete(url); };
+            entry.answer.then(r => { if (!r.ok) drop(); }, drop);
+            return entry;
+        };
+        let known = settings.get(url);
+        if (!known || known.user !== user || Date.now() - known.at > SETTINGS_AGE) settings.set(url, known = fetchNow());
+        else if (!known.renews && Date.now() - known.at > RENEW_AFTER) {
+            known.renews = true;
+            // Later, so that it takes no connection from the posters
+            setTimeout(async () => {
+                if (settings.get(url) !== known) return;
+                const entry = fetchNow();
+                const good = await entry.answer.then(r => r.ok, () => false);
+                if (settings.get(url) !== known) return;
+                if (good) settings.set(url, entry);
+                else settings.delete(url);
+            }, RENEW_AFTER);
+        }
+        return known.answer.then(r => r.clone());
+    };
+    const changes = path => {
+        if (CHANGES_SETTINGS.test(path)) settings.clear();
+        forget();
+    };
+
     window.fetch = function fetch(input, init) {
         const simple = typeof input === 'string' || input instanceof URL;
         const method = String(init?.method || (simple ? 'GET' : input?.method) || 'GET').toUpperCase();
@@ -51,15 +87,17 @@
         if (method !== 'GET') {
             const result = ask.apply(this, arguments);
             if (!HARMLESS.test(path)) {
-                forget();
-                result.then(forget, forget);
+                const changed = () => changes(path);
+                changed();
+                result.then(changed, changed);
             }
             return result;
         }
-        const rule = simple && init?.cache !== 'no-store' && RULES.find(([pattern]) => pattern.test(path));
-        if (!rule) return ask.apply(this, arguments);
+        const isSetting = simple && SETTINGS.test(path);
+        const rule = !isSetting && simple && init?.cache !== 'no-store' && RULES.find(([pattern]) => pattern.test(path));
+        if (!rule && !isSetting) return ask.apply(this, arguments);
         const signal = init?.signal;
-        const answer = share(url, init, rule[1]).then(r => r.clone());
+        const answer = isSetting ? settingsFor(url, init) : share(url, init, rule[1]).then(r => r.clone());
         if (!signal) return answer;
         // Whoever gives up only does so for itself
         return new Promise((resolve, reject) => {
@@ -86,8 +124,9 @@
                 return open.call(this, method, list, ...rest);
             }
         } else if (!/^(HEAD|OPTIONS)$/i.test(method) && !HARMLESS.test(pathOf(url))) {
-            forget();
-            this.addEventListener('loadend', forget, { once: true });
+            const changed = () => changes(pathOf(url));
+            changed();
+            this.addEventListener('loadend', changed, { once: true });
         }
         questions.delete(this);
         if (/^POST$/i.test(method) && QUESTION.test(pathOf(url))) questions.set(this, String(url));
