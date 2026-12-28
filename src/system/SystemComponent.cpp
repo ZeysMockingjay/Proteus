@@ -700,9 +700,13 @@ QString SystemComponent::getNativeShellScript()
     ":/web-client/extension/proteusSpeed.js",
     ":/web-client/extension/proteusFog.js",
     ":/web-client/extension/proteusPlayer.js",
+    ":/web-client/extension/proteusIcons.js",
+    ":/web-client/extension/proteusGlass.js",
     ":/web-client/extension/proteusLists.js",
     ":/web-client/extension/proteusTheme.js",
+    ":/web-client/extension/proteusGreeting.js",
     ":/web-client/extension/proteusWelcome.js",
+    ":/web-client/extension/proteusHome.js",
     ":/web-client/extension/proteusAbout.js"
   };
 

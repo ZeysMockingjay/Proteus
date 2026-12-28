@@ -14,6 +14,10 @@
   <url type="bugtracker">https://github.com/ZeysMockingjay/Proteus/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.3.0" date="2026-12-28">
+      <description><p>A finer look with a new player, a home page that is there at once when you come back, and a much quicker way to wake Proteus up.</p></description>
+      <url>https://github.com/ZeysMockingjay/Proteus/releases/tag/v1.3.0</url>
+    </release>
     <release version="1.2.0" date="2026-12-27">
       <description><p>Libraries open about twice as fast, films start sooner, and Proteus writes much less into its log.</p></description>
       <url>https://github.com/ZeysMockingjay/Proteus/releases/tag/v1.2.0</url>

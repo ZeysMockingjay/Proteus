@@ -18,5 +18,9 @@ nice -n 10 flatpak run --env=FLATPAK_USER_DIR="$HOME/.local/share/flatpak" \
 # Installed by the Flatpak of this computer. The builder would write its own path into the
 # launcher, and the desktop hides launchers that it can not start.
 flatpak install --user --noninteractive --reinstall "$OUT/build-repo" "$APP//$BRANCH"
+# The version that was installed last gets the icon. That must stay the normal one.
+if [ "$BRANCH" != master ] && flatpak info --user "$APP//master" > /dev/null 2>&1; then
+    flatpak make-current --user "$APP" master
+fi
 grep -q '^Exec=/app/' "$HOME/.local/share/flatpak/exports/share/applications/$APP.desktop" && { echo 'The launcher is broken'; exit 1; }
 exit 0

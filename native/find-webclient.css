@@ -2,16 +2,11 @@
     box-sizing: border-box;
 }
 /* The same material as in proteusTheme.js */
-@property --glow {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-}
 body {
-    background: #0a0c0f radial-gradient(1100px 620px at 50% -8%, #1f2a37, #10151b 55%, #0a0c0f) no-repeat;
+    background: #0b0d10 radial-gradient(90vw 46vh at 50% -14vh, rgba(190, 212, 236, 0.075), transparent 72%) no-repeat;
     min-height: 100vh;
     margin: 0;
-    color: rgba(241, 245, 249, 0.86);
+    color: #f1f4f8;
     font-family: Geist, "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-size: 1em;
     padding: 1em;
@@ -21,52 +16,51 @@ input[type=text] {
     width: 100%;
     font-size: 1em;
     color: inherit;
-    background: radial-gradient(var(--glow) circle at var(--x, -300px) var(--y, 50%), rgba(255, 255, 255, 0.16), transparent), rgba(255, 255, 255, 0.065);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.085), inset 0 2px 5px rgba(0, 0, 0, 0.28), inset -1px -1px 1px -0.4px rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.035);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
     border: 0;
-    border-radius: 99px;
-    padding: 0.6em 1.4em;
+    border-radius: 8px;
+    padding: 0.6em 0.95em;
     font-family: inherit;
-    transition: --glow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease;
+    transition: box-shadow 0.16s ease;
 }
 input[type=text]:focus {
-    box-shadow: inset 0 0 0 1.5px rgba(214, 226, 238, 0.72), inset 0 2px 5px rgba(0, 0, 0, 0.2), 0 0 0 4px rgba(200, 214, 228, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(214, 226, 238, 0.7), 0 0 0 3px rgba(200, 214, 228, 0.14);
     outline: none;
 }
 input[type=text]::placeholder {
     color: rgba(228, 235, 242, 0.4);
     opacity: 1;
 }
-:is(input[type=text], button):hover {
-    --glow: 150px;
-}
 
 button {
     width: 100%;
     color: #11151a;
-    background: radial-gradient(var(--glow) circle at var(--x, -300px) var(--y, 50%), #fff, transparent), linear-gradient(180deg, #f6f9fc, #ccd7e2 60%, #bac8d6);
-    box-shadow: inset 1px 1px 1px -0.3px #fff, inset -1px -1px 1px -0.3px rgba(255, 255, 255, 0.75), inset 0 -6px 10px -6px rgba(90, 110, 132, 0.42), 0 2px 8px rgba(0, 0, 0, 0.3);
+    background: #e9eef3;
     border: none;
-    border-radius: 99px;
+    border-radius: 8px;
     font-size: 1em;
     padding: 0.75em 1.5em;
     cursor: pointer;
     font-weight: 600;
     outline: none;
     font-family: inherit;
-    transition: --glow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), scale 0.25s cubic-bezier(0.3, 1.6, 0.6, 1);
+    transition: background-color 0.14s ease, opacity 0.12s ease;
+}
+button:hover:not(:disabled) {
+    background: #fff;
 }
 button:active:not(:disabled) {
-    scale: 0.98;
+    opacity: 0.8;
 }
 button:focus-visible {
-    outline: 2px solid rgba(200, 214, 228, 0.75);
+    outline: 1.5px solid rgba(214, 226, 238, 0.8);
     outline-offset: 2px;
 }
 button:disabled {
     color: rgba(241, 245, 249, 0.42);
-    background: rgba(255, 255, 255, 0.07);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.075), inset 1px 1px 1px -0.4px rgba(255, 255, 255, 0.3), inset -1px -1px 1px -0.4px rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.075);
     cursor: default;
 }
 #container {
@@ -98,10 +92,9 @@ button:disabled {
 #title {
     margin-top: 1em;
     margin-bottom: 0;
-    padding-left: 0.85em;
-    font-size: 1.4em;
-    font-weight: 600;
-    letter-spacing: -0.018em;
+    padding-left: 0.1em;
+    font-size: 1.05em;
+    font-weight: 500;
     min-height: 1.5em;
     height: 1.5em;
     max-width: 450px;
@@ -126,11 +119,11 @@ button:disabled {
     visibility: hidden;
 }
 #spinner {
-    border: 6px solid rgba(255, 255, 255, 0.12);
-    border-top: 6px solid #c8d6e4;
+    border: 2px solid rgba(255, 255, 255, 0.12);
+    border-top: 2px solid #dbe4ed;
     border-radius: 50%;
-    width: 80px;
-    height: 80px;
+    width: 40px;
+    height: 40px;
     animation: spin 1s linear infinite;
     display: none;
     margin: 0 auto 1em;
@@ -146,8 +139,8 @@ button:disabled {
 }
 #connect-button.cancel {
     color: #fff;
-    background: radial-gradient(var(--glow) circle at var(--x, -300px) var(--y, 50%), rgba(255, 255, 255, 0.24), transparent), rgba(255, 255, 255, 0.12);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.075), inset 1px 1px 1px -0.4px rgba(255, 255, 255, 0.4), inset -1px -1px 1px -0.4px rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.085);
 }
 #status {
     display: none;

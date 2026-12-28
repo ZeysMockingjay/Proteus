@@ -12,7 +12,7 @@ Item
   property real corner: 0           // Radius of the window's corners
 
   readonly property bool lightPage: windowFrame.lightPage
-  readonly property color ink: lightPage ? "#1b2128" : "#e6edf5"
+  readonly property color ink: lightPage ? "#1b2128" : "#f1f4f8"
   readonly property bool maximized: window.visibility === Window.Maximized
 
   // The page may stand still while the bar comes back
@@ -74,8 +74,8 @@ Item
     visible: bar.width > 360
     text: "Proteus"
     color: bar.ink
-    opacity: bar.window.active ? 0.66 : 0.34
-    font { family: "Geist"; pixelSize: 13; weight: Font.Medium; letterSpacing: 1.6 }
+    opacity: bar.window.active ? 0.94 : 0.5
+    font { family: "Geist"; pixelSize: 13; weight: Font.Medium; letterSpacing: 0.2 }
     renderType: Text.NativeRendering
     Behavior on opacity { NumberAnimation { duration: 160 } }
   }
@@ -116,7 +116,7 @@ Item
   {
     id: row
     property var names: []
-    spacing: 8
+    spacing: 6
     height: parent.height
 
     Repeater
@@ -127,9 +127,9 @@ Item
       {
         id: button
         required property string modelData
-        width: 26
+        width: 28
         height: row.height
-        opacity: bar.window.active || area.containsMouse ? 1 : 0.5
+        opacity: bar.window.active || area.containsMouse ? 1 : 0.55
         Behavior on opacity { NumberAnimation { duration: 160 } }
 
         Accessible.role: Accessible.Button
@@ -151,15 +151,15 @@ Item
         {
           id: glass
           anchors.centerIn: parent
-          width: 26
-          height: 26
+          width: 28
+          height: 28
+          visible: over > 0
           property real size: width
           property real over: area.containsMouse ? 1 : 0
           property real down: area.pressed ? 1 : 0
           property real lightPage: bar.lightPage ? 1 : 0
           property real pixels: Screen.devicePixelRatio
-          property point pointer: Qt.point(area.mouseX - button.width / 2, area.mouseY - button.height / 2)
-          Behavior on over { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+          Behavior on over { NumberAnimation { duration: 110 } }
           fragmentShader: "qrc:/shaders/windowbutton.frag.qsb"
         }
 
@@ -169,13 +169,13 @@ Item
           anchors.centerIn: parent
           width: 10
           height: 10
-          opacity: area.containsMouse ? 1 : 0.82
+          opacity: area.containsMouse ? 1 : 0.94
 
           Rectangle
           {
             visible: button.modelData === "minimize"
             anchors.centerIn: parent
-            width: 9; height: 1.4; radius: 0.7
+            width: 10; height: 1.3; radius: 0.65
             color: bar.ink
             antialiasing: true
           }
@@ -184,11 +184,11 @@ Item
           {
             visible: button.modelData === "maximize"
             anchors.centerIn: parent
-            width: bar.maximized ? 6.6 : 8.6
+            width: bar.maximized ? 8 : 9.4
             height: width
-            radius: bar.maximized ? 1.8 : 2.4
+            radius: 2
             color: "transparent"
-            border { width: 1.4; color: bar.ink }
+            border { width: 1.3; color: bar.ink }
             antialiasing: true
           }
 
@@ -199,7 +199,7 @@ Item
             {
               required property int modelData
               anchors.centerIn: parent
-              width: 11; height: 1.4; radius: 0.7
+              width: 12.5; height: 1.3; radius: 0.65
               rotation: modelData
               color: bar.ink
               antialiasing: true
@@ -211,8 +211,8 @@ Item
         {
           id: area
           anchors.fill: parent
-          anchors.leftMargin: -4
-          anchors.rightMargin: -4
+          anchors.leftMargin: -3
+          anchors.rightMargin: -3
           hoverEnabled: true
           onClicked: button.press()
         }

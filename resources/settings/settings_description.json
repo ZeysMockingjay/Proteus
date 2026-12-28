@@ -210,6 +210,11 @@
         "hidden": true
       },
       {
+        "value": "greetsAtStart",
+        "default": false,
+        "hidden": true
+      },
+      {
         "value": "fasterPages",
         "display_name": "Faster Pages",
         "help": "Rewrites a few slow style rules of themes and add-ons, tells add-ons about changes in bundles, and builds long libraries bit by bit, so that pages react quickly. They look the same. Turn it off if a theme or an add-on looks wrong. Takes effect after a restart.",

@@ -5,6 +5,7 @@ import QtWebChannel
 import QtQuick.Window
 import QtQuick.Controls
 import Qt.labs.platform as Labs
+import "qrc:/web-client/extension/proteusGreeting.js" as Greeting
 
 Window
 {
@@ -53,6 +54,8 @@ Window
       savedServer = components.settings.getSavedServerUrl()
       quickStart = savedServer !== ""
       webUrl = quickStart ? savedServer : components.settings.getWebClientUrl(webDesktopMode)
+      if (quickStart && components.settings.value("main", "welcome") && components.settings.value("main", "greetsAtStart"))
+        splash.greeting = Greeting.proteusGreeting(components.settings.value("main", "welcomeName"))
     }
   }
 
@@ -94,7 +97,7 @@ Window
         return
       }
       if (stage === "shown" || !mainWindow.quickStart)
-        splash.done = true
+        splash.finish()
       else
         clientTimer.start()
     }
@@ -114,23 +117,75 @@ Window
     }
   }
 
-  // The logo from the first picture on, until the first page is there. It takes no input.
+  // The logo from the first picture on, until the first page is there. It takes no input. Below it
+  // is the welcome message (see proteusGreeting.js). It fills the time that the page needs anyway.
   Rectangle {
     id: splash
     property bool done: false
+    property string greeting: ""
+    property bool isPageThere: false
+    // Long enough to be read
+    property bool isRead: greeting === ""
+    function finish() {
+      isPageThere = true
+      if (isRead)
+        done = true
+    }
     z: 101
     anchors.fill: frame
     color: "#0b0c0f"
     visible: opacity > 0
+    onVisibleChanged: if (!visible) web.runJavaScript("performance.mark('proteusStart')")     // for the benchmark
     opacity: done ? 0 : 1
-    Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: splash.greeting ? 340 : 220; easing.type: splash.greeting ? Easing.InQuad : Easing.OutCubic } }
 
-    Image {
-      anchors.centerIn: parent
-      height: 206
-      fillMode: Image.PreserveAspectFit
-      source: "image://proteus/logo"
-      sourceSize.height: 206 * Screen.devicePixelRatio
+    Connections {
+      target: mainWindow
+      enabled: splash.greeting !== "" && !message.shown
+      function onFrameSwapped() { message.shown = true }
+    }
+    Timer {
+      interval: 1250
+      running: message.shown
+      onTriggered: {
+        splash.isRead = true
+        if (splash.isPageThere)
+          splash.done = true
+      }
+    }
+    Text {
+      id: message
+      property bool shown: false
+      anchors.horizontalCenter: parent.horizontalCenter
+      width: parent.width - 48
+      horizontalAlignment: Text.AlignHCenter
+      elide: Text.ElideRight
+      text: splash.greeting
+      color: "#f1f4f8"
+      font { family: "Geist"; weight: Font.Medium; letterSpacing: -0.022 * font.pixelSize }
+      font.pixelSize: Math.max(30, Math.min(54, parent.width * 0.031))
+      y: parent.height / 2 + 74 + (splash.done ? -34 : shown ? 0 : 22)
+      opacity: shown ? 1 : 0
+      Behavior on y { NumberAnimation { duration: splash.done ? 340 : 480; easing.type: splash.done ? Easing.InQuad : Easing.OutExpo } }
+      Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+    }
+
+    // The message takes the place of the name below the logo
+    Item {
+      anchors.horizontalCenter: parent.horizontalCenter
+      y: (parent.height - logo.height) / 2 + (splash.done && splash.greeting ? -34 : 0)
+      width: logo.width
+      height: logo.height * (splash.greeting ? 0.77 : 1)
+      clip: splash.greeting !== ""
+      Behavior on y { NumberAnimation { duration: 340; easing.type: Easing.InQuad } }
+
+      Image {
+        id: logo
+        height: 206
+        fillMode: Image.PreserveAspectFit
+        source: "image://proteus/logo"
+        sourceSize.height: 206 * Screen.devicePixelRatio
+      }
     }
 
     // Never stand in the way, whatever the page does
@@ -648,6 +703,12 @@ Window
 
     onJavaScriptConsoleMessage: function(level, message, lineNumber, sourceID)
     {
+      // From proteusHome.js. The other way takes longer: the page has to be connected first.
+      if (message === "proteus:shown")
+      {
+        components.system.reportPage("shown")
+        return
+      }
       components.system.jsLog(level, sourceID + ":" + lineNumber + " " + message);
     }
 

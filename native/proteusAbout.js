@@ -20,15 +20,15 @@
         + `<path d="${HEART}" stroke="url(#proteusHeartLight)" stroke-width="2.18" fill="url(#proteusHeartInside)"/>`);
 
     const css = `
-.proteusAbout { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 0 auto 2.2em; padding: 16px 18px; border-radius: 22px; background: rgba(255, 255, 255, 0.045); }
-.proteusAbout > img { height: 46px; margin: -4px -6px; }
+.proteusAbout.proteusAbout { display: flex; flex-flow: row wrap; align-items: center; gap: 14px; margin: 0 auto 2.2em; padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.028); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.075); }
+.proteusAbout > .proteusGlass { flex: none; width: 44px; height: 44px; margin: -2px -6px; }
 .proteusAbout > div { flex: 1 1 130px; display: flex; flex-direction: column; gap: 3px; }
-.proteusAbout strong { font-size: 118%; font-weight: 600; letter-spacing: -0.01em; }
+.proteusAbout strong { color: #f1f4f8; font-size: 112%; font-weight: 600; letter-spacing: -0.01em; }
 .proteusAbout span.version { font-size: 86%; opacity: 0.6; }
 .proteusAbout span.version button { all: unset; cursor: pointer; }
 .proteusAbout span.version button:is(:hover, :focus-visible) { text-decoration: underline; }
 .proteusAbout > .restart { flex: 1 1 100%; margin: 0 !important; justify-content: center; text-align: center; }
-.proteusAbout nav { flex: 1 1 340px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.proteusAbout nav { flex: 0 1 330px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .proteusAbout nav button { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0 !important; white-space: nowrap; }
 .proteusAbout svg { flex: none; }
 `;
@@ -76,14 +76,23 @@
         update.status(show);
     };
 
+    // The settings of the user end with this card
+    document.addEventListener('viewshow', e => {
+        const page = e.target;
+        if (page.id !== 'myPreferencesMenuPage') return;
+        page.querySelector('.proteusAbout')?.remove();
+        const place = page.querySelector('.readOnlyContent') || page.querySelector('.padded-left') || page;
+        const card = window.proteusAbout();
+        card.classList.remove('dialog-content-centered');
+        place.append(card);
+    });
+
     window.proteusAbout = () => {
         const card = document.createElement('div');
         card.className = 'proteusAbout dialog-content-centered';
         const style = document.createElement('style');
         style.textContent = css;
-        const logo = new Image();
-        logo.src = window.proteusSign;
-        logo.alt = '';
+        const logo = window.proteusGlass();
         const text = document.createElement('div');
         text.append(Object.assign(document.createElement('strong'), { textContent: 'Proteus' }),
             Object.assign(document.createElement('span'), { className: 'version', textContent: `Version ${window.jmpInfo.proteusVersion}` }));

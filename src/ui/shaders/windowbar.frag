@@ -35,18 +35,17 @@ void main()
     vec3 seen = mix(clear, soft, smoothstep(0.0, 0.42, up));
     seen = sharpen(seen, 1.0 + 0.3 * smoothstep(0.0, 0.6, up));
 
-    vec3 dark = mix(vec3(0.075, 0.094, 0.122), vec3(0.188, 0.224, 0.271), up);
+    vec3 dark = mix(vec3(0.043, 0.051, 0.063), vec3(0.066, 0.076, 0.092), up);
     vec3 veil = mix(dark, vec3(0.93, 0.95, 0.97), lightPage);
-    vec3 color = mix(seen, veil, 0.44 * smoothstep(-0.12, 0.85, up));
+    vec3 color = mix(seen, veil, 0.62 * smoothstep(-0.12, 0.85, up));
 
-    // Light from above, a thin line at the rim, and what the pointer lights up
+    // A thin line at the rim, and a little light at the pointer
     float away = p.x - pointer.x;
     float near = exp(-away * away / 16200.0) * glow;
-    float shine = 0.05 * up * up + near * 0.085 * smoothstep(0.0, 0.75, up);
+    float shine = near * 0.018 * smoothstep(0.0, 0.75, up);
     float rim = 1.0 - smoothstep(0.6, 1.5, p.y);
     rim *= smoothstep(inset.x, inset.x + 46.0, p.x) * smoothstep(inset.x, inset.x + 46.0, size.x - p.x);
-    float corners = exp(-p.x / 260.0) + 0.55 * exp(-(size.x - p.x) / 260.0);
-    shine += rim * (0.1 + 0.26 * corners + near * 0.5);
+    shine += rim * (0.055 + near * 0.12);
     color += vec3(0.88, 0.94, 1.0) * shine * mix(1.0, 0.35, lightPage);
 
     // Hides the steps between similar dark colours

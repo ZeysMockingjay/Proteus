@@ -24,6 +24,7 @@
 #include "shared/Names.h"
 #include "system/SystemComponent.h"
 #ifdef LINUX_DBUS
+#include "system/DesktopActivation.h"
 #include "system/ScreenReaderWatch.h"
 #endif
 #include "Paths.h"
@@ -310,6 +311,10 @@ int main(int argc, char *argv[])
     QCommandLineParser parser;
     parser.setApplicationDescription("Proteus");
     parser.addVersionOption();
+    // For the D-Bus service file
+    QCommandLineOption calledOption("called-by-desktop");
+    calledOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(calledOption);
     parser.addOptions({{{"h", "help"},              "Show this help"},
                        {{"l", "licenses"},          "Show license information"},
                        {"desktop",                  "Start in desktop mode"},
@@ -732,6 +737,10 @@ int main(int argc, char *argv[])
     Log::ApplyConfigLogLevel();
 
     SettingsComponent::Get().setCommandLineValues(parser.optionNames());
+#ifdef LINUX_DBUS
+    DesktopActivation* desktop = DesktopActivation::start(&app, parser.isSet(calledOption));
+    SettingsComponent::Get().setCommandLineValues(desktop->options());
+#endif
 
     // Set user agent now that SystemComponent is available
     QWebEngineProfile::defaultProfile()->setHttpUserAgent(SystemComponent::Get().getUserAgent());
@@ -831,6 +840,9 @@ int main(int argc, char *argv[])
       QObject::connect(uniqueApp, &UniqueApplication::otherApplicationStarted, []() {
         WindowManager::Get().raiseWindow();
       });
+#ifdef LINUX_DBUS
+      QObject::connect(desktop, &DesktopActivation::activated, []() { WindowManager::Get().raiseWindow(); });
+#endif
     });
 #ifdef __GLIBC__
     if (readMemorySaver())

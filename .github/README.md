@@ -23,12 +23,12 @@ Every feature of the original, in silver and glass.
 
 ## Features
 
-- **Quick:** goes straight to your server, and has the first posters on screen sooner
+- **Quick:** goes straight to your server. The home page is there right after the start, and again in a tenth of a second whenever you come back to it
 - **Quicker still:** turn on *Keep Proteus Ready* in Client Settings, and closing the window only puts it to sleep. The next time, it is back in 0.3 seconds, right where you were
 - **Light:** needs less memory and less of your processor, and cleans up after itself while you are away
 - **Its own engine:** [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
 - **Plays more formats directly** than a browser, so your server has to convert less. Films go straight to your graphics chip, and sound straight to your receiver if you like
-- **One glass design** for every page, from the posters to the settings and the player controls. On GNOME, the window bar belongs to it too: it is made of the page behind it
+- **One fine design** for every page, from the posters to the settings: thin lines, quiet glass, bright text. The player leaves the stage to the film. On GNOME, the window bar belongs to it too: it is made of the page behind it
 - **Scrolls smoothly:** the page follows your finger twice as closely as in Jellyfin Desktop and in even steps, a wheel glides instead of jumping, and a flick runs out gently instead of stopping dead
 - **Works with your server:** its theme and its add-ons stay. Only seasonal pictures and snow are left out
 - **Libraries open sooner:** the posters you see come first, and the rest follows while you look at them
@@ -105,13 +105,14 @@ git clone https://github.com/ZeysMockingjay/Proteus.git
 Proteus/proteus/build.sh
 ```
 
-- [`native/proteusTheme.js`](../native/proteusTheme.js) is the glass look, [`native/proteusLists.js`](../native/proteusLists.js) the lists, and [`native/proteusFog.js`](../native/proteusFog.js) the light on the login screens.
+- [`native/proteusTheme.js`](../native/proteusTheme.js) is the look, [`native/proteusIcons.js`](../native/proteusIcons.js) the symbols, [`native/proteusGlass.js`](../native/proteusGlass.js) the glass of the logo, [`native/proteusLists.js`](../native/proteusLists.js) the lists, and [`native/proteusFog.js`](../native/proteusFog.js) the light on the login screens.
 - [`src/ui/WindowBar.qml`](../src/ui/WindowBar.qml) and [`src/ui/WindowFrame.cpp`](../src/ui/WindowFrame.cpp) are the window bar, the round corners and the shadow, and [`src/ui/Scrolling.cpp`](../src/ui/Scrolling.cpp) is the way the page scrolls. `PROTEUS_SYSTEM_FRAME=1` brings back the bar that Qt draws.
 - [`native/proteusSpeed.js`](../native/proteusSpeed.js) rewrites slow style rules of themes and add-ons and spares them needless work, and [`native/proteusMemory.js`](../native/proteusMemory.js) cleans up while nobody uses the page. Both can be turned off in Client Settings.
+- [`native/proteusHome.js`](../native/proteusHome.js) keeps a copy of the home page and shows it until the real one is ready, and [`src/system/DesktopActivation.cpp`](../src/system/DesktopActivation.cpp) lets the desktop wake Proteus up.
 - [`native/proteusCards.js`](../native/proteusCards.js) shows a library after its first posters are built, and loads the next ones while the page is quiet.
 - [`native/proteusAhead.js`](../native/proteusAhead.js) fetches what will probably be needed next, also the first seconds of a film, and [`native/proteusPlayer.js`](../native/proteusPlayer.js) are the menus of the player.
 - [`native/proteusWelcome.js`](../native/proteusWelcome.js) is the greeting, [`native/proteusAbout.js`](../native/proteusAbout.js) the card in Client Settings.
-- [`src/system/UpdateComponent.cpp`](../src/system/UpdateComponent.cpp) gets updates: from Flatpak on Linux, and from the releases of this project on Windows. For a new version, raise [`proteus/VERSION`](../proteus/VERSION), write what is new into `proteus/releases/v1.2.0.md` and the [app description](../proteus/io.github.zeysmockingjay.Proteus.metainfo.xml), and push it. Then start the release with `git push origin HEAD:refs/tags/v1.2.0`. (Don't use `git tag` for that: the old versions of Jellyfin have the same names.) GitHub builds, installs and tests both versions, and publishes them.
+- [`src/system/UpdateComponent.cpp`](../src/system/UpdateComponent.cpp) gets updates: from Flatpak on Linux, and from the releases of this project on Windows. For a new version, raise [`proteus/VERSION`](../proteus/VERSION), write what is new into `proteus/releases/v1.3.0.md` and the [app description](../proteus/io.github.zeysmockingjay.Proteus.metainfo.xml), and push it. Then start the release with `git push origin HEAD:refs/tags/v1.3.0`. (Don't use `git tag` for that: the old versions of Jellyfin have the same names.) GitHub builds, installs and tests both versions, and publishes them.
 - [Would Proteus be faster in Rust?](../proteus/RUST.md) Measured, and answered.
 - [`proteus/logo.py`](../proteus/logo.py) draws the logo and puts it everywhere it is used.
 - The user agent, the client name and the settings files are the same as in Jellyfin Desktop on purpose, so that logins and rules on the server keep working.

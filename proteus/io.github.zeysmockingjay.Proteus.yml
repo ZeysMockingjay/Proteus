@@ -45,6 +45,8 @@ modules:
       - QT_QPA_PLATFORM=offscreen ctest --output-on-failure
     post-install:
       - install -Dm644 proteus/io.github.zeysmockingjay.Proteus.desktop /app/share/applications/io.github.zeysmockingjay.Proteus.desktop
+      # So that a click on the icon wakes up a sleeping Proteus without starting a second one
+      - install -Dm644 proteus/io.github.zeysmockingjay.Proteus.service /app/share/dbus-1/services/io.github.zeysmockingjay.Proteus.service
       - install -Dm644 proteus/icon.png /app/share/icons/hicolor/256x256/apps/io.github.zeysmockingjay.Proteus.png
       - install -Dm644 proteus/icon.svg /app/share/icons/hicolor/scalable/apps/io.github.zeysmockingjay.Proteus.svg
       - install -Dm644 proteus/io.github.zeysmockingjay.Proteus.metainfo.xml /app/share/metainfo/io.github.zeysmockingjay.Proteus.metainfo.xml
@@ -94,7 +96,7 @@ modules:
               # mpv 0.42 with changes for Proteus. The page of that project lists them.
               - type: git
                 url: https://github.com/ZeysMockingjay/proteus-libmpv.git
-                commit: d0ccd8ce8576de0e01c3c3e6024773bfbf65cbd1
+                commit: 4e2d21167f8bc10a5ff5dc0b6bb8b87cc6f31aab
 
             modules:
               # A faster version of ffmpeg, made for Deckard Player. It is only used for

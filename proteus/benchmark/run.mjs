@@ -82,6 +82,16 @@ const evaluate = async expression => {
     } catch { return undefined; }
 };
 
+// How many posters of the home page somebody can see in the window, with their pictures. In Proteus,
+// they may belong to the copy of the page that it shows until the real one is there.
+const SEEN = `(() => {
+    const inside = e => { const r = e.getBoundingClientRect(); return r.width > 40 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+    const copy = document.querySelector('.proteusHome:not(.leaves)');
+    if (!location.hash.startsWith('#/home')) return 0;
+    const posters = copy ? [...copy.querySelectorAll('[data-picture]')] : [...document.querySelectorAll('.page:not(.hide) .card')].map(e => e.querySelector('img') || e.querySelector('.cardImageContainer'));
+    return posters.filter(e => e && inside(e) && (e.localName === 'img' ? e.complete && e.naturalWidth > 0 : getComputedStyle(e).backgroundImage.includes('url('))).length;
+})()`;
+
 const open = (name, profile, ...more) => spawn('flatpak', ['run', '--nosocket=x11', '--nosocket=fallback-x11', `--filesystem=${profiles}`, APPS[name],
     '--config-dir', `${profiles}/${profile}`, `--remote-debugging-port=${PORT}`, '--windowed', ...more], { stdio: 'ignore' });
 // A smaller window is less work, so both apps need the same size. A copied profile remembers its own.
@@ -196,9 +206,11 @@ const reopen = async () => {
         while (await evaluate('document.visibilityState') !== 'hidden') await wait(100);
         await wait(8000);
         const start = Date.now();
-        open('proteus', 'proteus');     // Wakes the first one up, and ends
+        // What a desktop does after a click on the icon
+        const [id] = APPS.proteus.split('/');
+        spawn('gdbus', ['call', '--session', '--dest', id, '--object-path', `/${id.replaceAll('.', '/')}`, '--method', 'org.freedesktop.Application.Activate', '{}'], { stdio: 'ignore' });
         let drawn;
-        for (let i = 0; i < 50 && !drawn; i++) drawn = await evaluate('window.drawnAt') || await wait(100);
+        for (let i = 0; i < 50 && !drawn; i++) drawn = await evaluate('window.drawnAt') || await wait(100);     // the page notes the time
         if (round) console.log(JSON.stringify({ app: 'proteus', round, reopen_ms: drawn - start }));
         await wait(1500);
     }
@@ -211,32 +223,33 @@ const back = async (name, round) => {
     const app = open(name, name);
     for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
     await wait(5000);
-    const first = [], complete = [], posters = [];
+    const first = [], complete = [], posters = [], seen = [];
     for (let i = 0; i < 5; i++) {
         await evaluate(`window.result = null; (async () => {
             location.hash = '/search';
             await new Promise(r => setTimeout(r, 1300));
             const start = performance.now();
             location.hash = '/home';
-            let first = 0, last = 0, cards = 0;
+            let first = 0, last = 0, cards = 0, seen = 0;
             for (let now = start; now - start < 4000;) {
                 await new Promise(requestAnimationFrame);
                 now = performance.now();
+                if (!seen && ${SEEN} >= 5) seen = now - start;
                 const count = document.querySelectorAll('.page:not(.hide) .card').length;
                 if (!location.hash.startsWith('#/home') || count === cards) continue;
                 first ||= now - start;
                 last = now - start;
                 cards = count;
             }
-            window.result = JSON.stringify([first, last, cards]);
+            window.result = JSON.stringify([first, last, cards, seen]);
         })()`);
         await wait(5400);
         let result;
         for (let k = 0; k < 40 && !result; k++) result = await evaluate('window.result') || await wait(100);
-        if (i) for (const [k, list] of [first, complete, posters].entries()) list.push(JSON.parse(result)[k]);
+        if (i) for (const [k, list] of [first, complete, posters, seen].entries()) list.push(JSON.parse(result)[k]);
     }
     const middle = list => list.sort((a, b) => a - b)[list.length >> 1];
-    console.log(JSON.stringify({ app: name, round, back_first_ms: Math.round(middle(first)), back_complete_ms: Math.round(middle(complete)), back_posters: middle(posters) }));
+    console.log(JSON.stringify({ app: name, round, back_seen_ms: Math.round(middle(seen)), back_first_ms: Math.round(middle(first)), back_complete_ms: Math.round(middle(complete)), back_posters: middle(posters) }));
     await close(app);
 };
 
@@ -395,10 +408,14 @@ const watch = async (name, round) => {
 const run = async (name, round, record = true) => {
     const start = performance.now();
     const app = open(name, name);
-    let home;
-    while (!home && performance.now() - start < 40000) {
-        await wait(50);
-        if (await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")')) home = performance.now() - start;
+    let home, seen;
+    // Proteus has a greeting in front of the page, and tells the page when that is gone
+    const started = name === 'proteus' ? "performance.getEntriesByName('proteusStart').length > 0" : 'true';
+    while ((!home || !seen) && performance.now() - start < 40000) {
+        await wait(30);
+        const [there, count] = JSON.parse(await evaluate(`JSON.stringify([!!document.querySelector('.homePage .cardBox, #indexPage .cardBox'), ${started} ? ${SEEN} : 0])`) || '[]');
+        if (there) home ||= performance.now() - start;
+        if (count >= 5) seen ||= performance.now() - start;
     }
     if (home) {
         await wait(record ? 14000 : 3000);
@@ -416,7 +433,7 @@ const run = async (name, round, record = true) => {
             await evaluate('document.documentElement.setAttribute("data-active-page", "")');
             await wait(700);
             const noSnow = await load(10500);
-            console.log(JSON.stringify({ app: name, round, home_ms: Math.round(home), idle_cpu_percent: idle, idle_without_snow_cpu_percent: noSnow, memory_mb: used }));
+            console.log(JSON.stringify({ app: name, round, home_seen_ms: Math.round(seen), home_ms: Math.round(home), idle_cpu_percent: idle, idle_without_snow_cpu_percent: noSnow, memory_mb: used }));
         }
     } else console.error(name, 'did not show its home page');
     await close(app);

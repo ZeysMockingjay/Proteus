@@ -199,6 +199,32 @@
         }
     };
 
+    // ---- The time ----
+
+    // Jellyfin writes where the film is and how long it takes to both ends of the timeline. In the
+    // look of Proteus both stand next to the buttons, so the timeline has the full width. A click
+    // still changes between the length and what is left.
+    const showClock = () => {
+        const page = document.querySelector('#videoOsdPage');
+        const line = page?.querySelector('.osdTimeText');
+        const now = page?.querySelector('.osdPositionText'), end = page?.querySelector('.osdDurationText');
+        if (!line || !now || !end || line.querySelector('.proteusClock')) return;
+        const clock = Object.assign(document.createElement('button'), { type: 'button', className: 'proteusClock', tabIndex: -1, hidden: true });      // only the look of Proteus shows it
+        const [at, of] = [0, 1].map(() => clock.appendChild(document.createElement('span')));
+        const write = () => {
+            const left = /^[-\u2212]/.test(end.textContent);
+            at.textContent = now.textContent;
+            of.textContent = end.textContent && (left ? `\u2212${end.textContent.slice(1)}` : `/ ${end.textContent}`);
+            clock.title = left ? 'Time left' : 'Length';
+        };
+        clock.addEventListener('click', () => end.click());
+        const watcher = new MutationObserver(write);
+        for (const text of [now, end]) watcher.observe(text, { childList: true, characterData: true, subtree: true });
+        write();
+        line.prepend(clock);
+    };
+    document.addEventListener('viewshow', e => { if (e.target.id === 'videoOsdPage') showClock(); });
+
     const look = records => {
         for (const { addedNodes } of records) {
             for (const node of addedNodes) {

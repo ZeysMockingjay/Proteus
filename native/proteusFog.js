@@ -181,6 +181,7 @@ uniform sampler2D caustics;
 uniform sampler2D haze;
 uniform float power;
 uniform float pixel;
+uniform vec2 lean;
 out vec4 colour;
 
 vec2 onHaze(vec2 p) { return vec2(p.x, -p.y) / REACH * 0.5 + 0.5; }
@@ -215,16 +216,22 @@ void main() {
         float mirrors = 0.05 + 0.95 * pow(1.0 - facing, 5.0);
         vec3 up = reflect(look, normal);
         float window = smoothstep(-0.70, 0.90, -up.y - at.y * 0.55);
-        float silver = window * window * mix(0.17, 0.30, middle) + mix(0.012, 0.035, middle);
+        float silver = window * window * mix(0.20, 0.30, middle) + mix(0.012, 0.035, middle);
+        // And the light at the pointer: a facet that faces it is bright, and flashes when it
+        // throws it straight at the eye
+        vec3 pointer = normalize(vec3(lean.x * 1.15, lean.y * 1.05 - 0.22, 0.95));
+        float turned = max(dot(normal, pointer), 0.0);
+        float flash = pow(max(dot(reflect(look, normal), pointer), 0.0), 16.0);
+        silver += 0.15 * turned * turned + 0.62 * flash;
 
         // Caustics lie in the glass as soft bright lines
-        float lines = textureLod(caustics, onGlass(at), 1.0).r;
-        float web = lines * lines / (lines * lines + 4.0) * (0.06 + 0.58 * close);
+        float lines = textureLod(caustics, onGlass(at), 1.6).r;
+        float web = lines * lines / (lines * lines + 4.0) * (0.05 + 0.36 * close);
 
         // Light that runs inside of the glass comes out where it is cut
         float cut = 1.0 - smoothstep(0.0, 0.006 + pixel, g.w);
         float ridge = 1.0 - smoothstep(0.0, 0.0025 + pixel, abs(g.z));
-        float rim = cut * (0.20 + 0.70 * close) + ridge * (0.08 + 0.24 * close);
+        float rim = cut * (0.34 + 0.62 * close) + ridge * (0.16 + 0.26 * close);
 
         float sum = silver + seen * (1.0 - mirrors) + web + rim + fog.r * 0.012;
         result = mix(result, vec3(0.90, 0.95, 1.0) * sum, cover);
@@ -515,6 +522,7 @@ void main() {
             gl.viewport(0, 0, canvas.width, canvas.height);
             at = use(picture);
             gl.uniform1f(at.power, power);
+            gl.uniform2f(at.lean, lean.x, lean.y);
             gl.uniform1f(at.pixel, 2 * REACH / canvas.width);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             if (drawing) drawing.style.maskImage = `linear-gradient(rgb(0 0 0 / ${1 - Math.min(1, power * 1.05)}) 72%, #000 78%)`;

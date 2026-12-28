@@ -33,28 +33,53 @@ def mirror(start, segments):
     return d + ' Z'
 
 
-def pane(d):
-    return (f'<path d="{d}" fill="url(#body)" stroke="url(#rim)" stroke-width="2.8"/>'
-            f'<path d="{d}" fill="url(#sheen)"/>')
+def facets():
+    """The blade as cut glass: eight flat facets, each as bright as its angle to the light makes it.
+    native/proteusGlass.js draws the same ones, with a light that moves."""
+    def p(q, side):
+        return f'{120 + side * WIDTH * q[0]:.2f} {q[1]}'
+    top, [(a1, b1, wide), (a2, b2, low)] = BLADE
+    rtop, [(c1, d1, rwide), (c2, d2, rlow)] = RIDGE
+    middle = (0, 140)
+    light = (-0.42, -0.62, 0.85)
+    size = sum(v * v for v in light) ** 0.5
+    light = [v / size for v in light]
+    out = []
+    for side in (1, -1):
+        shapes = [
+            (f'M{p(top, 1)}C{p(a1, side)} {p(b1, side)} {p(wide, side)}L{p(rwide, side)}C{p(d1, side)} {p(c1, side)} {p(rtop, 1)}Z', (0.60, -0.16)),
+            (f'M{p(wide, side)}C{p(a2, side)} {p(b2, side)} {p(low, 1)}L{p(rlow, 1)}C{p(d2, side)} {p(c2, side)} {p(rwide, side)}Z', (0.34, 0.58)),
+            (f'M{p(rtop, 1)}C{p(c1, side)} {p(d1, side)} {p(rwide, side)}L{p(middle, 1)}Z', (0.27, -0.10)),
+            (f'M{p(middle, 1)}L{p(rwide, side)}C{p(c2, side)} {p(d2, side)} {p(rlow, 1)}Z', (0.16, 0.30))]
+        for d, (nx, ny) in shapes:
+            n = (side * nx, ny, (1 - nx * nx - ny * ny) ** 0.5)
+            falls = max(0, sum(x * y for x, y in zip(n, light)))
+            half = (light[0], light[1], light[2] + 1)
+            mirrors = max(0, sum(x * y for x, y in zip(n, half)) / sum(v * v for v in half) ** 0.5) ** 34
+            v = min(1, 0.04 + 0.70 * falls + 0.55 * mirrors)
+            colour = '#' + ''.join(f'{round(c + (255 - c) * v):02x}' for c in (70, 90, 114))
+            out.append(f'<path d="{d}" fill="{colour}"/>')
+    # The edges between them, and the light that glass gathers at its lower end
+    seams = ''.join(f'M{p(top, 1)}L{p(rtop, 1)}M{p(wide, side)}L{p(rwide, side)}L{p(middle, 1)}M{p(rtop, 1)}C{p(c1, side)} {p(d1, side)} {p(rwide, side)}C{p(c2, side)} {p(d2, side)} {p(rlow, 1)}' for side in (1, -1))
+    seams += f'M{p(rtop, 1)}L{p(rlow, 1)}L{p(low, 1)}'
+    return ''.join(out) + f'<path d="{outer}" fill="url(#gather)"/><path d="{seams}" stroke="#fff" stroke-opacity=".34" stroke-width="1.1"/>'
 
 
 outer, ridge = mirror(*BLADE), mirror(*RIDGE)
-blade = pane(outer) + f'<path d="{outer}" fill="#0b1118" fill-opacity=".2"/>' + pane(ridge)
+blade = f'{facets()}<path d="{outer}" fill="url(#sheen)"/><path d="{outer}" stroke="#fff" stroke-opacity=".9" stroke-width="2.4"/>'
 
 DEFS = ('<defs>'
-        '<linearGradient id="body" gradientUnits="userSpaceOnUse" x1="120" y1="16" x2="120" y2="214"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#d6e0ea"/><stop offset=".62" stop-color="#93a5b8"/><stop offset="1" stop-color="#d3dee9"/></linearGradient>'
-        '<linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="120" y1="16" x2="120" y2="214"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#eef4fa" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>'
-        '<linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="120" y1="40" x2="120" y2="130"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-        '<radialGradient id="flare"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".18" stop-color="#eef6ff" stop-opacity=".5"/><stop offset=".5" stop-color="#bcd6f5" stop-opacity=".12"/><stop offset="1" stop-color="#9fc0e8" stop-opacity="0"/></radialGradient>'
+        '<linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="120" y1="40" x2="120" y2="130"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        '<radialGradient id="gather" gradientUnits="userSpaceOnUse" cx="128" cy="182" r="46"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".45" stop-color="#e6f0fb" stop-opacity=".22"/><stop offset="1" stop-color="#dbe8f6" stop-opacity="0"/></radialGradient>'
         '<filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="11"/></filter>'
         '</defs>')
-SIGN = f'{DEFS}<g filter="url(#glow)" opacity=".38">{blade}</g>{blade}<circle cx="120" cy="20" r="40" fill="url(#flare)"/>'
+SIGN = f'{DEFS}<g filter="url(#glow)" opacity=".3">{blade}</g>{blade}'
 SVG = '<svg xmlns="http://www.w3.org/2000/svg" {} fill="none" stroke-linecap="round" stroke-linejoin="round">{}</svg>'
 place = lambda x, y, k: f'<g transform="translate({x} {y}) scale({k}) translate(-120 -111)">{SIGN}</g>'
 
-TILE = ('<defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c3643"/><stop offset=".55" stop-color="#171c23"/><stop offset="1" stop-color="#0d1014"/></linearGradient>'
-        '<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".4" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient></defs>'
-        '<rect x="14" y="14" width="212" height="212" rx="50" fill="url(#tile)"/><rect x="15.5" y="15.5" width="209" height="209" rx="48.5" stroke="url(#edge)" stroke-width="3"/>')
+TILE = ('<defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d242d"/><stop offset="1" stop-color="#0c0f13"/></linearGradient>'
+        '<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".4" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient></defs>'
+        '<rect x="14" y="14" width="212" height="212" rx="50" fill="url(#tile)"/><rect x="15.5" y="15.5" width="209" height="209" rx="48.5" stroke="url(#edge)" stroke-width="2"/>')
 
 # The word "PROTEUS", kept as outlines so that it looks the same without the font
 WORD = (HERE / 'wordmark.txt').read_text().strip()
@@ -66,13 +91,6 @@ banner = SVG.format('viewBox="0 0 900 240"', place(120, 122, .92) + f'<path tran
 stack = SVG.format('viewBox="0 0 400 346"', f'<g transform="translate(80 24)">{SIGN}</g>'
                    # A dark blur keeps the name readable in front of bright fog
                    f'<g transform="translate(36 330) scale(.508)"><path d="{WORD}" stroke="#05070a" stroke-width="26" opacity=".62" filter="url(#glow)"/><path d="{WORD}" fill="#eef3f8"/></g>')
-
-# Only the edges, for the background of the pages
-trace = SVG.format('viewBox="50 0 140 222"',
-                   '<defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfeaf6" stop-opacity=".2"/><stop offset="1" stop-color="#dfeaf6" stop-opacity=".07"/></linearGradient>'
-                   '<linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfeaf6" stop-opacity=".075"/><stop offset="1" stop-color="#dfeaf6" stop-opacity=".02"/></linearGradient></defs>'
-                   + ''.join(f'<path d="{d}" fill="url(#f)" stroke="url(#t)" stroke-width=".4"/>' for d in (outer, ridge)))
-
 
 def png(source, width, height, *targets):
     import gi
@@ -93,7 +111,7 @@ if __name__ == '__main__':
     png(HERE / 'login.svg', 800, 692, ROOT / 'native/logo.png')
 
     # Web pages cannot load files of the app, so the scripts carry their own copies
-    for name, values in (('proteusTheme.js', {'drawing': banner, 'loginDrawing': stack, 'trace': trace}), ('proteusFog.js', {'outline': outer, 'ridge': ridge}), ('proteusWelcome.js', {'sign': logo})):
+    for name, values in (('proteusTheme.js', {'drawing': banner, 'loginDrawing': stack}), ('proteusFog.js', {'outline': outer, 'ridge': ridge}), ('proteusWelcome.js', {'sign': logo})):
         script = ROOT / 'native' / name
         text = script.read_text()
         for key, value in values.items():
