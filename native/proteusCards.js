@@ -604,12 +604,28 @@
         { is: (o, callback) => !o.root && o.threshold === undefined && /^\d+px$/.test(o.rootMargin), can: e => typeof e.onVisible === 'function', load: e => e.onVisible(), ahead: 500, moving: 200 },
         // Posters and pictures of the add-on that builds the home page, and its rows
         { is: (o, callback) => o.rootMargin === '50%' && callback.includes('startLazyImageLoad') || callback.includes('handleLazyImageIntersection'), ahead: 300, moving: 200 },
-        { is: (o, callback) => callback.includes('sectionEnhancePending'), ahead: 250, moving: 200, isRow: true }
+        { is: (o, callback) => callback.includes('sectionEnhancePending'), ahead: 250, moving: 350, isRow: true }
     ];
     const TOGETHER = 6;         // pictures on their way while the page is quiet
     const PER_PICTURE = 6;      // that start with one picture of the window while it moves
-    const ROWS_PER_PICTURE = 1;
+    const ROWS_PER_PICTURE = 2;
     const TOO_LONG = 3000;
+
+    // Rows that turned out to be very long: building the one with 324 film studios takes 0.2 seconds.
+    // They are only prepared while the page rests. Kept for the next start.
+    const LONG_ROW = 60;
+    const longRows = new Set();
+    try { JSON.parse(localStorage.getItem('proteusLongRows') || '[]').forEach(id => longRows.add(id)); } catch { /* only costs a pause */ }
+    const nameOfRow = row => row.getAttribute('data-section-id');
+    const findLongRows = () => {
+        const before = longRows.size;
+        for (const card of document.querySelectorAll(`.page:not(.hide) .itemsContainer > .card:nth-child(${LONG_ROW})`)) {
+            const row = card.closest('[data-section-id]');
+            if (row) longRows.add(nameOfRow(row));
+        }
+        if (longRows.size === before) return;
+        try { localStorage.setItem('proteusLongRows', JSON.stringify([...longRows].slice(-40))); } catch { /* full */ }
+    };
 
     const next = new Map();     // place of a poster or a row -> what loads it
     let loading = 0, isAsked = false;
@@ -665,6 +681,7 @@
             const { reach, isRow, top, bottom } = one;
             one.from ??= scrollTop;     // (the page had been scrolled this far when the place was told)
             const far = down ? top + one.from - scrollTop - innerHeight : scrollTop - one.from - bottom;
+            if (isRow && longRows.has(nameOfRow(target))) continue;
             if (far < reach * innerHeight / 100 && far > -innerHeight) (isRow ? rows : posters).push([far, target]);
         }
         const nearest = (list, count) => list.sort((a, b) => a[0] - b[0]).slice(0, count);
@@ -690,15 +707,15 @@
 
     // A row that was asked for comes whenever the server has answered, also in the middle of a movement.
     // The add-on builds it in the next picture of the window. If no empty row is near, that can wait
-    // until the finger has rested for a second: a row with 324 studios takes 0.2 seconds.
+    // until the finger has rested for a second.
     const isEmptyNear = () => [...document.querySelectorAll('.page:not(.hide) .verticalSection:has(.skeleton-card, .skeleton-spotlight-item)')].some(row => {
         const { top, bottom } = row.getBoundingClientRect();
-        return bottom > -0.1 * innerHeight && top < 1.2 * innerHeight;
+        return bottom > -innerHeight && top < 2.2 * innerHeight;
     });
     const nativeFrame = window.requestAnimationFrame;
     const buildRow = callback => {
         if (performance.now() - movedAt < 1000 && !isEmptyNear()) setTimeout(buildRow, 100, callback);
-        else nativeFrame.call(window, callback);
+        else nativeFrame.call(window, time => { callback(time); setTimeout(findLongRows); });
     };
     window.requestAnimationFrame = function requestAnimationFrame(callback) {
         if (callback?.name !== 'drain' || !Function.prototype.toString.call(callback).includes('enhanceFifoQueue')) return nativeFrame.call(window, callback);
