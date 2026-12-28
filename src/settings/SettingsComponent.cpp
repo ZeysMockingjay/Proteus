@@ -775,6 +775,27 @@ QString SettingsComponent::getSavedServerUrl()
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
+QString SettingsComponent::getStartUrl()
+{
+  const QString saved = getSavedServerUrl();
+  const QStringList note = value(SETTINGS_SECTION_STATE, "startAddress").toString().split(' ');
+  return !saved.isEmpty() && note.size() == 2 && note[0] == saved ? note[1] : saved;
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
+void SettingsComponent::rememberStartUrl(const QUrl& page)
+{
+  const QString saved = getSavedServerUrl();
+  const QUrl from(saved);
+  // Only the same server, and never from https to http
+  const bool fits = page.host() == from.host() && (page.scheme() == "https" || page.scheme() == from.scheme());
+  const QString end = page.adjusted(QUrl::RemoveQuery | QUrl::RemoveFragment | QUrl::RemoveUserInfo).toString();
+  const QString note = !saved.isEmpty() && fits && end != saved && !saved.contains(' ') && !end.contains(' ') ? saved + ' ' + end : QString();
+  if (value(SETTINGS_SECTION_STATE, "startAddress").toString() != note)
+    setValue(SETTINGS_SECTION_STATE, "startAddress", note);
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
 QString SettingsComponent::getExtensionPath()
 {
   QString url;

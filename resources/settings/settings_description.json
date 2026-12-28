@@ -12,6 +12,11 @@
         "value": "geometry",
         "default": "",
         "hidden": true
+      },
+      {
+        "value": "startAddress",
+        "default": "",
+        "hidden": true
       }
     ]
   },

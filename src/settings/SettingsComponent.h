@@ -65,6 +65,10 @@ public:
   Q_INVOKABLE QString getWebClientUrl(bool desktop);
   // The saved server, if the web client can be loaded from it without the start page. Else empty.
   Q_INVOKABLE QString getSavedServerUrl();
+  // The saved address often only leads to the web client. These remember where it ended, so that
+  // the next start asks there at once. An address that does not work any more is forgotten.
+  Q_INVOKABLE QString getStartUrl();
+  Q_INVOKABLE void rememberStartUrl(const QUrl& page);
   Q_INVOKABLE QString getExtensionPath();
   Q_INVOKABLE QString getClientName();
   Q_INVOKABLE bool ignoreSSLErrors();

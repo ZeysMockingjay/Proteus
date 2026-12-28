@@ -43,6 +43,7 @@ Window
       return
     console.log("Quick start: " + reason + ", opening the start page")
     quickStart = false
+    components.settings.rememberStartUrl("")
     web.stop()
     web.url = components.settings.getWebClientUrl(webDesktopMode)
   }
@@ -51,7 +52,7 @@ Window
     if (components && components.settings) {
       savedServer = components.settings.getSavedServerUrl()
       quickStart = savedServer !== ""
-      webUrl = quickStart ? savedServer : components.settings.getWebClientUrl(webDesktopMode)
+      webUrl = quickStart ? components.settings.getStartUrl() : components.settings.getWebClientUrl(webDesktopMode)
       if (quickStart && components.settings.value("main", "welcome") && components.settings.value("main", "greetsAtStart"))
         splash.greeting = Greeting.proteusGreeting(components.settings.value("main", "welcomeName"))
     }
@@ -100,6 +101,8 @@ Window
         clientTimer.start()
     }
     function onWebClientReady() {
+      if (mainWindow.quickStart)
+        components.settings.rememberStartUrl(web.url)
       mainWindow.quickStart = false
       clientTimer.stop()
       identityTimer.stop()
