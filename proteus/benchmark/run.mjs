@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Compares Jellyfin Desktop and Proteus: how long they take to start, and what they use while
 // the home page is open and nobody touches it, or while a film plays. See README.md.
-//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|reopen|back|library|scroll|films|watch] > proteus/benchmark/results.jsonl
+//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|reopen|back|library|posters|scroll|films|watch] > proteus/benchmark/results.jsonl
 // The films are the ones that clips.sh of proteus-libmpv makes, in the folder "films" next to the profiles.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -219,6 +219,58 @@ const reopen = async () => {
     set(false);
 };
 
+// Scrolls with 400 pixels a second and looks at every poster that comes into the window: how long
+// is its place empty? Placeholders of rows that are not there yet count as well.
+const WATCH = `(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const POSTER = '.card, [data-proteus-soon], [class*="skeleton-card"], [class*="skeletonCard"]';
+    const has = card => {
+        const picture = card.querySelector('img');
+        if (picture) return picture.complete && picture.naturalWidth > 0;
+        const style = card.querySelector('.cardImageContainer')?.style;
+        return !!style && /url\\(/.test(style.backgroundImage + style.maskImage);
+    };
+    const inside = card => {
+        const box = card.getBoundingClientRect();
+        return box.width > 40 && box.bottom > 60 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
+    };
+    const seen = new Map();
+    const page = document.scrollingElement, from = page.scrollTop, start = performance.now();
+    let last = start;
+    for (let now = start; now - start < 3500;) {
+        page.scrollTop = from + (now - start) * 0.4;
+        await new Promise(requestAnimationFrame);
+        now = performance.now();
+        for (const card of document.querySelectorAll(POSTER)) {
+            if (!inside(card)) continue;
+            const times = seen.get(card) || [0, 0];
+            times[0] += now - last;
+            if (!has(card)) times[1] += now - last;
+            seen.set(card, times);
+        }
+        last = now;
+    }
+    const all = [...seen.values()], sum = i => all.reduce((a, t) => a + t[i], 0);
+    return [100 * sum(1) / sum(0), sum(1) / all.length, all.length];
+})()`;
+const posters = async (name, round) => {
+    const app = open(name, name);
+    for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
+    await wait(4000);
+    const run = async before => {
+        await evaluate(`window.result = null; (async () => { ${before}; window.result = JSON.stringify(await ${WATCH}); })()`);
+        let result;
+        for (let k = 0; k < 150 && !result; k++) result = await evaluate('window.result') || await wait(100);
+        return JSON.parse(result);
+    };
+    const home = await run('0');
+    const library = await run(`const films = (await ApiClient.getUserViews()).Items.find(x => x.CollectionType === 'movies');
+        location.hash = '#/movies?topParentId=' + films.Id + '&collectionType=movies'; await new Promise(r => setTimeout(r, 3000))`);
+    console.log(JSON.stringify({ app: name, round, home_empty_percent: +home[0].toFixed(1), home_poster_wait_ms: Math.round(home[1]),
+        library_empty_percent: +library[0].toFixed(1), library_poster_wait_ms: Math.round(library[1]) }));
+    await close(app);
+};
+
 // Goes back to the home page: until the first posters are there, and until all of them are
 const back = async (name, round) => {
     const app = open(name, name);
@@ -261,6 +313,7 @@ const library = async (name, round) => {
     for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
     await wait(4000);
     const places = [], pictures = [];
+    let first;
     for (let i = 0; i < 4; i++) {
         await evaluate(`window.result = null; (async () => {
             const films = (await ApiClient.getUserViews()).Items.find(x => x.CollectionType === 'movies');
@@ -288,12 +341,13 @@ const library = async (name, round) => {
         for (let k = 0; k < 110 && !result; k++) result = await evaluate('window.result') || await wait(100);
         // The first time, the page is not in the memory of the browser yet
         if (i) for (const [k, list] of [places, pictures].entries()) list.push(JSON.parse(result)[k]);
+        else first = JSON.parse(result).map(Math.round);
         await wait(1500);
         await evaluate(`location.hash = '#/home'`);
         await wait(2500);
     }
     const middle = list => Math.round(list.sort((a, b) => a - b)[list.length >> 1]);
-    console.log(JSON.stringify({ app: name, round, library_ms: middle(places), library_pictures_ms: middle(pictures) }));
+    console.log(JSON.stringify({ app: name, round, library_first_ms: first[1], library_ms: middle(places), library_pictures_ms: middle(pictures) }));
     await close(app);
 };
 
@@ -459,6 +513,9 @@ if (!part || part === 'back') {
 }
 if (!part || part === 'library') {
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await library(name, round);
+}
+if (!part || part === 'posters') {
+    for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await posters(name, round);
 }
 if (!part || part === 'scroll') {
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await scroll(name, round);
