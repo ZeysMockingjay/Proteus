@@ -27,6 +27,8 @@ Every feature of the original, in silver and glass.
 - **Quicker still:** turn on *Keep Proteus Ready* in Client Settings, and closing the window only puts it to sleep. The next time, it is back in 0.3 seconds, right where you were
 - **Light:** needs less memory and less of your processor, and cleans up after itself while you are away
 - **Its own engine:** [a tuned mpv](https://github.com/ZeysMockingjay/proteus-libmpv), and [the fast ffmpeg of Deckard Player](https://github.com/timsoret/deckard-ffmpeg)
+- **Answers at once:** play and pause take a few milliseconds. On Linux, the sound output stays awake during a break, so sound and picture start together, and films keep all of their 24 pictures per second
+- **Exact colours:** [checked against known values](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/benchmark/README.md#are-the-colours-right), from DVD to HDR and Dolby Vision
 - **Plays more formats directly** than a browser, so your server has to convert less. Films go straight to your graphics chip, and sound straight to your receiver if you like
 - **One fine design** for every page, from the posters to the settings: thin lines, quiet glass, bright text. The player leaves the stage to the film. On GNOME, the window bar belongs to it too: it is made of the page behind it
 - **Scrolls smoothly:** the page follows your finger twice as closely as in Jellyfin Desktop and in even steps, a wheel glides instead of jumping, and a flick runs out gently instead of stopping dead
@@ -73,7 +75,7 @@ Every film in Proteus plays through [proteus-libmpv](https://github.com/ZeysMock
 
 Get `Proteus-…-setup.exe` from the [latest release](https://github.com/ZeysMockingjay/Proteus/releases/latest) and start it. It needs Windows 10 or 11 and no administrator. Windows may warn about an unknown publisher, because the file is not signed: choose *More info*, then *Run anyway*. There is also a `portable.zip` that runs without installing, but does not update itself.
 
-On Windows, films play through a normal mpv for now. The window has the frame of Windows, in the color of Proteus.
+The engine is the same as on Linux. The window has the frame of Windows, in the color of Proteus.
 
 ### Linux
 
@@ -117,9 +119,11 @@ Proteus/proteus/build.sh
 - [`native/proteusHome.js`](../native/proteusHome.js) keeps a copy of the home page and shows it until the real one is ready, and [`src/system/DesktopActivation.cpp`](../src/system/DesktopActivation.cpp) lets the desktop wake Proteus up.
 - [`native/proteusCards.js`](../native/proteusCards.js) shows a library after its first posters are built, and loads the next ones while the page is quiet.
 - [`native/proteusAhead.js`](../native/proteusAhead.js) fetches what will probably be needed next, also the first seconds of a film, and [`native/proteusPlayer.js`](../native/proteusPlayer.js) are the menus of the player.
-- [`native/proteusWelcome.js`](../native/proteusWelcome.js) is the greeting, [`native/proteusAbout.js`](../native/proteusAbout.js) the card in Client Settings.
-- [`src/system/UpdateComponent.cpp`](../src/system/UpdateComponent.cpp) gets updates: from Flatpak on Linux, and from the releases of this project on Windows. For a new version, raise [`proteus/VERSION`](../proteus/VERSION), write what is new into `proteus/releases/v1.3.0.md` and the [app description](../proteus/io.github.zeysmockingjay.Proteus.metainfo.xml), and push it. Then start the release with `git push origin HEAD:refs/tags/v1.3.0`. (Don't use `git tag` for that: the old versions of Jellyfin have the same names.) GitHub builds, installs and tests both versions, and publishes them.
+- [`native/proteusWelcome.js`](../native/proteusWelcome.js) is the greeting, [`native/proteusLight.js`](../native/proteusLight.js) the light behind the small logo (drawn once from the login screen by [`proteus/light.mjs`](../proteus/light.mjs)), [`native/proteusAbout.js`](../native/proteusAbout.js) the card in Client Settings.
+- [`src/system/UpdateComponent.cpp`](../src/system/UpdateComponent.cpp) gets updates: from Flatpak on Linux, and from the releases of this project on Windows. For a new version, raise [`proteus/VERSION`](../proteus/VERSION), write what is new into `proteus/releases/v1.4.0.md` and the [app description](../proteus/io.github.zeysmockingjay.Proteus.metainfo.xml), and push it. Then start the release with `git push origin HEAD:refs/tags/v1.4.0`. (Don't use `git tag` for that: the old versions of Jellyfin have the same names.) GitHub builds, installs and tests both versions, and publishes them.
 - [Would Proteus be faster in Rust?](../proteus/RUST.md) Measured, and answered.
+- [`src/player/SoundWaker.cpp`](../src/player/SoundWaker.cpp) keeps the sound output awake while a film is paused, so that Bluetooth headphones are ready at once.
+- [`proteus/windows.sh`](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/windows.sh) of proteus-libmpv builds the engine for Windows. GitHub runs it for every new version of the engine.
 - [`proteus/logo.py`](../proteus/logo.py) draws the logo and puts it everywhere it is used.
 - The user agent, the client name and the settings files are the same as in Jellyfin Desktop on purpose, so that logins and rules on the server keep working.
 
