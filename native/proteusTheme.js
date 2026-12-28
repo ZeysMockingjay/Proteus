@@ -100,6 +100,10 @@ html :is(.osdTimeText, .osdPositionText, .osdDurationText, .nowPlayingBarCurrent
 }
 
 /* Background: plain, with a little light from above. It is a still picture, so it costs nothing while you scroll. */
+/* Without a variable. Otherwise, the browser looks at every element again when a film makes the page transparent. */
+html:where(:not([data-theme="light"])) {
+    background-color: #0b0d10 !important;
+}
 html:not([data-theme="light"]):not(.transparentDocument) .backgroundContainer:not(.withBackdrop):not(.backgroundContainer-transparent) {
     background: var(--proteus-back) !important;
 }
