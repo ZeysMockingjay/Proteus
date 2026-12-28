@@ -61,6 +61,7 @@ public slots:
 
 signals:
   void fullScreenSwitched();
+  void backOnScreen();
 
 private slots:
   void onVisibilityChanged(QWindow::Visibility visibility);
@@ -119,6 +120,7 @@ private:
   QWindow::Visibility m_previousVisibility;  // State before fullscreen
   QRect m_windowedGeometry;                  // Geometry when in Windowed state
   QTimer* m_geometrySaveTimer;               // Debounced disk sync
+  bool m_exposed = false;
 
   // initial size tracking to detect if size changed from default
   QSize m_initialSize;

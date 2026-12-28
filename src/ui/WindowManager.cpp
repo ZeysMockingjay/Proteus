@@ -321,6 +321,16 @@ void WindowManager::setCursorVisibility(bool visible)
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 bool WindowManager::eventFilter(QObject* watched, QEvent* event)
 {
+  // Shown again after it could not be seen for a while. That also happens if the desktop was only
+  // slow for a moment. The page doesn't notice, and would cover a film with black until it draws.
+  if (watched == m_window && event->type() == QEvent::Expose)
+  {
+    const bool exposed = m_window->isExposed();
+    if (exposed && !m_exposed)
+      emit backOnScreen();
+    m_exposed = exposed;
+  }
+
   if (watched == m_window)
   {
     if (event->type() == QEvent::Enter)

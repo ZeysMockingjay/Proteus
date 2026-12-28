@@ -618,6 +618,11 @@ int main(int argc, char *argv[])
 #ifdef __GLIBC__
       useFewMemoryPools();
 #endif
+#ifdef Q_OS_LINUX
+      // Qt stops drawing if the desktop is silent for 0.1 seconds. A busy one often is.
+      if (!qEnvironmentVariableIsSet("QT_WAYLAND_FRAME_CALLBACK_TIMEOUT"))
+        qputenv("QT_WAYLAND_FRAME_CALLBACK_TIMEOUT", "500");
+#endif
     }
 
     // Disable pinch-to-zoom if browser zoom is not allowed
