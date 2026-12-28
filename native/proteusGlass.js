@@ -1,48 +1,52 @@
-// The blade as a small piece of cut glass: eight facets, and each one is as bright as its angle to
-// the light makes it. The light follows the pointer while that is near.
+// The blade as a small piece of glass with a light behind it, as on the login page. The light follows
+// the pointer while that is near.
 //
-// It is a plain drawing with eight colours. Nothing is drawn while the pointer is somewhere else.
+// The glass and the light were worked out before (see proteus/light.mjs). Here, four pictures are
+// blended, and nothing is drawn while the pointer is somewhere else.
 (() => {
     const W = 1.22;
     // Right side, from the middle line outwards. The same curves as in proteus/logo.py.
     const x = v => v * W;
-    const upper = side => `M120 8C${120 + side * x(5)} 30 ${120 + side * x(36)} 118 ${120 + side * x(46)} 152L${120 + side * x(18)} 146C${120 + side * x(13)} 118 ${120 + side * x(3)} 64 120 48Z`;
-    const lower = side => `M${120 + side * x(46)} 152C${120 + side * x(34)} 160 ${120 + side * x(14)} 170 120 214L120 186C${120 + side * x(5)} 164 ${120 + side * x(13)} 152 ${120 + side * x(18)} 146Z`;
-    const middleTop = side => `M120 48C${120 + side * x(3)} 64 ${120 + side * x(13)} 118 ${120 + side * x(18)} 146L120 140Z`;
-    const middleLow = side => `M120 140L${120 + side * x(18)} 146C${120 + side * x(13)} 152 ${120 + side * x(5)} 164 120 186Z`;
-    // How each facet leans to the right and down
-    const facets = [1, -1].flatMap(side => [
-        [upper(side), side * 0.60, -0.16], [lower(side), side * 0.34, 0.58],
-        [middleTop(side), side * 0.27, -0.10], [middleLow(side), side * 0.16, 0.30]
-    ]).map(([d, nx, ny]) => ({ d, n: [nx, ny, Math.sqrt(1 - nx * nx - ny * ny)] }));
-
     const outline = `M120 8C${120 + x(5)} 30 ${120 + x(36)} 118 ${120 + x(46)} 152C${120 + x(34)} 160 ${120 + x(14)} 170 120 214C${120 - x(14)} 170 ${120 - x(34)} 160 ${120 - x(46)} 152C${120 - x(36)} 118 ${120 - x(5)} 30 120 8Z`;
-    const DARK = [70, 90, 114], BRIGHT = [255, 255, 255];
-    const seams = `M120 8L120 214` + [1, -1].map(side => `M${120 + side * x(46)} 152L${120 + side * x(18)} 146L120 140M120 48C${120 + side * x(3)} 64 ${120 + side * x(13)} 118 ${120 + side * x(18)} 146C${120 + side * x(13)} 152 ${120 + side * x(5)} 164 120 186`).join('');
-    let count = 0;
-    const REST = { x: -0.42, y: -0.62 };
+    const seams = [1, -1].map(side => `M${120 + side * x(46)} 152L${120 + side * x(18)} 146M120 48C${120 + side * x(3)} 64 ${120 + side * x(13)} 118 ${120 + side * x(18)} 146C${120 + side * x(13)} 152 ${120 + side * x(5)} 164 120 186`).join('');
+    const REST = { x: -0.5, y: -0.25 };
 
-    const shade = (n, light) => {
-        const far = Math.hypot(light.x, light.y, 0.85);
-        const l = [light.x / far, light.y / far, 0.85 / far];
-        const half = Math.hypot(l[0], l[1], l[2] + 1);
-        const falls = Math.max(0, n[0] * l[0] + n[1] * l[1] + n[2] * l[2]);
-        const mirrors = Math.max(0, (n[0] * l[0] + n[1] * l[1] + n[2] * (l[2] + 1)) / half) ** 34;
-        return Math.min(1, 0.04 + 0.70 * falls + 0.55 * mirrors);
+    // The sheet of proteus/light.mjs: the places of the lamp from left to right and from top to bottom
+    const COLUMNS = 5, ROWS = 7, CELL = 144;
+    const WIDE = 2.16;      // One cell shows this much, compared with the drawing
+    let sheet = null;
+    const load = async () => {
+        const picture = new Image();
+        picture.src = window.proteusLight;
+        await picture.decode();
+        // Its brightness becomes the opacity of a silver white, so it can lie on everything
+        const own = new OffscreenCanvas(picture.width, picture.height);
+        const pen = own.getContext('2d');
+        pen.drawImage(picture, 0, 0);
+        const data = pen.getImageData(0, 0, own.width, own.height);
+        const words = new Uint32Array(data.data.buffer);
+        for (let i = 0; i < words.length; i++) words[i] = (words[i] & 255) << 24 | 0xfffaf4;
+        pen.putImageData(data, 0, 0);
+        sheet = await createImageBitmap(own);
+        for (const glass of all) paint(glass);
     };
 
     const NEAR = 460;
     const all = new Set();
     let pointer = null, frame = 0, before = 0;
 
-    const paint = glass => {
-        for (const [i, path] of glass.paths.entries()) {
-            const v = shade(facets[i].n, glass.light);
-            path.setAttribute('fill', `rgb(${DARK.map((c, k) => Math.round(c + (BRIGHT[k] - c) * v)).join()})`);
+    const paint = ({ pen, light }) => {
+        if (!sheet) return;
+        const { width } = pen.canvas;
+        const across = (Math.max(-1, Math.min(1, light.x)) + 1) / 2 * (COLUMNS - 1);
+        const down = (Math.max(-1, Math.min(1, light.y)) + 1) / 2 * (ROWS - 1);
+        const column = Math.min(COLUMNS - 2, Math.floor(across)), row = Math.min(ROWS - 2, Math.floor(down));
+        pen.globalCompositeOperation = 'copy';
+        for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+            pen.globalAlpha = Math.abs(1 - i - across + column) * Math.abs(1 - j - down + row);
+            pen.drawImage(sheet, (column + i) * CELL, (row + j) * CELL, CELL, CELL, 0, 0, width, width);
+            pen.globalCompositeOperation = 'lighter';
         }
-        // Glass gathers light on the side away from the lamp
-        glass.gather.setAttribute('cx', 120 - glass.light.x * 19);
-        glass.gather.setAttribute('cy', 164 - glass.light.y * 29);
     };
     const step = now => {
         frame = 0;
@@ -50,24 +54,24 @@
         before = now;
         let moves = false;
         for (const glass of all) {
-            if (!glass.svg.isConnected) {
+            if (!glass.element.isConnected) {
                 all.delete(glass);
                 continue;
             }
             let goal = REST;
             if (pointer) {
-                const box = glass.svg.getBoundingClientRect();
+                const box = glass.element.getBoundingClientRect();
                 const dx = pointer.x - box.left - box.width / 2, dy = pointer.y - box.top - box.height / 2;
                 const far = Math.hypot(dx, dy);
                 if (far < NEAR && box.width) {
-                    const soft = d => d / (box.width * 0.9 + Math.abs(d)) * 1.25;
+                    const soft = d => d / (box.width * 1.2 + Math.abs(d));
                     const share = Math.min(1, (NEAR - far) / 160);
                     goal = { x: REST.x + (soft(dx) - REST.x) * share, y: REST.y + (soft(dy) - REST.y) * share };
                 }
             }
             const way = Math.hypot(goal.x - glass.light.x, goal.y - glass.light.y);
             if (way < 0.004) continue;
-            const follow = 1 - Math.exp(-passed * 11);
+            const follow = 1 - Math.exp(-passed * 7);
             glass.light.x += (goal.x - glass.light.x) * follow;
             glass.light.y += (goal.y - glass.light.y) * follow;
             paint(glass);
@@ -93,41 +97,25 @@
 
     // A new blade. "place" is asked for again whenever the window changes its size.
     window.proteusGlass = () => {
-        const name = 'http://www.w3.org/2000/svg';
-        const svg = document.createElementNS(name, 'svg');
-        svg.setAttribute('viewBox', '8 -1 224 224');
-        svg.setAttribute('class', 'proteusGlass');
-        svg.setAttribute('aria-hidden', 'true');
-        const add = attributes => {
-            const path = document.createElementNS(name, 'path');
-            for (const [key, value] of Object.entries(attributes)) path.setAttribute(key, value);
-            svg.append(path);
-            return path;
-        };
-        const paths = facets.map(({ d }) => add({ d, 'stroke-linejoin': 'round' }));
-        const id = `proteusGather${++count}`;
-        const gather = document.createElementNS(name, 'radialGradient');
-        for (const [key, value] of Object.entries({ id, gradientUnits: 'userSpaceOnUse', r: 46 })) gather.setAttribute(key, value);
-        for (const [offset, opacity] of [[0, 0.62], [0.45, 0.2], [1, 0]]) {
-            const stop = document.createElementNS(name, 'stop');
-            stop.setAttribute('offset', offset);
-            stop.setAttribute('stop-color', '#eef5fc');
-            stop.setAttribute('stop-opacity', opacity);
-            gather.append(stop);
-        }
-        svg.prepend(gather);
-        add({ d: outline, fill: `url(#${id})` });
-        add({ d: seams, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.34, 'stroke-width': 1.4 });
-        add({ d: outline, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.88, 'stroke-width': 3, 'stroke-linejoin': 'round' });
-        const glass = { svg, paths, gather, light: { ...REST }, place: { x: 0, y: 0 } };
-        paint(glass);
+        const element = document.createElement('div');
+        element.className = 'proteusGlass';
+        element.setAttribute('aria-hidden', 'true');
+        element.innerHTML = '<canvas></canvas><svg viewBox="8 -1 224 224" fill="none" stroke="#fff" stroke-linejoin="round">'
+            + `<path d="${seams}" stroke-opacity="0.2" stroke-width="2"/><path d="${outline}" stroke-opacity="0.72" stroke-width="4"/></svg>`;
+        const canvas = element.firstElementChild;
+        canvas.style.cssText = `position:absolute;left:${50 - 50 * WIDE}%;top:${50 - 50 * WIDE}%;width:${100 * WIDE}%;height:${100 * WIDE}%`;
+        const glass = { element, pen: canvas.getContext('2d'), light: { ...REST }, place: { x: 0, y: 0 } };
         all.add(glass);
         new ResizeObserver((_, watcher) => {
-            if (!svg.isConnected) return watcher.disconnect();
-            const box = svg.getBoundingClientRect();
+            if (!element.isConnected) return watcher.disconnect();
+            const box = element.getBoundingClientRect();
             glass.place = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-        }).observe(svg);
-        return svg;
+            const size = Math.round(box.width * WIDE * Math.min(2, devicePixelRatio || 1));
+            if (size && canvas.width !== size) canvas.width = canvas.height = size;
+            paint(glass);
+        }).observe(element);
+        if (all.size === 1 && !sheet) load().catch(e => console.warn('proteusGlass:', e));
+        return element;
     };
 
     // The logo in the bar at the top. The picture of the web app stays below it and keeps the place.

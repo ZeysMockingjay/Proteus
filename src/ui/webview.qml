@@ -164,27 +164,89 @@ Window
       color: "#f1f4f8"
       font { family: "Geist"; weight: Font.Medium; letterSpacing: -0.022 * font.pixelSize }
       font.pixelSize: Math.max(30, Math.min(54, parent.width * 0.031))
-      y: parent.height / 2 + 74 + (splash.done ? -34 : shown ? 0 : 22)
+      y: parent.height / 2 + 74
       opacity: shown ? 1 : 0
-      Behavior on y { NumberAnimation { duration: splash.done ? 340 : 480; easing.type: splash.done ? Easing.InQuad : Easing.OutExpo } }
+      transform: Translate {
+        y: splash.done ? -34 : message.shown ? 0 : 22
+        Behavior on y { NumberAnimation { duration: splash.done ? 340 : 480; easing.type: splash.done ? Easing.InQuad : Easing.OutExpo } }
+      }
       Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
     }
 
-    // The message takes the place of the name below the logo
+    // The logo is drawn at once. As soon as the light is loaded, it takes the place of the blade.
+    // The message takes the place of the name below it.
     Item {
+      id: sign
       anchors.horizontalCenter: parent.horizontalCenter
-      y: (parent.height - logo.height) / 2 + (splash.done && splash.greeting ? -34 : 0)
+      y: (parent.height - height) / 2
       width: logo.width
-      height: logo.height * (splash.greeting ? 0.77 : 1)
-      clip: splash.greeting !== ""
-      Behavior on y { NumberAnimation { duration: 340; easing.type: Easing.InQuad } }
+      height: 206
+      // Moved like this, it doesn't run after a window that changes its size
+      transform: Translate {
+        y: splash.done && splash.greeting ? -34 : 0
+        Behavior on y { NumberAnimation { duration: 340; easing.type: Easing.InQuad } }
+      }
 
-      Image {
-        id: logo
-        height: 206
-        fillMode: Image.PreserveAspectFit
-        source: "image://proteus/logo"
-        sourceSize.height: 206 * Screen.devicePixelRatio
+      Item {
+        width: parent.width
+        height: 154
+        clip: true
+        opacity: 1 - light.power
+        Image {
+          id: logo
+          height: sign.height
+          fillMode: Image.PreserveAspectFit
+          source: "image://proteus/logo"
+          sourceSize.height: height * Screen.devicePixelRatio
+        }
+      }
+      Item {
+        y: 154
+        width: parent.width
+        height: sign.height - y
+        clip: true
+        visible: !splash.greeting
+        Image {
+          y: -parent.y
+          height: sign.height
+          fillMode: Image.PreserveAspectFit
+          source: logo.source
+          sourceSize: logo.sourceSize
+        }
+      }
+      ShaderEffect {
+        id: light
+        property real power: 0
+        property vector2d lean: Qt.vector2d(-0.9, -0.15)
+        property var sheet: Image {
+          asynchronous: true
+          source: splash.visible ? "qrc:/images/light" + (Screen.devicePixelRatio > 1.2 ? "@2x" : "") + ".jpg" : ""
+        }
+        // The middle of the blade
+        x: sign.width / 2 - width / 2
+        y: sign.height * 135 / 346 - height / 2
+        width: 288
+        height: 288
+        visible: power > 0
+        fragmentShader: "qrc:/shaders/bladelight.frag.qsb"
+      }
+    }
+    HoverHandler { id: splashPointer }
+    // The light comes from the left, and goes to the pointer
+    FrameAnimation {
+      property real seconds: 0
+      running: splash.visible && light.sheet.status === Image.Ready
+      onTriggered: {
+        const passed = Math.min(0.05, frameTime)
+        seconds += passed
+        light.power += (1 - light.power) * (1 - Math.exp(-passed * 4))
+        const soft = d => d / (0.6 + Math.abs(d))
+        const at = splashPointer.point.position
+        const goal = splashPointer.hovered
+          ? Qt.vector2d(soft((at.x - splash.width / 2) / 196), soft((at.y - sign.y - light.y - 144) / 196))
+          : Qt.vector2d(0.5 * Math.cos(seconds * 0.9), 0.35 * Math.sin(seconds * 0.7))
+        const follow = 1 - Math.exp(-passed * 3.2)
+        light.lean = Qt.vector2d(light.lean.x + (goal.x - light.lean.x) * follow, light.lean.y + (goal.y - light.lean.y) * follow)
       }
     }
 
@@ -446,6 +508,15 @@ Window
   onActiveChanged: redrawTimer.restart()
   onVisibilityChanged: redrawTimer.restart()
   onSceneGraphInitialized: redrawTimer.restart()
+  Connections
+  {
+    target: components.window
+    function onBackOnScreen()
+    {
+      web.reapplyTransparentBackground()
+      redrawTimer.restart()
+    }
+  }
   Timer
   {
     id: redrawTimer

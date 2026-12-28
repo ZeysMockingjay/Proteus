@@ -34,8 +34,9 @@
 .proteusWelcome.asks { pointer-events: auto; }
 .proteusWelcome.leaves { opacity: 0; }
 /* The same place and size as in the start picture, so that only the word below it changes */
-.proteusWelcome > img { position: absolute; left: 50%; top: 50%; height: 171.5px; margin: -108.4px 0 0 -85.75px; transition: transform 0.42s cubic-bezier(0.5, 0, 0.75, 0); }
-.proteusWelcome.leaves > img { transform: translateY(-34px); }
+.proteusWelcome > span { position: absolute; left: 50%; top: 50%; width: 238.2px; height: 206px; margin: -103px 0 0 -119.1px; transition: transform 0.42s cubic-bezier(0.5, 0, 0.75, 0); }
+.proteusWelcome > span > img { display: block; width: 100%; height: 100%; }
+.proteusWelcome.leaves > span { transform: translateY(-34px); }
 .proteusWelcome > :is(p, form) { position: absolute; left: 0; right: 0; top: calc(50% + 74px); width: auto; max-width: none; margin: 0; will-change: transform, opacity; }
 .proteusWelcome > p {
     padding: 0 24px 0.14em; font-size: clamp(30px, 3.1vw, 54px); font-weight: 500; letter-spacing: -0.022em; line-height: 1.15;
@@ -65,7 +66,7 @@
 @keyframes proteusFly { to { opacity: 0; transform: translateY(-84px) scale(0.99); } }
 @media (prefers-reduced-motion: reduce) {
     .proteusWelcome > :is(p, form), .proteusWelcome.leaves > :is(p, form) { animation-name: none; }
-    .proteusWelcome.leaves > img { transform: none; }
+    .proteusWelcome.leaves > span { transform: none; }
 }
 `;
 
@@ -77,16 +78,27 @@
         screen = document.createElement('div');
         screen.className = 'proteusWelcome';
         const image = new Image();
-        image.src = window.proteusSign;
+        image.src = 'data:image/svg+xml,' + encodeURIComponent(sign.replace('viewBox="-24 -33 288 288"', 'viewBox="-80 -24 400 346"').replace(/ (width|height)="512"/g, ''));
         image.alt = '';
-        screen.append(style, image);
+        const logo = document.createElement('span');
+        logo.append(image);
+        screen.append(style, logo);
         // Outside of the body, which the web app and its add-ons watch and change
         document.documentElement.append(screen);
         return screen;
     };
+    // The light of the login page. Preparing it takes a moment, so the message starts to move first.
+    let removeLight = null;
+    const lightUp = () => setTimeout(() => {
+        const logo = screen?.querySelector('span');
+        if (logo && !removeLight) removeLight = window.proteusFog(logo);
+    }, 120);
     const close = (after = 0) => {
         const old = screen;
         screen = null;
+        const remove = removeLight;
+        removeLight = null;
+        setTimeout(() => remove?.(), after);
         old?.classList.add('leaves');
         setTimeout(() => old?.remove(), after);
     };
@@ -99,6 +111,7 @@
         message.setAttribute('role', 'status');
         message.textContent = greeting(name);
         shown.append(message);
+        lightUp();
         setTimeout(() => close(460), HOLD);
     };
 
@@ -125,6 +138,7 @@
         shown.classList.add('asks');
         shown.append(form);
         field.focus();
+        lightUp();
         // The name of the account is a good first guess
         const user = await window.ApiClient?.getCurrentUser?.().catch(() => null);
         if (user?.Name && !field.value && form.isConnected) {
@@ -152,7 +166,6 @@
         }
     };
 
-    window.proteusSign = 'data:image/svg+xml,' + encodeURIComponent(sign);
     if (!/^https?:$/.test(location.protocol) || window.top !== window) return;
 
     if (isWanted() && !sessionStorage.getItem(GREETED) && settings().greetsAtStart && isSignedIn()) {

@@ -166,8 +166,9 @@ qt_add_qml_module(${MAIN_TARGET}
   NO_RESOURCE_TARGET_PATH
 )
 
-# The glass of the window bar and its buttons, and the round corners of the window
-set(BAR_SHADERS cornercut.vert cornercut.frag windowbar.frag windowblur.frag windowbutton.frag)
+# The light of the start screen, the glass of the window bar and its buttons, and the round corners
+# of the window
+set(BAR_SHADERS bladelight.frag cornercut.vert cornercut.frag windowbar.frag windowblur.frag windowbutton.frag)
 foreach(S ${BAR_SHADERS})
   list(APPEND BAR_SHADER_FILES ui/shaders/${S})
   list(APPEND BAR_SHADER_OUTPUTS ${S}.qsb)
@@ -241,6 +242,13 @@ endif()
 
 if(LINUX_DBUS)
   target_link_libraries(jmp_core Qt6::DBus Qt6::GuiPrivate)
+
+  # Keeps the sound output awake (SoundWaker.cpp)
+  pkg_check_modules(PULSE IMPORTED_TARGET libpulse)
+  if(PULSE_FOUND)
+    target_compile_definitions(jmp_core PRIVATE HAVE_PULSE)
+    target_link_libraries(jmp_core PkgConfig::PULSE)
+  endif()
 
   # The own window frame on GNOME (WindowFrame.cpp), and noticing fingers that are laid on the
   # touchpad (Scrolling.cpp)
