@@ -459,7 +459,7 @@
         { is: (o, callback) => !o.root && o.threshold === undefined && /^\d+px$/.test(o.rootMargin), can: e => typeof e.onVisible === 'function', load: e => e.onVisible(), ahead: 500, moving: 200 },
         // Posters and pictures of the add-on that builds the home page, and its rows
         { is: (o, callback) => o.rootMargin === '50%' && callback.includes('startLazyImageLoad') || callback.includes('handleLazyImageIntersection'), ahead: 300, moving: 200 },
-        { is: (o, callback) => callback.includes('sectionEnhancePending'), ahead: 120, moving: 350, isRow: true }
+        { is: (o, callback) => callback.includes('sectionEnhancePending'), ahead: 200, moving: 350, isRow: true }
     ];
     const TOGETHER = 6;         // pictures on their way while the page is quiet
     const PER_PICTURE = 6;      // that start with one picture of the window while it moves
@@ -491,10 +491,20 @@
             picture.addEventListener('error', () => done(), { once: true });
         });
     };
+    // Rows wait until the page has come to rest for good: they are the most work of all.
+    const REST = 5000;
+    let pageSince = 0, rowTimer = 0;
+    document.addEventListener('viewshow', () => { pageSince = performance.now(); });
     const loadNext = whenQuiet(() => {
-        for (const [target, { top, quiet }] of next) {
+        const pause = pageSince + REST - performance.now();
+        for (const [target, { quiet, isRow }] of next) {
             if (loading >= TOGETHER) return;
-            if (top - scrolled - innerHeight < quiet * innerHeight / 100) follow(target);
+            if (isRow && pause > 0) {
+                rowTimer ||= setTimeout(() => { rowTimer = 0; if (next.size) goAhead(); }, pause);
+                continue;
+            }
+            // (the rows above it may have come in since it was noticed)
+            if (target.getBoundingClientRect().top - innerHeight < quiet * innerHeight / 100) follow(target);
         }
     });
     // The nearest ones in the direction of the page. This runs right after a picture of the window,
@@ -507,8 +517,9 @@
         scrolled = scrollTop;
         // A row first has to ask the server what is in it, so it doesn't wait behind the posters
         const posters = [], rows = [];
-        for (const [target, { top, bottom, reach, isRow }] of next) {
-            const far = down ? top - scrollTop - innerHeight : scrollTop - bottom;
+        for (const [target, { reach, isRow }] of next) {
+            const { top, bottom } = target.getBoundingClientRect();
+            const far = down ? top - innerHeight : -bottom;
             if (far < reach * innerHeight / 100 && far > -innerHeight) (isRow ? rows : posters).push([far, target]);
         }
         const nearest = (list, count) => list.sort((a, b) => a[0] - b[0]).slice(0, count);
@@ -541,10 +552,9 @@
             this.#isAddOn = !kind.load && !kind.isRow;
             const { can = () => true, load = target => callback.call(this, [{ target, isIntersecting: true, intersectionRatio: 1 }], this) } = kind;
             this.#ahead = new NativeObserver(entries => {
-                const scrollTop = scrolled = document.scrollingElement.scrollTop;
-                for (const { target, isIntersecting, boundingClientRect: box } of entries) {
+                for (const { target, isIntersecting } of entries) {
                     if (!isIntersecting || !can(target)) next.delete(target);
-                    else next.set(target, { start: () => load(target), top: box.top + scrollTop, bottom: box.bottom + scrollTop, quiet: kind.ahead, reach: kind.moving, isRow: kind.isRow });
+                    else next.set(target, { start: () => load(target), quiet: kind.ahead, reach: kind.moving, isRow: kind.isRow });
                 }
                 if (next.size) goAhead();
             }, { rootMargin: `${kind.moving}% 50% ${Math.max(kind.ahead, kind.moving)}% 50%` });

@@ -20,8 +20,9 @@
     const Watcher = window.MutationObserver;
     const AT_ONCE = 1, BUNDLE = 200, QUIET = 300;
     // This one goes through the page with 70 questions each time, all about fields of the settings.
-    // Without a new field, there is nothing to find.
-    const ONLY = [[/\/JellyTweaks\//, 'input, select, textarea, .viewOrderList, .folderGroupList, .subtitleAppearanceSection']];
+    // Without a new field, there is nothing to find. The sleep timer only looks for the controls of a film.
+    const ONLY = [[/\/JellyTweaks\//, 'input, select, textarea, .viewOrderList, .folderGroupList, .subtitleAppearanceSection'],
+        [/\/Jellysleep_/, '.nowPlayingBar, .nowPlayingBarRight, .videoOsdBottom, .btnUserRating, .btnJellysleep']];
     const isAddOn = line => /https?:/.test(line) && !/\/web\/[^\s:?]+\.js/.test(line);
     window.MutationObserver = class MutationObserver extends Watcher {
         #callback = null;
@@ -32,6 +33,7 @@
         #seen = 0;
         #given = 0;
         #only = '';
+        #page = '';
 
         constructor(callback) {
             const from = (new Error().stack || '').split('\n')[2] || '';
@@ -60,7 +62,9 @@
         #take(records) {
             if (!this.#watchesAll) return this.#callback(records, this);
             const only = this.#only;
-            if (only && !records.some(r => [...r.addedNodes].some(e => e.nodeType === 1 && (e.matches(only) || e.querySelector(only))))) return;
+            const matters = e => e.nodeType === 1 && (e.matches(only) || e.firstElementChild && e.querySelector(only));
+            if (only && this.#page === location.hash && !records.some(r => [...r.addedNodes].some(matters) || [...r.removedNodes].some(matters))) return;
+            this.#page = location.hash;
             const now = performance.now();
             if (now - this.#seen > QUIET) this.#left = AT_ONCE;
             this.#seen = now;

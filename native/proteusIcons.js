@@ -111,6 +111,9 @@
             ['.videoOsdBottom #jeBookmarkBtn .material-icons', line('M17.5 12.5v7l-5.5-3.7-5.5 3.7V6A1.5 1.5 0 0 1 8 4.5h4M17.5 4v5M15 6.5h5'), 22],
             ['.videoOsdBottom #enhancedSettingsBtn .material-icons', icons.sliders[0], 22]
         ];
+        // Pages of the server have only their name in the bar at the top
+        const tab = '.MuiButton-root[id^="customTabButton_"]';
+        css += glyph(tab, icons.bookmark[0]).replaceAll('1em', '20px') + `${on} ${tab}::before { margin: 0 8px 0 -2px; }\n`;
         for (const [where, content, size] of own) {
             css += glyph(where, content).replaceAll('1em', `${size}px`);
             css += `${on} ${where} { font-size: 0 !important; min-width: ${size}px; min-height: ${size}px; }\n`;

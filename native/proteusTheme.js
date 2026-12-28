@@ -359,6 +359,7 @@ ${on} .listItem-border {
 ${on} .listItem-border:hover {
     background: var(--proteus-glass);
 }
+${on} .listItem-border > .listItem:hover { background: none; transform: none !important; }
 ${on} .userPreferencesPage .settingsContainer {
     margin-top: 24px;
 }
@@ -705,6 +706,8 @@ ${on} .mdl-slider.mdl-slider.mdl-slider::-webkit-slider-thumb {
 ${on} .cardScalable {
     position: relative;
 }
+/* Only as large as the row has room for: more was cut off at the top */
+${on} body:not(.is-scrolling) .card-hoverable.card-hoverable:hover { transform: scale(1.03); }
 ${on} .cardBox:not(.visualCardBox) > .cardScalable::before {
     content: "";
     position: absolute;
