@@ -1,5 +1,6 @@
 add_sources(PlayerComponent.cpp PlayerComponent.h)
 add_sources(AlbumArtProvider.cpp AlbumArtProvider.h)
+add_sources(MpvLibrary.cpp MpvLibrary.h)
 add_sources(MpvVideoItem.cpp MpvVideoItem.h)
 add_sources(SoundWaker.cpp SoundWaker.h)
 add_sources(OpenGLDetect.cpp OpenGLDetect.h)

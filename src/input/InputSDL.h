@@ -41,13 +41,14 @@ public:
 
 public slots:
   void run();
-  bool initialize();
   void close();
 
 signals:
   void receivedInput(const QString& source, const QString& keycode, InputBase::InputkeyState keyState);
 
 private:
+  bool initialize();
+  bool isClosing();
   void refreshJoystickList();
   QString nameForId(SDL_JoystickID id);
 
@@ -57,7 +58,7 @@ private:
   QHash<quint8, bool> m_axisState;
   QString m_lastHat;
 
-  // Lets close() end the pause between two looks
+  // Lets close() end the thread, also in the pause between two looks
   QMutex m_sleepMutex;
   QWaitCondition m_sleepCondition;
   bool m_closing = false;
@@ -78,9 +79,6 @@ public:
 private:
   InputSDLWorker* m_sdlworker;
   QThread* m_thread;
-  
-signals:
-  void run();
 };
 
 #endif /* _INPUT_SDL_ */

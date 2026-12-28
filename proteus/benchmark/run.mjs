@@ -223,13 +223,21 @@ const reopen = async () => {
 // is its place empty? Placeholders of rows that are not there yet count as well.
 const WATCH = `(() => {
     const POSTER = '.card, [data-proteus-soon], [class*="skeleton-card"], [class*="skeletonCard"]';
-    const isFilled = card => {
-        const picture = card.querySelector('img');
-        if (picture?.complete && picture.naturalWidth) return true;
-        const style = card.querySelector('.cardImageContainer')?.style;
-        return !!style && /url\\(/.test(style.backgroundImage + style.maskImage);
-    };
     const notes = new Map();
+    // An address is not a picture yet. The browser has each one only once, so this loads nothing twice.
+    const looksAt = new Map();
+    const look = card => {
+        const picture = card.querySelector('img');
+        if (picture?.complete && picture.naturalWidth) return fills(card);
+        const style = card.querySelector('.cardImageContainer')?.style;
+        const [, address] = /url\\("([^"]+)"\\)/.exec(style ? style.backgroundImage + style.maskImage : '') || [];
+        if (!address || looksAt.get(card)?.src === address) return;
+        const same = new Image();
+        looksAt.set(card, same);
+        same.src = address;
+        if (same.complete) fills(card);
+        else same.onload = () => fills(card);
+    };
     const leaves = (note, time) => {
         note.shown += time - note.since;
         note.empty += Math.max(0, Math.min(time, note.filled || time) - note.since);
@@ -240,7 +248,7 @@ const WATCH = `(() => {
             const note = notes.get(target);
             if (!isIntersecting) { if (note.since) leaves(note, time); continue; }
             note.since ||= time;
-            if (!note.filled && isFilled(target)) note.filled = time;
+            if (!note.filled) look(target);
         }
     });
     const add = root => {
@@ -252,23 +260,24 @@ const WATCH = `(() => {
         }
     };
     const fills = element => {
-        const note = notes.get(element.closest?.('.card'));
+        const note = notes.get(element.closest('.card'));
         if (note) note.filled ||= performance.now();
     };
-    document.addEventListener('load', e => { if (e.target.localName === 'img') fills(e.target); }, true);
+    document.addEventListener('load', e => { if (e.target.localName === 'img' && e.target.closest('.card')) fills(e.target); }, true);
     new MutationObserver(records => {
         for (const { type, target, addedNodes } of records) {
             if (type === 'childList') addedNodes.forEach(add);
-            else if (target.classList.contains('cardImageContainer') && /url\\(/.test(target.style.backgroundImage + target.style.maskImage)) fills(target);
+            else if (target.classList.contains('cardImageContainer') && target.closest('.card')) look(target.closest('.card'));
         }
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
     add(document.body);
-    window.begin = () => { for (const n of notes.values()) { n.shown = n.empty = 0; if (n.since) n.since = performance.now(); } };
+    window.begin = () => { window.result = null; for (const n of notes.values()) { n.shown = n.empty = 0; if (n.since) n.since = performance.now(); } };
     window.end = () => {
+        if (window.result) return window.result;
         const seen = [...notes.values()], sum = part => seen.reduce((all, note) => all + note[part], 0);
         for (const note of seen) if (note.since) leaves(note, performance.now());
         const count = seen.filter(note => note.shown).length;
-        return JSON.stringify([100 * sum('empty') / sum('shown'), sum('empty') / count, count]);
+        return window.result = JSON.stringify([100 * sum('empty') / sum('shown'), sum('empty') / count, count]);
     };
 })()`;
 const posters = async (name, round) => {
@@ -281,7 +290,10 @@ const posters = async (name, round) => {
         await new Promise(r => finger.stdout.once('data', r));
         await evaluate('begin()');
         await wait(2500);
-        const result = JSON.parse(await evaluate('end()'));
+        // A busy page may take longer to answer than evaluate() waits
+        let answer;
+        for (let i = 0; i < 100 && !(answer = await evaluate('end()')); i++) await wait(100);
+        const result = JSON.parse(answer);
         await wait(1000);
         return result;
     };

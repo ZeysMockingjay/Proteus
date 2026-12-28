@@ -146,7 +146,7 @@ Window
       function onFrameSwapped() { message.shown = true }
     }
     Timer {
-      interval: 900
+      interval: 750
       running: message.shown
       onTriggered: {
         splash.isRead = true
@@ -631,25 +631,47 @@ Window
     onPressed: if (edges) mainWindow.startSystemResize(edges)
   }
 
-  MpvVideoItem
+  // The page doesn't need the player yet, so it is loaded while the page waits for the first answer
+  // of the server (see WebEngineView.onLoadingChanged). Until then the main thread has more to do.
+  Loader
   {
-    id: video
-    objectName: "video"
-    enabled: true
-    // It has to be there once, to get ready
-    visible: mainWindow.showsFilm || !splash.done
-
+    id: videoPlace
+    active: false
     width: page.width
     height: page.height
     anchors.left: page.left
     anchors.right: page.right
     anchors.top: page.top
+    onLoaded: components.player.videoIsThere()
 
-    Component.onCompleted: {
-      console.log("MpvVideoItem size:", width, "x", height, "visible:", visible)
+    sourceComponent: MpvVideoItem
+    {
+      id: video
+      property bool isReady: false
+      objectName: "video"
+      enabled: true
+      // It has to be there once, to get ready
+      visible: mainWindow.showsFilm || !isReady
+      onReady: isReady = true
+
+      Component.onCompleted: {
+        console.log("MpvVideoItem size:", width, "x", height, "visible:", visible)
+      }
+      onWidthChanged: console.log("MpvVideoItem width changed:", width)
+      onHeightChanged: console.log("MpvVideoItem height changed:", height)
     }
-    onWidthChanged: console.log("MpvVideoItem width changed:", width)
-    onHeightChanged: console.log("MpvVideoItem height changed:", height)
+
+    Connections
+    {
+      target: components.player
+      function onLibraryLoaded() { videoPlace.active = true }
+    }
+    Timer
+    {
+      interval: 2500
+      running: true
+      onTriggered: components.player.loadLibrary()
+    }
   }
 
   WebEngineView
@@ -741,10 +763,13 @@ Window
       if (loadingInfo.status == WebEngineView.LoadStartedStatus)
       {
         console.log("WebEngineLoadRequest starting: " + loadingInfo.url);
+        if (/^http/.test(loadingInfo.url))
+          components.player.loadLibrary()
       }
       else if (loadingInfo.status == WebEngineView.LoadSucceededStatus)
       {
         console.log("WebEngineLoadRequest success: " + loadingInfo.url);
+        components.player.loadLibrary()
         Qt.callLater(reapplyTransparentBackground);
       }
       else if (loadingInfo.status == WebEngineView.LoadFailedStatus)

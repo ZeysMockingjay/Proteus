@@ -33,6 +33,7 @@ modules:
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
       - -DUSE_STATIC_MPVQT=OFF
+      - -DMPV_IN_BACKGROUND=ON
     # A failing test stops the build, so a broken version is never installed.
     run-tests: true
     test-rule: ''
@@ -70,6 +71,9 @@ modules:
               url-template: https://download.kde.org/stable/mpvqt/mpvqt-$version.tar.xz
           - type: patch
             path: mpvqt-no-scripts.patch
+          # Its functions of libmpv come from Proteus, see src/player/MpvLibrary.h
+          - type: patch
+            path: mpvqt-not-linked.patch
         modules:
           - name: libmpv
             buildsystem: meson

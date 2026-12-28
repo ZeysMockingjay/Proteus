@@ -16,13 +16,6 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 bool InputSDLWorker::initialize()
 {
-  // close if it was previously inited
-  close();
-  {
-    QMutexLocker lock(&m_sleepMutex);
-    m_closing = false;
-  }
-
   // init SDL
   if (SDL_Init(SDL_INIT_JOYSTICK) < 0)
   {
@@ -41,22 +34,17 @@ bool InputSDLWorker::initialize()
 //////////////////////////////////////////////////////////////////////////////////////////////////
 void InputSDLWorker::close()
 {
-  if (SDL_WasInit(SDL_INIT_JOYSTICK))
-  {
-    qInfo() << "SDL is closing.";
+  // Called from another thread, maybe even before this one has started
+  QMutexLocker lock(&m_sleepMutex);
+  m_closing = true;
+  m_sleepCondition.wakeAll();
+}
 
-    // we need to close all the openned joysticks here and then exit the thread
-    for (int joyid = 0; joyid < m_joysticks.size(); joyid++)
-      SDL_JoystickClose(m_joysticks[joyid]);
-
-    SDL_Event event;
-    event.type = SDL_QUIT;
-    SDL_PushEvent(&event);
-
-    QMutexLocker lock(&m_sleepMutex);
-    m_closing = true;
-    m_sleepCondition.wakeAll();
-  }
+///////////////////////////////////////////////////////////////////////////////////////////////////
+bool InputSDLWorker::isClosing()
+{
+  QMutexLocker lock(&m_sleepMutex);
+  return m_closing;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -71,9 +59,13 @@ QString InputSDLWorker::nameForId(SDL_JoystickID id)
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void InputSDLWorker::run()
 {
-  QElapsedTimer polltimer;
+  if (isClosing() || !initialize())
+    return;
 
-  while (true)
+  QElapsedTimer polltimer;
+  bool isDone = false;
+
+  while (!isDone && !isClosing())
   {
     SDL_Event event;
 
@@ -85,8 +77,7 @@ void InputSDLWorker::run()
       switch (event.type)
       {
         case SDL_QUIT:
-          SDL_Quit();
-          return;
+          isDone = true;
           break;
 
         case SDL_JOYBUTTONDOWN:
@@ -192,13 +183,19 @@ void InputSDLWorker::run()
 
     // make the poll time fixed
     const qint64 pause = (m_joysticks.isEmpty() ? SDL_IDLE_POLL_TIME : SDL_POLL_TIME) - polltimer.elapsed();
-    if (pause > 0)
+    if (pause > 0 && !isDone)
     {
       QMutexLocker lock(&m_sleepMutex);
       if (!m_closing)
         m_sleepCondition.wait(&m_sleepMutex, static_cast<unsigned long>(pause));
     }
   }
+
+  qInfo() << "SDL is closing.";
+  for (SDL_Joystick* joystick : std::as_const(m_joysticks))
+    SDL_JoystickClose(joystick);
+  m_joysticks.clear();
+  SDL_Quit();
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -242,7 +239,6 @@ InputSDL::InputSDL(QObject* parent) : InputBase(parent)
   m_sdlworker = new InputSDLWorker(nullptr);
   m_sdlworker->moveToThread(m_thread);
 
-  connect(this, &InputSDL::run, m_sdlworker, &InputSDLWorker::run);
   connect(m_sdlworker, &InputSDLWorker::receivedInput, this, &InputBase::receivedInput);
   m_thread->start();
 }
@@ -262,14 +258,9 @@ InputSDL::~InputSDL()
 //////////////////////////////////////////////////////////////////////////////////////////////////
 bool InputSDL::initInput()
 {
-  bool retValue;
-  QMetaObject::invokeMethod(m_sdlworker, "initialize", Qt::BlockingQueuedConnection,
-                            Q_RETURN_ARG(bool, retValue));
-
-  if (retValue)
-    emit run();
-
-  return retValue;
+  // Looking for controllers takes a while, and nobody has to wait for it
+  QMetaObject::invokeMethod(m_sdlworker, "run", Qt::QueuedConnection);
+  return true;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////

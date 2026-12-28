@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <QThreadPool>
 #include <QDebug>
 #include "display/DisplayComponent.h"
 #include "settings/SettingsComponent.h"
@@ -13,6 +14,7 @@
 #include "ComponentManager.h"
 #include "settings/SettingsSection.h"
 
+#include "MpvLibrary.h"
 #include "MpvVideoItem.h"
 #include "AlbumArtProvider.h"
 #include "input/InputComponent.h"
@@ -20,6 +22,7 @@
 
 #include <math.h>
 #include <string.h>
+#include <utility>
 #include <shared/Paths.h>
 #include <QRegularExpression>
 
@@ -244,6 +247,9 @@ void PlayerComponent::initializeMpv()
 
   connect(this, &PlayerComponent::onMpvEvents, this, &PlayerComponent::handleMpvEvents, Qt::QueuedConnection);
   emit onMpvEvents();
+
+  for (const auto& work : std::exchange(m_later, {}))
+    work();
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -303,8 +309,37 @@ void PlayerComponent::setWindow(QQuickWindow* window)
   // MpvQt sets vo=libmpv in MpvVideoItem constructor
   // Don't set it here since m_mpv may be null (MpvQt not ready yet)
 
-  if (vo == "libmpv")
-    setQtQuickWindow(window);
+  m_usesVideoItem = vo == "libmpv";
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::loadLibrary()
+{
+  if (m_libraryAsked)
+    return;
+  m_libraryAsked = true;
+  QThreadPool::globalInstance()->start([this]
+  {
+    MpvLibrary::load();
+    QMetaObject::invokeMethod(this, &PlayerComponent::libraryLoaded, Qt::QueuedConnection);
+  });
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::videoIsThere()
+{
+  if (m_window && m_usesVideoItem)
+    setQtQuickWindow(m_window);
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+bool PlayerComponent::isLater(std::function<void()> work)
+{
+  if (m_mpv)
+    return false;
+  m_later.push_back(std::move(work));
+  loadLibrary();
+  return true;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -347,10 +382,8 @@ void PlayerComponent::prepare(const QString& url, const QVariant& startMilliseco
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::queueMedia(const QString& url, const QVariantMap& options, const QVariantMap &metadata, const QVariant& audioStream, const QVariant& subtitleStream)
 {
-  if (!m_mpv) {
-    qWarning() << "PlayerComponent::queueMedia: mpv not initialized yet";
+  if (isLater([=, this] { queueMedia(url, options, metadata, audioStream, subtitleStream); }))
     return;
-  }
 
   InputComponent::Get().cancelAutoRepeat();
   m_stopTimer.stop();
@@ -470,7 +503,7 @@ bool PlayerComponent::switchDisplayFrameRate()
 void PlayerComponent::onRestoreDisplay()
 {
   // If the player will in fact start another file (or is playing one), don't restore.
-  if (m_mpv->getProperty( "idle-active").toBool())
+  if (m_mpv && m_mpv->getProperty( "idle-active").toBool())
     DisplayComponent::Get().restorePreviousVideoMode();
 }
 
@@ -830,10 +863,8 @@ void PlayerComponent::setVideoOnlyMode(bool enable)
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::play()
 {
-  if (!m_mpv) {
-    qWarning() << "PlayerComponent::play: mpv not initialized yet";
+  if (isLater([this] { play(); }))
     return;
-  }
   auto start = [this] { m_mpv->command(QStringList() << "set" << "pause" << "no"); };
   // After a long pause, the picture waits for the sound instead of starting without it
   if (m_state == State::paused && m_pausedSince.isValid() && m_pausedSince.elapsed() > 4000)
@@ -920,10 +951,8 @@ void PlayerComponent::notifyVolumeChange(double volume)
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::stop()
 {
-  if (!m_mpv) {
-    qWarning() << "PlayerComponent::stop: mpv not initialized yet";
+  if (isLater([this] { stop(); }))
     return;
-  }
   QStringList args("stop");
   m_mpv->command( args);
 }
@@ -942,10 +971,8 @@ void PlayerComponent::clearQueue()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::pause()
 {
-  if (!m_mpv) {
-    qWarning() << "PlayerComponent::pause: mpv not initialized yet";
+  if (isLater([this] { pause(); }))
     return;
-  }
   m_sound.forget();
   QStringList args = (QStringList() << "set" << "pause" << "yes");
   m_mpv->command( args);
@@ -954,10 +981,8 @@ void PlayerComponent::pause()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::seekTo(qint64 ms)
 {
-  if (!m_mpv) {
-    qWarning() << "PlayerComponent::seekTo: mpv not initialized yet";
+  if (isLater([=, this] { seekTo(ms); }))
     return;
-  }
   double timeSecs = ms / 1000.0;
   QStringList args = (QStringList() << "seek" << QString::number(timeSecs) << "absolute+exact");
   m_mpv->command( args);
@@ -976,20 +1001,16 @@ QVariant PlayerComponent::getAudioDeviceList()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::setAudioDevice(const QString& name)
 {
-  if (!m_mpv) {
-    qWarning() << "PlayerComponent::setAudioDevice: mpv not initialized yet";
+  if (isLater([=, this] { setAudioDevice(name); }))
     return;
-  }
   m_mpv->setProperty( "audio-device", name);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::setVolume(int volume)
 {
-  if (!m_mpv) {
-    qWarning() << "PlayerComponent::setVolume: mpv not initialized yet";
+  if (isLater([=, this] { setVolume(volume); }))
     return;
-  }
   // Will fail if no audio output opened (i.e. no file playing)
   m_mpv->setProperty( "volume", volume);
 }
@@ -1010,10 +1031,8 @@ int PlayerComponent::volume()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::setMuted(bool muted)
 {
-  if (!m_mpv) {
-    qWarning() << "PlayerComponent::setMuted: mpv not initialized yet";
+  if (isLater([=, this] { setMuted(muted); }))
     return;
-  }
   // Will fail if no audio output opened (i.e. no file playing)
   m_mpv->setProperty( "mute", muted);
 }
@@ -1223,26 +1242,23 @@ void PlayerComponent::setAudioDelay(qint64 milliseconds)
     audioDelaySetting = "audio_delay.50hz";
 
   double fixedDelay = SettingsComponent::Get().value(SETTINGS_SECTION_VIDEO, audioDelaySetting).toFloat();
-  m_mpv->setProperty( "audio-delay", (fixedDelay + m_playbackAudioDelay) / 1000.0);
+  if (m_mpv)
+    m_mpv->setProperty( "audio-delay", (fixedDelay + m_playbackAudioDelay) / 1000.0);
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::setSubtitleDelay(qint64 milliseconds)
 {
-  if (!m_mpv) {
-    qWarning() << "PlayerComponent::setSubtitleDelay: mpv not initialized yet";
+  if (isLater([=, this] { setSubtitleDelay(milliseconds); }))
     return;
-  }
   m_mpv->setProperty( "sub-delay", milliseconds / 1000.0);
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::setPlaybackRate(int rate)
 {
-  if (!m_mpv) {
-    qWarning() << "PlayerComponent::setPlaybackRate: mpv not initialized yet";
+  if (isLater([=, this] { setPlaybackRate(rate); }))
     return;
-  }
   double speed = rate / 1000.0;
   m_mpv->setProperty( "speed", speed);
   emit playbackRateChanged(speed);
@@ -1683,6 +1699,8 @@ void PlayerComponent::updateConfiguration()
 /////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::userCommand(QString command)
 {
+  if (!m_mpv)
+    return;
   QByteArray cmdUtf8 = command.toUtf8();
   mpv_command_string(m_mpv->mpv(), cmdUtf8.data());
 }
@@ -1731,7 +1749,7 @@ QString PlayerComponent::videoInformation() const
   QTextStream info(&infoStr);
 
   // check if video is playing
-  if (m_mpv->getProperty( "idle-active").toBool())
+  if (!m_mpv || m_mpv->getProperty( "idle-active").toBool())
     return "";
 
   info << "File:\n";

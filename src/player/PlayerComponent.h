@@ -11,6 +11,7 @@
 #include <QTextStream>
 
 #include <functional>
+#include <vector>
 
 #include "ComponentManager.h"
 #include "QtHelper.h"
@@ -43,6 +44,12 @@ public:
   // shown or heard. If load() gets the same address afterwards, it starts without the wait.
   // An empty address drops the film again.
   Q_INVOKABLE void prepare(const QString& url, const QVariant& startMilliseconds);
+
+  // The player is not needed for the first picture of the window, but takes a while to load. So the
+  // window asks for it a little later: loadLibrary() -> libraryLoaded() -> it makes the video item
+  // -> videoIsThere()
+  Q_INVOKABLE void loadLibrary();
+  Q_INVOKABLE void videoIsThere();
 
   // Append a media item to the internal playlist. If nothing is played yet, the
   // newly appended item will start playing immediately.
@@ -188,6 +195,8 @@ private Q_SLOTS:
   void updateAudioDevice();
 
 Q_SIGNALS:
+  void libraryLoaded();
+
   // The following signals correspond to the State enum above.
   void playing();                 // playback is progressing (audio playing, pictures are moving)
   void buffering(float percent);  // temporary state during "playing", or during media loading
@@ -267,6 +276,12 @@ private:
   void reselectStream(const QVariant &streamSelection, MediaType target);
 
   MpvController* m_mpv = nullptr;
+
+  // What was asked for before the player was there
+  bool isLater(std::function<void()> work);
+  std::vector<std::function<void()>> m_later;
+  bool m_libraryAsked = false;
+  bool m_usesVideoItem = false;
 
   State m_state;
   bool m_paused;

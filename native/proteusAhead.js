@@ -2,7 +2,7 @@
 //
 // The page of a film asks for the same film up to five times, and once more when it is played.
 // Many servers answer only six questions at a time, so these copies hold up everything else.
-// Here, questions for the same film share one answer. It is thrown away after a short time, and
+// Here, questions for the same film share one answer. It is thrown away after half a minute, and
 // as soon as anything changes on the server or is changed here.
 //
 // Then there is what always comes next: the film under the pointer, the parts of the web app
@@ -18,14 +18,15 @@
         [new RegExp(`/Users/${ID}/Items/${ID}$`, 'i'), 30000],
         [new RegExp(`/Users/${ID}/Items/${ID}/Intros$`, 'i'), 60000]
     ];
-    // These change nothing about a film
-    const HARMLESS = /\/(PlaybackInfo|Capabilities(\/Full)?|tag-data\/[^/]*|Log|ClientLog\/Document)$/i;
+    // These change nothing about a film, or not before it is over
+    const HARMLESS = /\/(PlaybackInfo|Sessions\/Playing(\/Progress|\/Ping)?|Capabilities(\/Full)?|tag-data\/[^/]*|Log|ClientLog\/Document)$/i;
     const MOST = 60;
     const answers = new Map();
     const pathOf = url => String(url).split(/[?#]/)[0];
     const forget = () => {
         answers.clear();
         lists.clear();
+        question = null;
         window.proteusMenus?.();
     };
 
@@ -88,7 +89,65 @@
             forget();
             this.addEventListener('loadend', forget, { once: true });
         }
+        questions.delete(this);
+        if (/^POST$/i.test(method) && QUESTION.test(pathOf(url))) questions.set(this, String(url));
         return open.apply(this, arguments);
+    };
+
+    // Before a film, the web app asks the server how to play it, and waits for the answer. Proteus asks
+    // the same while the page of the film is open. The answer is used once, and only for exactly the same
+    // question: the same film, place, sound, subtitles and settings.
+    const QUESTION = new RegExp(`/Items/${ID}/PlaybackInfo$`, 'i');
+    const QUESTION_NOTE = 'proteusQuestion', QUESTION_AGE = 120000;
+    const questions = new WeakMap();    // request -> address
+    let question = null;                // { url, body, at, answer, text }
+    let missed = 0;                     // Answers for a question that was not asked
+    // A film without subtitles, for example, has fewer entries, or empty ones
+    const isSame = (one, other) => {
+        const a = JSON.parse(one), b = JSON.parse(other);
+        return Object.keys({ ...a, ...b }).every(k => JSON.stringify(a[k] || null) === JSON.stringify(b[k] || null) || a[k] === b[k]);
+    };
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function(body) {
+        const url = questions.get(this);
+        if (!url || typeof body !== 'string') return send.apply(this, arguments);
+        questions.delete(this);
+        const ready = question;
+        question = null;
+        // What stays the same from film to film
+        const note = JSON.stringify([url, body]);
+        if (localStorage.getItem(QUESTION_NOTE) !== note) quietly(() => localStorage.setItem(QUESTION_NOTE, note));
+        if (!ready) return send.apply(this, arguments);
+        if (ready.url !== url || !isSame(ready.body, body) || performance.now() - ready.at > QUESTION_AGE) {
+            missed++;
+            return send.apply(this, arguments);
+        }
+        missed = 0;
+        const use = text => {
+            if (this.readyState !== 1) return;      // Not wanted any more
+            if (!text) return send.call(this, body);
+            const answer = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+            this.addEventListener('loadend', () => URL.revokeObjectURL(answer), { once: true });
+            open.call(this, 'GET', answer);
+            send.call(this);
+        };
+        if (ready.text) use(ready.text);
+        else ready.answer.then(use);
+    };
+    const askQuestion = (id, ticks) => {
+        const page = document.querySelector('.itemDetailPage:not(.hide)');
+        const chosen = name => page?.querySelector(`select.${name}`)?.value || undefined;
+        const [url, last] = JSON.parse(localStorage.getItem(QUESTION_NOTE)) || [];
+        if (!last || missed > 2 || !url.startsWith(client().serverAddress()) || !chosen('selectSource')) return;
+        const body = JSON.stringify({
+            ...JSON.parse(last), UserId: client().getCurrentUserId(), StartTimeTicks: ticks,
+            AudioStreamIndex: chosen('selectAudio'), SubtitleStreamIndex: chosen('selectSubtitles'), MediaSourceId: chosen('selectSource')
+        });
+        const next = { url: url.replace(new RegExp(`${ID}(?=/PlaybackInfo$)`, 'i'), id), body, at: performance.now(), text: '' };
+        if (question?.url === next.url && question.body === body && next.at - question.at < QUESTION_AGE / 2) return;
+        question = next;
+        next.answer = client().fetch({ type: 'POST', url: next.url, data: body, contentType: 'application/json' })
+            .then(r => r.ok ? r.text() : '').catch(() => '').then(text => next.text = text);
     };
 
     // The server says when something was changed elsewhere
@@ -98,8 +157,6 @@
             this.addEventListener('message', e => {
                 if (typeof e.data === 'string' && /"MessageType":\s*"(UserDataChanged|LibraryChanged|RefreshProgress|UserUpdated)"/.test(e.data)) forget();
             });
-            // (behind some servers it never opens)
-            this.addEventListener('open', () => this.addEventListener('close', forget));
         }
     };
 
@@ -183,13 +240,16 @@
     let wrong = 0;
     let prepared = null;
     let preparedAt = 0;
+    let named = {};     // The last answer to the question below
     const addressOf = async item => {
         let source = item?.MediaSources?.[0];
         if (!source || item.MediaType !== 'Video' || item.LocationType === 'Virtual' || source.IsRemote || source.Protocol !== 'File' || !source.Container) return null;
         if (!/^mkv$/i.test(source.Container)) {
             // Such as MP4: the server names them differently when they are played
             const profile = await quietly(() => window.NativeShell.AppHost.getDeviceProfile(item));
-            const info = profile && await quietly(() => client().getPlaybackInfo(item.Id, { UserId: client().getCurrentUserId(), StartTimeTicks: 0, IsPlayback: false, MaxStreamingBitrate: 1e9, AutoOpenLiveStream: false }, profile));
+            if (named.id !== source.Id || named.tag !== source.ETag) named = { id: source.Id, tag: source.ETag, info: profile && quietly(() => client().getPlaybackInfo(item.Id, { UserId: client().getCurrentUserId(), StartTimeTicks: 0, IsPlayback: false, MaxStreamingBitrate: 1e9, AutoOpenLiveStream: false }, profile)) };
+            const info = await named.info;
+            if (!info) named = {};
             source = info?.MediaSources?.find(s => s.Id === source.Id);
             if (!source?.Container) return null;
         }
@@ -200,8 +260,11 @@
     const prepare = async (id, fromStart) => {
         const item = await film(id);
         const url = await addressOf(item);
-        const at = fromStart ? 0 : (item?.UserData?.PlaybackPositionTicks || 0) / 10000;
-        if (!url || wrong > 2 || prepared === url && preparedAt === at || !location.hash.includes(id)) return;
+        const ticks = fromStart ? 0 : item?.UserData?.PlaybackPositionTicks || 0;
+        const at = ticks / 10000;
+        if (!url || !location.hash.includes(id)) return;
+        quietly(() => askQuestion(id, ticks));
+        if (wrong > 2 || prepared === url && preparedAt === at) return;
         prepared = url;
         preparedAt = at;
         window.api?.player?.prepare?.(url, at);

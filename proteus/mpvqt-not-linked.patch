@@ -1,0 +1,14 @@
+--- a/src/CMakeLists.txt	2026-12-28 13:31:08.760983755 +0100
++++ b/src/CMakeLists.txt	2026-12-28 13:31:08.786549097 +0100
+@@ -42,8 +42,10 @@
+ target_link_libraries(MpvQt
+     PUBLIC
+         Qt6::Quick
+-        Libmpv::Libmpv
++    PRIVATE
++        $<COMPILE_ONLY:Libmpv::Libmpv>
+ )
++target_link_options(MpvQt PRIVATE -Wl,-z,undefs)
+ 
+ ecm_generate_headers(MpvQt_HEADERS
+     HEADER_NAMES MpvAbstractItem

@@ -24,7 +24,9 @@ speed, seconds = float(sys.argv[1]), float(sys.argv[2])
 session = call('/org/gnome/Mutter/RemoteDesktop', NAME, 'CreateSession')[0]
 do = lambda method, kind=None, *values: call(session, NAME + '.Session', method, kind, *values)
 do('Start')
+time.sleep(0.3)     # The first movement gets lost otherwise
 do('NotifyPointerMotionRelative', '(dd)', -5000.0, -5000.0)
+time.sleep(0.05)
 do('NotifyPointerMotionRelative', '(dd)', 960.0, 640.0)
 time.sleep(0.4)
 print('starts', flush=True)

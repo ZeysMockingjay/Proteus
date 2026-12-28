@@ -216,6 +216,14 @@ else()
   set(MPVQT_TARGET MpvQt::MpvQt)
 endif()
 
+# See player/MpvLibrary.h
+option(MPV_IN_BACKGROUND "Load libmpv after the window has opened. Needs an MpvQt that isn't linked to it" OFF)
+if(MPV_IN_BACKGROUND)
+  target_compile_definitions(jmp_core PUBLIC MPV_IN_BACKGROUND)
+  target_link_libraries(jmp_core ${CMAKE_DL_LIBS})
+  set(MPV_LIBRARY)
+endif()
+
 # Link core library with all dependencies
 target_link_libraries(jmp_core
   shared
