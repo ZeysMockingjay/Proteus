@@ -81,26 +81,40 @@
         picture.src = address;
     };
     const isThere = e => {
-        if (!inSight || !e.target.closest?.('.card')) return;
+        if (!inSight || !e.target.closest?.('.card') || e.target.closest('[data-proteus-soon]')) return;
         inSight--;
         bringNext();
     };
     for (const name of ['load', 'error']) document.addEventListener(name, isThere, true);
     addEventListener('hashchange', () => { wanted = []; inSight = 0; });
 
-    // The posters of a list have the same address but for the film. The shapes are kept for the next
-    // start, see proteusAhead.js.
+    // The posters of a list have the same address but for the film. A few have a height of their own,
+    // so the one that most of them have counts. It is kept for the next start, see proteusAhead.js.
     const SHAPES = 'proteusShapes';
-    let shape = null;
+    let shape = null, widthOfAll = '';
+    const seenShapes = new Map();
+    const others = new Map();   // film -> its shape, if it is not the usual one
     const learn = address => {
         const parts = /^(.*\/Items\/)[0-9a-f-]+(\/Images\/(\w+)\?.*\btag=)[0-9a-f]+(.*)$/i.exec(address);
-        if (!parts || shape?.[2] === parts[2]) return;
+        if (!parts) return;
+        const film = address.slice(parts[1].length, address.indexOf('/', parts[1].length));
+        if (parts[2] === shape?.[2]) others.delete(film);
+        else others.set(film, parts[2]);
+        const width = parts[2].replace(/fillHeight=\d+/, '');
+        if (width !== widthOfAll) {
+            widthOfAll = width;
+            seenShapes.clear();
+            others.clear();
+        }
+        const count = (seenShapes.get(parts[2]) || 0) + 1;
+        seenShapes.set(parts[2], count);
+        if (shape?.[2] === parts[2] || count < (seenShapes.get(shape?.[2]) || 0)) return;
         shape = parts;
         if (parts[3] === 'Primary') localStorage.setItem(SHAPES, parts[2]);
     };
     const addressOf = item => {
         const tag = shape && item.ImageTags?.[shape[3]];
-        return tag && shape[1] + item.Id + shape[2] + tag + shape[4];
+        return tag && shape[1] + item.Id + (others.get(item.Id) || shape[2]) + tag + shape[4];
     };
 
     // ---- Posters, bit by bit ----
@@ -170,7 +184,9 @@
             if (isIntersecting && waiting.has(target)) {
                 if (!target.dataset.proteusSoon) giveSize(target.parentNode);
                 near.add(target);
-                if (box.top < innerHeight && box.bottom > 0) seen.set(target);
+                const isSeen = box.top < innerHeight && box.bottom > 0;
+                if (isSeen) seen.set(target);
+                if (isSeen || kept.get(addresses.get(target))?.complete) sketch(target);
             } else {
                 near.delete(target);
             }
@@ -203,6 +219,32 @@
             place.style.height = `${height}px`;
             place.style.contain = 'strict';
         }
+    };
+    // The picture of a poster stands there before the poster itself is built
+    const addresses = new WeakMap();    // place -> address of its picture
+    let outline = null;                   // of a finished poster, without what is in it
+    let framed = null;                  // the list it is from
+    const sketch = place => {
+        const address = addresses.get(place), box = place.firstElementChild, parent = place.parentNode;
+        if (!address || place.dataset.proteusSoon !== 'sized' || !box || box.firstElementChild) return;
+        if (framed !== parent) {
+            const model = [...parent.children].find(e => !('proteusSoon' in e.dataset))?.querySelector('.cardScalable');
+            const [padder, content, holder] = ['.cardPadder', '.cardContent', '.cardImageContainer'].map(part => model?.querySelector(part));
+            if (!padder || !holder) return;
+            outline = model.cloneNode();
+            const inner = holder.cloneNode();
+            const outer = content?.contains(holder) ? content.cloneNode() : inner;
+            if (outer !== inner) outer.append(inner);
+            outline.append(padder.cloneNode(true), outer);
+            outline.boxClass = model.closest('.cardBox').className;
+            framed = parent;
+        }
+        const own = outline.cloneNode(true), picture = new Image();
+        picture.style.cssText = 'position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;';
+        picture.src = address;
+        own.querySelector('.cardImageContainer').append(picture);
+        box.className = outline.boxClass;
+        box.append(own);
     };
     // Choosing several films puts a box to tick into each poster, also into the places
     const handOver = ({ place, parent }, id) => {
@@ -280,8 +322,14 @@
                     held.current = { place, parent: place.parentNode };
                     if (!place.dataset.proteusSoon) giveSize(place.parentNode);
                     waiting.set(place, () => setReady(true));
-                    later.push(props.item);
-                    if (later.length === 1) queueMicrotask(() => { bring(later.map(addressOf)); later = []; });
+                    const address = addressOf(props.item);
+                    if (address) addresses.set(place, address);
+                    later.push(place);
+                    if (later.length === 1) queueMicrotask(() => {
+                        for (const place of later.slice(0, PICTURES_AT_ONCE)) sketch(place);
+                        bring(later.map(place => addresses.get(place)));
+                        later = [];
+                    });
                     watcher.observe(place);
                     goOn();
                     return () => forget(place);
