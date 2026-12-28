@@ -45,6 +45,12 @@ Every feature of the original, in silver and glass.
 
 <sub>The window bar, fields and lists are glass too. They light up where your pointer is.</sub>
 
+<br />
+
+<img src="../proteus/page/player.webp" alt="A film in Proteus: a moonlit lake fills the window. Below it are a thin line for the time, with small gaps between the chapters, and one row of fine symbols" width="760" />
+
+<sub>The film comes first. The controls are one thin line and one row of symbols, and disappear when you rest.</sub>
+
 </div>
 
 ## Compared with Jellyfin Desktop
