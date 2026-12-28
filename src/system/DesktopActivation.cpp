@@ -40,6 +40,14 @@ DesktopActivation* DesktopActivation::start(QObject* app, bool isCalled)
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
+void DesktopActivation::answer(QObject* app)
+{
+  delete start(app, true);
+  // Waits for the bus, so the answer to the message has been sent as well
+  QDBusConnection::sessionBus().unregisterService(NAME);
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
 QStringList DesktopActivation::optionsOf(const QString& action)
 {
   if (action == "DesktopF")

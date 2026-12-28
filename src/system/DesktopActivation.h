@@ -21,6 +21,9 @@ public:
   static DesktopActivation* start(QObject* app, bool isCalled);
   QStringList options() const { return m_options; }
 
+  // Only takes the message, for a Proteus that is already running
+  static void answer(QObject* app);
+
   // The options of the command line that an entry of that menu stands for
   static QStringList optionsOf(const QString& action);
 

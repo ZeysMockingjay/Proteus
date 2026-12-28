@@ -262,7 +262,7 @@ private:
 // If this profile is already open, its window comes to the front and this program is done.
 // UniqueApplication below does the same, but only after Qt WebEngine has started, which takes
 // more than half a second.
-static bool askRunningProteus()
+static bool askRunningProteus(bool onlyLook = false)
 {
   const QByteArray path = QFile::encodeName(Paths::socketName(SOCKET_NAME));
   sockaddr_un address{};
@@ -282,7 +282,7 @@ static bool askRunningProteus()
   const QByteArray text = QJsonDocument(message).toJson(QJsonDocument::Compact) + "\r\n";
 
   const bool told = ::connect(socket, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0
-    && ::send(socket, text.constData(), text.size(), MSG_NOSIGNAL) == text.size();
+    && (onlyLook || ::send(socket, text.constData(), text.size(), MSG_NOSIGNAL) == text.size());
   ::close(socket);
   return told;
 }
@@ -554,6 +554,16 @@ int main(int argc, char *argv[])
     ProfileManager::Get().setActiveProfile(*activeProfile);
 
 #ifdef Q_OS_LINUX
+#ifdef LINUX_DBUS
+    // The desktop couldn't reach the running one: it is older than 1.3.0, and was still open during
+    // the update. This one answers instead and passes it on. Without an answer, the icon does
+    // nothing for two minutes.
+    if (parser.isSet(calledOption) && askRunningProteus(true))
+    {
+      QCoreApplication messenger(argc, argv);
+      DesktopActivation::answer(&messenger);
+    }
+#endif
     if (askRunningProteus())
       return EXIT_SUCCESS;
 #endif

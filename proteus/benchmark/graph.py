@@ -14,13 +14,14 @@ THEMES = {
 WIDTH, HEIGHT, GAP, PADDING, COLUMNS = 1000, 196, 16, 26, 3
 CARD = (WIDTH - 2 * GAP) / 3
 PERCENT = lambda v: f'{v:.0f} % CPU'
-SECONDS = lambda v: f'{v / 1000:.1f} s'
+SECONDS = lambda v: f'{v / 1000:.1f} s' if v >= 100 else f'{v:.0f} ms'
 MEGABYTES = lambda v: f'{v:.0f} MB'
 MILLISECONDS = lambda v: f'{v:.0f} ms'
 NUMBER = lambda v: f'{v:.0f}'
 CARDS = (
-    ('open_ms', 'Start until your server shows up', 'faster', SECONDS),
+    ('home_seen_ms', 'Start until you see your home page', 'faster', SECONDS),
     ('reopen_ms', 'Opening it again, kept ready', 'faster', SECONDS),
+    ('back_seen_ms', 'Back to the home page', 'faster', SECONDS),
     ('library_pictures_ms', 'Opening a library, with its posters', 'faster', SECONDS),
     ('film_page_ms', 'Click on a poster until its page is there', 'faster', SECONDS),
     ('film_first_picture_ms', 'Play until the film runs', 'faster', SECONDS),
@@ -29,23 +30,24 @@ CARDS = (
     ('hevc10', 'Playing a film, HEVC with 10 bit', 'less', PERCENT),
     ('memory_mb', 'Memory with the home page open', 'less', MEGABYTES),
     ('finger_behind_ms', 'Touchpad: page behind your finger', 'less', MILLISECONDS),
-    ('finger_uneven_percent', 'Touchpad: how uneven the steps are', 'less', lambda v: f'{v:.0f} %'),
     ('wheel_pictures_per_second', 'Mouse wheel: pictures a second', 'more', NUMBER),
 )
 ROWS = (
-    ('home_ms', 'Start until the first posters', SECONDS),
+    ('open_ms', 'Start until your server shows up', SECONDS),
+    ('home_ms', 'Start until the first real posters', SECONDS),
     ('library_ms', 'Opening a library, first posters in place', SECONDS),
     ('film_controls_ms', 'Play until the player can be used', SECONDS),
     ('start_ms', 'Start until the connect form, without a server', SECONDS),
     ('h264_memory_mb', 'Memory during a film, H.264', MEGABYTES),
     ('hevc10_memory_mb', 'Memory during a film, HEVC with 10 bit', MEGABYTES),
+    ('finger_uneven_percent', 'Touchpad: how uneven the steps are', lambda v: f'{v:.0f} %'),
     ('wheel_first_ms', 'Mouse wheel, first movement after', MILLISECONDS),
     ('finger_pictures_per_second', 'Touchpad, pictures a second', NUMBER),
     ('finger_longest_pause_ms', 'Touchpad, longest pause', MILLISECONDS),
     ('scroll_longest_pause_ms', 'Longest pause while scrolling and loading', MILLISECONDS),
     ('scroll_pictures_per_second', 'Pictures a second while scrolling and loading', NUMBER),
-    ('back_first_ms', 'Back to the home page, first posters', MILLISECONDS),
-    ('back_complete_ms', 'Back to the home page, all posters', SECONDS),
+    ('back_first_ms', 'Back to the home page, first real posters', MILLISECONDS),
+    ('back_complete_ms', 'Back to the home page, all real posters', SECONDS),
     ('idle_without_snow_cpu_percent', 'An open home page, without snow', PERCENT),
 )
 
@@ -56,7 +58,7 @@ def claim(old, new, word):
         return 'The same'
     if ratio < 1:
         return f'{(old / new - 1) * 100:.0f} % less' if word == 'more' else f'{(new / old - 1) * 100:.0f} % more'
-    return f'{ratio:.1f}× {word}' if ratio >= 1.5 else f'{(ratio - 1 if word == "more" else 1 - new / old) * 100:.0f} % {word}'
+    return f'{ratio:.{0 if ratio >= 10 else 1}f}× {word}' if ratio >= 1.5 else f'{(ratio - 1 if word == "more" else 1 - new / old) * 100:.0f} % {word}'
 
 
 def card(theme, index, label, head, rows):
@@ -64,7 +66,7 @@ def card(theme, index, label, head, rows):
     left, right = x + PADDING, x + CARD - PADDING
     longest = max(value for _, value, _ in rows)
     parts = [
-        f'<rect x="{x:.1f}" width="{CARD:.1f}" height="{HEIGHT}" rx="16" fill="{theme["card"]}"/>',
+        f'<rect x="{x:.1f}" width="{CARD:.1f}" height="{HEIGHT}" rx="8" fill="{theme["card"]}"/>',
         f'<text x="{left:.1f}" y="36" font-size="15" fill="{theme["dim"]}">{label}</text>',
         f'<text x="{left:.1f}" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" fill="{theme["own"]}">{head}</text>',
     ]

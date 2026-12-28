@@ -199,7 +199,8 @@ const reopen = async () => {
     const app = open('proteus', 'proteus');
     for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
     await wait(4000);
-    await evaluate(`addEventListener('visibilitychange', () => requestAnimationFrame(() => { window.drawnAt = Date.now(); }))`);
+    // The second time, the first picture has been handed over to the screen
+    await evaluate(`addEventListener('visibilitychange', () => requestAnimationFrame(() => requestAnimationFrame(() => { window.drawnAt = Date.now(); })))`);
     for (let round = 0; round <= 2 * rounds; round++) {
         await evaluate('window.drawnAt = 0');
         console.error('Please close the window of Proteus');
