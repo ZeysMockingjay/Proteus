@@ -707,7 +707,7 @@ ${on} .cardScalable {
     position: relative;
 }
 /* Only as large as the row has room for: more was cut off at the top */
-${on} body:not(.is-scrolling) .card-hoverable.card-hoverable:hover { transform: scale(1.03); }
+${on} body:not(.is-scrolling) .card-hoverable.card-hoverable:hover { transform: scale(1.03) !important; }
 ${on} .cardBox:not(.visualCardBox) > .cardScalable::before {
     content: "";
     position: absolute;

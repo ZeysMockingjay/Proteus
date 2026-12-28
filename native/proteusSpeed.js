@@ -24,9 +24,18 @@
     const ONLY = [[/\/JellyTweaks\//, 'input, select, textarea, .viewOrderList, .folderGroupList, .subtitleAppearanceSection'],
         [/\/Jellysleep_/, '.nowPlayingBar, .nowPlayingBarRight, .videoOsdBottom, .btnUserRating, .btnJellysleep']];
     const isAddOn = line => /https?:/.test(line) && !/\/web\/[^\s:?]+\.js/.test(line);
+    const shallow = new WeakMap();      // list -> the add-ons that only wait for new elements in it
+    // For what is completed later than the add-ons expect, see proteusCards.js
+    window.proteusAdded = element => {
+        const parent = element.parentNode;
+        for (const watcher of [...shallow.get(parent)?.keys() || []]) {
+            try { watcher.tell(parent, element); } catch (error) { console.error(error); }
+        }
+    };
     window.MutationObserver = class MutationObserver extends Watcher {
         #callback = null;
         #watchesAll = false;
+        #round = 0;
         #records = [];
         #timer = 0;
         #left = AT_ONCE;
@@ -45,10 +54,20 @@
         }
         observe(target, options) {
             super.observe(target, options);
+            if (this.#callback && options?.childList && !options.subtree) {
+                if (!shallow.has(target)) shallow.set(target, new Map());
+                shallow.get(target).set(this, this.#round);
+            }
             if (options?.subtree && (target === document || target === document.documentElement || target === document.body)) this.#watchesAll = true;
+        }
+        // As if this element had just been added
+        tell(parent, element) {
+            if (shallow.get(parent)?.get(this) !== this.#round) return;
+            this.#callback([{ type: 'childList', target: parent, addedNodes: [element], removedNodes: [], previousSibling: element.previousSibling, nextSibling: element.nextSibling, attributeName: null }], this);
         }
         disconnect() {
             super.disconnect();
+            this.#round++;
             this.#watchesAll = false;
             this.takeRecords();
         }

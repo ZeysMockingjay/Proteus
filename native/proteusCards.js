@@ -347,12 +347,16 @@
         const Menu = ({ type, props }) => {
             const [ready, setReady] = React.useState(needsAll);
             const ref = React.useRef(null);
+            const held = React.useRef(null);
             React.useLayoutEffect(() => {
-                const card = !ready && ref.current.closest('.card');
-                if (!card) {
-                    if (!ready) setReady(true);
+                if (ready) {
+                    // Add-ons put their own buttons into it
+                    if (held.current?.isConnected) window.proteusAdded?.(held.current);
+                    held.current = null;
                     return;
                 }
+                const card = held.current = ref.current.closest('.card');
+                if (!card) return setReady(true);
                 menus.set(card, () => setReady(true));
                 menuWatcher.observe(card);
                 return () => dropMenu(card);
