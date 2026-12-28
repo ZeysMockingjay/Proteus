@@ -61,6 +61,7 @@ jobs:
     - name: Install like a person would, and try it
       run: |
         python3 -m http.server 8123 --directory ../site > /dev/null 2>&1 &
+        curl -s -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:8123/proteus.flatpakref
         sed 's#https://zeysmockingjay.github.io/Proteus/#http://127.0.0.1:8123/#' proteus/site/proteus.flatpakref > /tmp/test.flatpakref
         flatpak install --user --noninteractive --from /tmp/test.flatpakref
         dbus-run-session -- flatpak run --env=QT_QPA_PLATFORM=offscreen $APP --remote-debugging-port=9333 > /tmp/log.txt 2>&1 &

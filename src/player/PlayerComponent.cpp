@@ -382,7 +382,7 @@ void PlayerComponent::prepare(const QString& url, const QVariant& startMilliseco
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::queueMedia(const QString& url, const QVariantMap& options, const QVariantMap &metadata, const QVariant& audioStream, const QVariant& subtitleStream)
 {
-  if (isLater([=, this] { queueMedia(url, options, metadata, audioStream, subtitleStream); }))
+  if (isLater([this, url, options, metadata, audioStream, subtitleStream] { queueMedia(url, options, metadata, audioStream, subtitleStream); }))
     return;
 
   InputComponent::Get().cancelAutoRepeat();
@@ -981,7 +981,7 @@ void PlayerComponent::pause()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::seekTo(qint64 ms)
 {
-  if (isLater([=, this] { seekTo(ms); }))
+  if (isLater([this, ms] { seekTo(ms); }))
     return;
   double timeSecs = ms / 1000.0;
   QStringList args = (QStringList() << "seek" << QString::number(timeSecs) << "absolute+exact");
@@ -1001,7 +1001,7 @@ QVariant PlayerComponent::getAudioDeviceList()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::setAudioDevice(const QString& name)
 {
-  if (isLater([=, this] { setAudioDevice(name); }))
+  if (isLater([this, name] { setAudioDevice(name); }))
     return;
   m_mpv->setProperty( "audio-device", name);
 }
@@ -1009,7 +1009,7 @@ void PlayerComponent::setAudioDevice(const QString& name)
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::setVolume(int volume)
 {
-  if (isLater([=, this] { setVolume(volume); }))
+  if (isLater([this, volume] { setVolume(volume); }))
     return;
   // Will fail if no audio output opened (i.e. no file playing)
   m_mpv->setProperty( "volume", volume);
@@ -1031,7 +1031,7 @@ int PlayerComponent::volume()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::setMuted(bool muted)
 {
-  if (isLater([=, this] { setMuted(muted); }))
+  if (isLater([this, muted] { setMuted(muted); }))
     return;
   // Will fail if no audio output opened (i.e. no file playing)
   m_mpv->setProperty( "mute", muted);
@@ -1249,7 +1249,7 @@ void PlayerComponent::setAudioDelay(qint64 milliseconds)
 /////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::setSubtitleDelay(qint64 milliseconds)
 {
-  if (isLater([=, this] { setSubtitleDelay(milliseconds); }))
+  if (isLater([this, milliseconds] { setSubtitleDelay(milliseconds); }))
     return;
   m_mpv->setProperty( "sub-delay", milliseconds / 1000.0);
 }
@@ -1257,7 +1257,7 @@ void PlayerComponent::setSubtitleDelay(qint64 milliseconds)
 /////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::setPlaybackRate(int rate)
 {
-  if (isLater([=, this] { setPlaybackRate(rate); }))
+  if (isLater([this, rate] { setPlaybackRate(rate); }))
     return;
   double speed = rate / 1000.0;
   m_mpv->setProperty( "speed", speed);
