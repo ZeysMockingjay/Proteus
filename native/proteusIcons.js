@@ -70,6 +70,7 @@
         keyboard: [line('M5 6.5h14A1.5 1.5 0 0 1 20.5 8v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 16V8A1.5 1.5 0 0 1 5 6.5zM8.5 14.5h7') + [7, 10.3, 13.7, 17].map(x => `<circle cx="${x}" cy="10.5" r=".9" fill="#000" stroke="none"/>`).join(''), 'keyboard', ''],
         dice: [line('M7 4.5h10A2.5 2.5 0 0 1 19.5 7v10a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 17V7A2.5 2.5 0 0 1 7 4.5z') + dot(8.7, 8.7) + dot(12, 12) + dot(15.3, 15.3), '', ''],
         grid: [line('M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z'), 'grid_view apps', 'AppsIcon'],
+        phone: [line('M8.5 3.5h8A1.5 1.5 0 0 1 18 5v14a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 7 19v-2.5M7 7V5a1.5 1.5 0 0 1 1.5-1.5M3.5 11.8h11M11.3 8.6l3.2 3.2-3.2 3.2M11.5 18h2'), '', 'PhonelinkLockIcon'],
         folder: [line('M4 17.5v-11A1.5 1.5 0 0 1 5.5 5h4l2 2.5h7A1.5 1.5 0 0 1 20 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z'), 'folder', 'FolderIcon']
     };
 
@@ -100,13 +101,15 @@
         const own = [
             ['#je-native-tab-link-requests > .material-icons', icons.download[0], 24],
             ['#je-header-launcher > .material-icons', icons.grid[0], 24],
+            ['#jellyfinEnhancedUserMenuLink .material-icons', icons.sliders[0], 24],
+            ['[data-kefin-custom-user-menu-link^="Watchlist"] .material-icons', icons.bookmark[0], 24],
             ['.videoOsdBottom .btnJellysleep.btnJellysleep.btnJellysleep .material-icons.material-icons', line('M19 14.3A7.7 7.7 0 1 1 9.7 5a6.2 6.2 0 0 0 9.3 9.3z'), 22],
             ['.videoOsdBottom #jeBookmarkBtn .material-icons', line('M17.5 12.5v7l-5.5-3.7-5.5 3.7V6A1.5 1.5 0 0 1 8 4.5h4M17.5 4v5M15 6.5h5'), 22],
             ['.videoOsdBottom #enhancedSettingsBtn .material-icons', icons.sliders[0], 22]
         ];
         for (const [where, content, size] of own) {
             css += glyph(where, content).replaceAll('1em', `${size}px`);
-            css += `${on} ${where} { font-size: 0 !important; }\n`;
+            css += `${on} ${where} { font-size: 0 !important; min-width: ${size}px; min-height: ${size}px; }\n`;
         }
         for (const [where, content] of [['#randomItemButton svg', icons.dice[0]], ['.videoOsdBottom #popupPreviewButton svg', line('M5 10.5h10.5A1.5 1.5 0 0 1 17 12v5.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5V12A1.5 1.5 0 0 1 5 10.5zM6.5 7.6h11.7A1.6 1.6 0 0 1 19.8 9.2v6M9.5 4.7h11')]]) {
             css += `${on} ${where} { background: currentColor; ${laid(picture(content))} }\n${on} ${where} > * { display: none; }\n`;

@@ -21,7 +21,7 @@
 
     const css = `
 .proteusAbout.proteusAbout { display: flex; flex-flow: row wrap; align-items: center; gap: 14px; margin: 0 auto 2.2em; padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.028); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.075); }
-.proteusAbout > .proteusGlass { flex: none; width: 44px; height: 44px; margin: -2px -6px; }
+.proteusAbout > .proteusGlass { flex: none; width: 44px; height: 44px; margin: -2px -6px; cursor: pointer; }
 .proteusAbout > div { flex: 1 1 130px; display: flex; flex-direction: column; gap: 3px; }
 .proteusAbout strong { color: #f1f4f8; font-size: 112%; font-weight: 600; letter-spacing: -0.01em; }
 .proteusAbout span.version { font-size: 86%; opacity: 0.6; }
@@ -93,6 +93,8 @@
         const style = document.createElement('style');
         style.textContent = css;
         const logo = window.proteusGlass();
+        logo.title = 'Welcome Screen';
+        logo.addEventListener('click', () => window.proteusWelcome?.show());
         const text = document.createElement('div');
         text.append(Object.assign(document.createElement('strong'), { textContent: 'Proteus' }),
             Object.assign(document.createElement('span'), { className: 'version', textContent: `Version ${window.jmpInfo.proteusVersion}` }));

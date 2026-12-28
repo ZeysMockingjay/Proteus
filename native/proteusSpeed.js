@@ -19,6 +19,9 @@
     // changes in bundles, until the page has been quiet for a moment.
     const Watcher = window.MutationObserver;
     const AT_ONCE = 1, BUNDLE = 200, QUIET = 300;
+    // This one goes through the page with 70 questions each time, all about fields of the settings.
+    // Without a new field, there is nothing to find.
+    const ONLY = [[/\/JellyTweaks\//, 'input, select, textarea, .viewOrderList, .folderGroupList, .subtitleAppearanceSection']];
     const isAddOn = line => /https?:/.test(line) && !/\/web\/[^\s:?]+\.js/.test(line);
     window.MutationObserver = class MutationObserver extends Watcher {
         #callback = null;
@@ -28,11 +31,15 @@
         #left = AT_ONCE;
         #seen = 0;
         #given = 0;
+        #only = '';
 
         constructor(callback) {
-            const addOn = typeof callback === 'function' && isAddOn((new Error().stack || '').split('\n')[2] || '');
+            const from = (new Error().stack || '').split('\n')[2] || '';
+            const addOn = typeof callback === 'function' && isAddOn(from);
             super(addOn ? records => this.#take(records) : callback);
-            if (addOn) this.#callback = callback;
+            if (!addOn) return;
+            this.#callback = callback;
+            this.#only = ONLY.find(([script]) => script.test(from))?.[1];
         }
         observe(target, options) {
             super.observe(target, options);
@@ -52,6 +59,8 @@
         }
         #take(records) {
             if (!this.#watchesAll) return this.#callback(records, this);
+            const only = this.#only;
+            if (only && !records.some(r => [...r.addedNodes].some(e => e.nodeType === 1 && (e.matches(only) || e.querySelector(only))))) return;
             const now = performance.now();
             if (now - this.#seen > QUIET) this.#left = AT_ONCE;
             this.#seen = now;
@@ -500,13 +509,45 @@
     }).observe(document, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'id', 'style', 'hidden'] });
     document.addEventListener('load', e => { if (e.target.nodeName === 'LINK') readAll(); }, true);
 
-    // ---- Background picture ----
+    // ---- Drawing ----
 
-    // It changes every ten seconds, mostly covered by a dark layer. Ten steps look the same as
+    // The background picture changes every ten seconds, mostly covered by a dark layer. Ten steps look the same as
     // fifty, but each one is a picture of the whole window.
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync('.backdropImageFadeIn { animation-timing-function: steps(10, end) !important; }');
+    sheet.replaceSync(`
+.backdropImageFadeIn { animation-timing-function: steps(10, end) !important; }
+
+/* ---- Posters ----
+   A poster is drawn as one simple piece. The web app cuts and fences off up to four boxes in each
+   other, and the browser goes through all of them whenever anything on the page changes: with 176
+   posters, that took 18 ms, and now 2. The picture itself has the round corners instead. */
+.card :is(.cardBox, .cardScalable, .cardPadder, .cardContent, .cardImageContainer) { contain: none !important; }
+.card :is(.cardPadder, .cardContent, .cardImageContainer):not(:has(> .innerCardFooter)) { overflow: visible !important; }
+.card .cardImageContainer > div:not([class*="ndicator"]), .card .cardImageContainer > div > img { border-radius: inherit; }
+/* Each fade makes a layer of its own out of the poster and of everything on it, and some of these
+   layers stay behind when the fade is over */
+.card :is(img, .cardImageContainer, .blurhash-canvas) { transition: none !important; animation: none !important; }
+
+/* The buttons on a poster are there while the pointer or the focus is on it. Five of them, invisible
+   but with all their shapes, were more than half of the work for each poster. Whoever uses the keys
+   can go through all of them as always. */
+html:not(.layout-tv, .proteusKeys) .card:not(:hover, :focus-within) .cardOverlayContainer { display: none; }
+.card .cardOverlayContainer { transition: opacity 0.12s ease, display 0.12s allow-discrete; }
+@starting-style { .card:is(:hover, :focus-within) .cardOverlayContainer { opacity: 0; } }
+`);
     document.adoptedStyleSheets.push(sheet);
+    document.addEventListener('keydown', e => {
+        if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.classList.add('proteusKeys');
+    }, { capture: true, passive: true });
+
+    // While a poster loads, a blurred preview of 20 or 32 pixels stands in for it. The browser gives
+    // each one a layer on the graphics chip, and everything above it too: 200 layers for a library.
+    // A canvas that is said to be read often stays a simple picture.
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+        if (type === '2d' && this.width <= 64 && this.height <= 64) options = { ...options, willReadFrequently: true };
+        return getContext.call(this, type, options);
+    };
 
     // ---- Scrolling ----
 

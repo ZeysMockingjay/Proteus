@@ -2,6 +2,7 @@
 #define __SYSTEM_COMPONENT_H__
 
 #include "ComponentManager.h"
+#include <QAccessible>
 #include <QTimer>
 #include <QElapsedTimer>
 #include <QNetworkReply>
@@ -19,7 +20,7 @@ constexpr int NETWORK_REQUEST_TIMEOUT_MS = 30000;
 constexpr int CONNECTIVITY_RETRY_INTERVAL_MS = 5000;
 constexpr int CONNECTIVITY_TIMEOUT_MS = 60000;
 
-class SystemComponent : public ComponentBase
+class SystemComponent : public ComponentBase, public QAccessible::ActivationObserver
 {
   Q_OBJECT
   DEFINE_SINGLETON(SystemComponent);
@@ -51,6 +52,10 @@ public:
   void handleConnectivityFailure(const QString& url, const QString& error);
 
   Q_INVOKABLE QString getUserAgent();
+
+  // The pages leave out what nobody sees, but a screen reader needs all of it
+  Q_INVOKABLE bool screenReaderActive() const { return QAccessible::isActive(); }
+  void accessibilityActiveChanged(bool active) override { emit screenReaderChanged(active); }
 
   Q_INVOKABLE QString debugInformation();
 
@@ -125,6 +130,7 @@ private Q_SLOTS:
   void updateInfoHandler(QNetworkReply* reply);
 
 signals:
+  void screenReaderChanged(bool active);
   void hostMessage(const QString& message);
   void settingsMessage(const QString& setting, const QString& value);
   void scaleChanged(qreal scale);

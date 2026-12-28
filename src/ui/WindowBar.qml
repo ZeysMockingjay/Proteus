@@ -80,7 +80,11 @@ Item
     Behavior on opacity { NumberAnimation { duration: 160 } }
   }
 
-  HoverHandler { id: hover }
+  HoverHandler
+  {
+    id: hover
+    cursorShape: Qt.ArrowCursor   // or the bar would show the one of what lies below it
+  }
 
   // Dragging moves the window. The desktop takes over from there.
   DragHandler

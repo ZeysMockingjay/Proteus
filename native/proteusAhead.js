@@ -189,6 +189,52 @@
     };
     for (const name of ['pointerover', 'focusin', 'pointerdown']) document.addEventListener(name, soon, { capture: true, passive: true });
 
+    // The posters of all libraries, two at a time while nobody does anything. The browser keeps them
+    // for a year, so this only happens once, and later for what is new. After that, no library shows
+    // empty frames any more, however fast somebody scrolls.
+    const POSTERS = 'proteusPosters', MOST_POSTERS = 1500, FRESH = 14 * 24 * 60 * 60 * 1000;
+    let busyUntil = 0;
+    for (const name of ['pointerdown', 'keydown', 'wheel', 'scroll', 'viewshow']) document.addEventListener(name, () => { busyUntil = performance.now() + 2500; }, { capture: true, passive: true });
+    const isBusy = () => performance.now() < busyUntil || document.hidden || /\/video/.test(location.hash);
+    const quiet = async () => { while (isBusy()) await new Promise(r => setTimeout(r, 1500)); };
+    const fetchPosters = async () => {
+        await quiet();
+        const user = client().getCurrentUserId();
+        const views = (await client().getUserViews()).Items.filter(v => /^(movies|tvshows|boxsets)$/.test(v.CollectionType));
+        const KIND = { movies: 'Movie', tvshows: 'Series', boxsets: 'BoxSet' };
+        let known = {};
+        try { known = JSON.parse(localStorage.getItem(POSTERS)) || {}; } catch {}
+        if (!(Date.now() - known.at < FRESH)) known = { at: Date.now(), tags: '' };
+        // The first hundred of a library have the size that fits the window (see proteusCards.js), all
+        // others and those of the home page this one
+        const usual = '/Images/Primary?fillHeight=446&fillWidth=297&quality=90&tag=', own = localStorage.getItem('proteusShapes');
+        if (known.own !== own) known = { at: Date.now(), tags: '', own };
+        for (const { Id, CollectionType } of views) {
+            const { Items } = await client().getItems(user, {
+                ParentId: Id, IncludeItemTypes: KIND[CollectionType], Recursive: true, SortBy: 'SortName', Limit: MOST_POSTERS,
+                EnableUserData: false, EnableTotalRecordCount: false, EnableImageTypes: 'Primary', ImageTypeLimit: 1
+            });
+            const missing = Items.filter(i => i.ImageTags?.Primary && !known.tags.includes(i.ImageTags.Primary.slice(0, 8)));
+            const load = async () => {
+                for (let item; (item = missing.shift()); ) {
+                    await quiet();
+                    const tag = item.ImageTags.Primary;
+                    let all = true;
+                    for (const shape of new Set([usual, Items.indexOf(item) < 100 && own || usual])) {
+                        const picture = new Image();
+                        picture.fetchPriority = 'low';
+                        picture.src = `${client().serverAddress()}/Items/${item.Id}${shape}${tag}`;
+                        all &= await new Promise(r => { picture.onload = () => r(1); picture.onerror = () => r(0); });
+                    }
+                    if (all) known.tags += tag.slice(0, 8) + ' ';
+                }
+            };
+            await Promise.all([load(), load()]);
+            localStorage.setItem(POSTERS, JSON.stringify(known));
+        }
+    };
+
+    window.addEventListener('load', () => setTimeout(() => quietly(fetchPosters), 9000));
     window.addEventListener('load', () => setTimeout(() => whenIdle(() => {
         loadParts();
         quietly(() => client().getEndpointInfo());

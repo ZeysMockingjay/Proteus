@@ -138,6 +138,9 @@ html:not([data-theme="light"]) img[src*="icon-transparent"] {
     content: url("${sign}");
 }
 /* In the bar it is cut glass, see proteusGlass.js */
+.proteusGlass {
+    position: relative;     /* or its light would fill the whole page */
+}
 html:not([data-theme="light"]) .MuiButton-startIcon:has(> .proteusGlass) {
     position: relative;
     margin-right: 6px;

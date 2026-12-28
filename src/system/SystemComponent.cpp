@@ -112,6 +112,8 @@ bool SystemComponent::componentInitialize()
   QDir().mkpath(ProfileManager::activeProfile().dataDir("scripts"));
   QDir().mkpath(ProfileManager::activeProfile().dataDir("sounds"));
 
+  QAccessible::installActivationObserver(this);
+  connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() { QAccessible::removeActivationObserver(this); });
   return true;
 }
 

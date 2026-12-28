@@ -6,6 +6,10 @@
 // each of the others. Those are built in small parts while the page has nothing else to do, the
 // nearest ones first. A moment later the page is exactly what the web app would have built.
 //
+// While somebody scrolls, pictures and rows come before they are in sight: those in the direction
+// of the page first, a few with each picture of the window. Add-ons that load more at the end of a
+// page only do so once the page rests. Here they get their chance on the way.
+//
 // The idea and most of the first part come from "deferredCards.js" and "lazyImages.js" by
 // drodriguez97 (github.com/drodriguez97/jellyfin-desktop, GPL-2.0), changed for Proteus.
 (() => {
@@ -17,10 +21,11 @@
     const SLICE = 8;            // milliseconds of work in one go
     const AFTER_INPUT = 1000;
     const AFTER_SCROLL = 400;
-    let quietFrom = 0;
+    let quietFrom = 0, movedAt = -1e9;
     const busyFor = time => () => { quietFrom = Math.max(quietFrom, performance.now() + time); };
     for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, busyFor(AFTER_INPUT), { capture: true, passive: true });
     document.addEventListener('scroll', busyFor(AFTER_SCROLL), { capture: true, passive: true });
+    const isMoving = () => performance.now() - movedAt < 250;
 
     // Calls "work" once it is quiet, and only one time however often it was asked for
     const whenQuiet = work => {
@@ -41,9 +46,60 @@
         };
     };
 
+    // Posters are asked for with a quality of 96, everything else in Jellyfin with 90. Nobody can see
+    // the difference, even at double the size, but it takes 40 % less time to load them.
+    const light = address => address.replace(/([?&]quality=)96\b/, '$190');
+
+    // Brings pictures into the memory of the browser, so they are there when their poster is built.
+    // Most servers need longer to answer than to send, so several are asked for at once. But what is
+    // in sight goes first, and as soon as another page opens, the rest is forgotten.
+    const LINES = 6;
+    const MOST_KEPT = 260;
+    const kept = new Map();     // address -> its picture
+    let wanted = [], coming = 0, inSight = 0, inSightSince = 0;
+    const bringNext = () => {
+        if (inSight && performance.now() - inSightSince > 1500) inSight = 0;
+        while (!inSight && coming < LINES && wanted.length) {
+            const address = wanted.shift(), picture = new Image();
+            kept.set(address, picture);
+            if (kept.size > MOST_KEPT) kept.delete(kept.keys().next().value);
+            coming++;
+            picture.fetchPriority = 'low';
+            picture.onload = picture.onerror = () => { coming--; bringNext(); };
+            picture.src = address;
+        }
+        if (inSight && wanted.length) setTimeout(bringNext, 300);
+    };
+    const bring = addresses => {
+        wanted.push(...addresses.filter(a => a && !kept.has(a) && !wanted.includes(a)));
+        bringNext();
+    };
+    const isThere = e => {
+        if (!inSight || !e.target.closest?.('.card')) return;
+        inSight--;
+        bringNext();
+    };
+    for (const name of ['load', 'error']) document.addEventListener(name, isThere, true);
+    addEventListener('hashchange', () => { wanted = []; inSight = 0; });
+
+    // The posters of a list have the same address but for the film. The shapes are kept for the next
+    // start, see proteusAhead.js.
+    const SHAPES = 'proteusShapes';
+    let shape = null;
+    const learn = address => {
+        const parts = /^(.*\/Items\/)[0-9a-f-]+(\/Images\/(\w+)\?.*\btag=)[0-9a-f]+(.*)$/i.exec(address);
+        if (!parts || shape?.[2] === parts[2]) return;
+        shape = parts;
+        if (parts[3] === 'Primary') localStorage.setItem(SHAPES, parts[2]);
+    };
+    const addressOf = item => {
+        const tag = shape && item.ImageTags?.[shape[3]];
+        return tag && shape[1] + item.Id + shape[2] + tag + shape[4];
+    };
+
     // ---- Posters, bit by bit ----
 
-    const AT_ONCE = 12;         // when they are about to be seen
+    const AT_ONCE = 12;         // milliseconds of work with one picture, when they are about to be seen
     const AT_LEAST = 12;        // built right away, however small the window is
 
     let size = { width: 180, height: 320 };     // of one poster, until one was measured
@@ -57,7 +113,7 @@
 
     const waiting = new Map();  // place -> what builds its poster, in the order of the page
     const near = new Set();
-    let part = 2;               // how many fit into one slice
+    let each = 4;               // how long one takes, in milliseconds
     let running = null;         // the slice that is being built
     let nextPicture = 0;
 
@@ -80,16 +136,15 @@
     // known once its last poster is there.
     const built = () => {
         if (!running || --running.left > 0) return;
-        const each = (performance.now() - running.start) / running.count;
-        part = Math.max(1, Math.min(8, Math.floor(SLICE / Math.max(each, 0.1))));
+        each = Math.max(0.5, (performance.now() - running.start) / running.count);
         running = null;
     };
-    const buildRest = whenQuiet(() => build(waiting, part));
+    const buildRest = whenQuiet(() => build(waiting, Math.max(1, Math.min(8, Math.floor(SLICE / each)))));
     const goOn = () => {
         if (near.size) {
             nextPicture ||= requestAnimationFrame(() => {
                 nextPicture = 0;
-                build(near, AT_ONCE);
+                build(near, Math.max(3, Math.min(12, Math.floor(AT_ONCE / each))));
             });
         } else if (waiting.size) {
             buildRest();
@@ -143,6 +198,7 @@
     };
 
     const install = (React, runtime) => {
+        let later = [];
         const patient = new WeakMap();  // what the web app builds a poster with -> the patient version
         const patientOf = Card => {
             let Patient = patient.get(Card);
@@ -164,6 +220,8 @@
                     held.current = { place, parent: place.parentNode };
                     if (!place.dataset.proteusSoon) giveSize(place.parentNode);
                     waiting.set(place, () => setReady(true));
+                    later.push(props.item);
+                    if (later.length === 1) queueMicrotask(() => { bring(later.map(addressOf)); later = []; });
                     watcher.observe(place);
                     goOn();
                     return () => forget(place);
@@ -182,6 +240,11 @@
         runtime.jsx = function (type, props, key) {
             if (key !== undefined && typeof type === 'function' && props?.item?.Id && props.cardOptions && !props.children) {
                 return jsx(patientOf(type), props, key);
+            }
+            if (typeof props?.src === 'string' && props.src.includes('quality=96')) {
+                const src = light(props.src);
+                learn(src);
+                return jsx(type, { ...props, src }, key);
             }
             return jsx.apply(this, arguments);
         };
@@ -213,61 +276,245 @@
         }
     }, { once: true });
 
-    // ---- The next posters ----
+    // ---- More at the end of a library ----
 
-    // The web app asks for a poster when it is 100 pixels away from the window, so whoever
-    // scrolls sees empty frames. What is seen still loads in just that way. But once the page is
-    // quiet, the posters of the next three windows follow, two at a time. On a slow connection,
-    // more of them would hold up those in sight.
-    const AHEAD = '50% 0px 300% 0px';
-    const TOGETHER = 2;
+    // The add-on that does this builds all of its hundred posters in one go as well. It gets places
+    // instead, which are filled like the others.
+    let batch = null;
+    const patientBuilder = builder => {
+        const { buildCard } = builder;
+        builder.buildCard = function (item, ...rest) {
+            if (!batch) {
+                const own = batch = { many: isFrom(/\/infiniteScroll\.js/), places: [] };
+                queueMicrotask(() => {
+                    batch = null;
+                    const parent = own.places[0]?.[0].parentNode;
+                    if (!parent) return;
+                    giveSize(parent);
+                    for (const [place, make] of own.places) {
+                        waiting.set(place, make);
+                        watcher.observe(place);
+                    }
+                    goOn();
+                    bring(own.places.map(([, , item]) => item.ImageTags?.Primary && `${window.ApiClient.serverAddress()}/Items/${item.Id}/Images/Primary?fillHeight=446&fillWidth=297&quality=90&tag=${item.ImageTags.Primary}`));
+                });
+            }
+            if (!batch.many || !item?.Id) return buildCard.call(this, item, ...rest);
+            const place = document.createElement('div');
+            place.className = 'card';
+            place.dataset.id = item.Id;
+            place.dataset.proteusSoon = '';
+            place.innerHTML = '<div class="cardBox"></div>';
+            batch.places.push([place, () => {
+                const parent = place.parentNode;
+                if (!parent) return;
+                const card = buildCard.call(this, item, ...rest);
+                if (place.dataset.index) card.dataset.index = place.dataset.index;
+                place.replaceWith(card);
+                handOver({ place, parent }, item.Id);
+                builder.registerLazyImagesIn?.(card);
+                built();
+            }, item]);
+            return place;
+        };
+        // The home page adds its rows by the two dozen, and asks what is in them when the last one is
+        // there. A few at a time, the first rows get their posters while the others are still to come.
+        const { renderProgressiveSections } = builder;
+        if (renderProgressiveSections) builder.renderProgressiveSections = async function (container, sections, options) {
+            for (let i = 0; i < sections.length; i += ROWS_AT_ONCE) {
+                await renderProgressiveSections.call(this, container, sections.slice(i, i + ROWS_AT_ONCE), options);
+            }
+        };
+        return builder;
+    };
+    const ROWS_AT_ONCE = 4;
+    const isFrom = pattern => pattern.test(new Error().stack || '');
+    let builder;
+    Object.defineProperty(window, 'cardBuilder', {
+        configurable: true, enumerable: true,
+        get: () => builder,
+        set: value => { builder = value?.buildCard ? patientBuilder(value) : value; }
+    });
+
+    // Whoever wants to know how far the page is asks the browser to lay it out, with each step. Every
+    // now and then is enough. It also has to be more than what these scripts wait for after the last
+    // step (100 and 200 ms), or they would never get to it while the page moves.
+    const STEP = 220;
+    const { addEventListener: listen, removeEventListener: stopListening } = window;
+    const patients = new WeakMap();
+    // These load more shortly before the end of the page. That is too late, so for them the page ends
+    // some windows earlier: the next hundred of a library, and the next rows of the home page, which
+    // still have to be asked for one by one.
+    const EARLY = [[/\/infiniteScroll\.js/, 2], [/\/homeScreen\d*\.js/, 3]];
+    const patientHandler = (handler, windows) => {
+        let last = -STEP, timer = 0;
+        const call = e => {
+            last = performance.now();
+            if (!windows) return handler.call(window, e);
+            const { setTimeout } = window;
+            window.setTimeout = (work, ...rest) => setTimeout(() => sooner(work, windows), ...rest);
+            try { sooner(() => handler.call(window, e), windows); } finally { window.setTimeout = setTimeout; }
+        };
+        return e => {
+            const rest = last + STEP - performance.now();
+            if (rest <= 0) call(e);
+            else timer ||= setTimeout(() => { timer = 0; call(e); }, rest);
+        };
+    };
+    const sooner = (work, windows) => {
+        const root = document.documentElement, height = root.scrollHeight;
+        Object.defineProperty(root, 'scrollHeight', { configurable: true, value: height - windows * innerHeight });
+        try { work(); } finally { delete root.scrollHeight; }
+    };
+    window.addEventListener = function (type, handler, options) {
+        if (type === 'scroll' && typeof handler === 'function' && !(options === true || options?.capture)) {
+            const from = (new Error().stack || '').split('\n')[2] || '';
+            const isAddOn = /https?:/.test(from) && !/\/web\/[^\s:?]+\.js/.test(from);
+            if (isAddOn || /mui\.material/.test(from)) {
+                if (!patients.has(handler)) patients.set(handler, patientHandler(handler, EARLY.find(([script]) => script.test(from))?.[1]));
+                handler = patients.get(handler);
+            }
+        }
+        return listen.call(this ?? window, type, handler, options);
+    };
+    window.removeEventListener = function (type, handler, options) {
+        return stopListening.call(this ?? window, type, type === 'scroll' && patients.get(handler) || handler, options);
+    };
+
+    // ---- Long rows ----
+
+    // A row shows eight posters, but some have hundreds, like the one with all film studios. Laying out
+    // 324 of them took a quarter of a second in one go. The box of a poster far to the right stays
+    // out until the pointer or the focus is in its row. From then on, those within reach of the next
+    // step are always there. A screen reader gets all of them at once.
+    const rowSheet = new CSSStyleSheet();
+    rowSheet.replaceSync('.layout-desktop:not(.proteusReader) .scrollSlider > .card:nth-child(n + 13):not(.proteusNear) > .cardBox { display: none !important; }');
+    document.adoptedStyleSheets.push(rowSheet);
+    const reach = new NativeObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+            if (!isIntersecting) continue;
+            target.classList.add('proteusNear');
+            reach.unobserve(target);
+        }
+    }, { rootMargin: '0px 150%' });
+    const opened = new WeakMap();   // row -> its last poster at that time
+    const openRow = e => {
+        const row = e.target.closest?.('.verticalSection')?.querySelector('.scrollSlider') || e.target.closest?.('.scrollSlider');
+        if (!row || opened.get(row) === row.lastElementChild) return;
+        opened.set(row, row.lastElementChild);
+        for (const card of row.querySelectorAll(':scope > .card:nth-child(n + 13):not(.proteusNear)')) reach.observe(card);
+    };
+    for (const type of ['pointerover', 'focusin']) document.addEventListener(type, openRow, { capture: true, passive: true });
+    window.apiPromise?.then?.(api => {
+        const reader = isThere => document.documentElement.classList.toggle('proteusReader', isThere);
+        api.system.screenReaderActive?.(reader);
+        api.system.screenReaderChanged?.connect(reader);
+    });
+
+    // ---- The next pictures and rows ----
+
+    // The web app asks for a poster when it is 100 pixels away from the window, add-ons when it is
+    // half a window away, so whoever scrolls sees empty frames. What is seen still loads in just
+    // that way. Once the page is quiet, the next windows follow, a few at a time: more of them would
+    // hold up those in sight on a slow connection. And while the page moves, what is next in that
+    // direction starts at once.
+    const KINDS = [
+        // Posters of a library. The loader hangs a function on each frame.
+        { is: (o, callback) => !o.root && o.threshold === undefined && /^\d+px$/.test(o.rootMargin), can: e => typeof e.onVisible === 'function', load: e => e.onVisible(), ahead: 500, moving: 200 },
+        // Posters and pictures of the add-on that builds the home page, and its rows
+        { is: (o, callback) => o.rootMargin === '50%' && callback.includes('startLazyImageLoad') || callback.includes('handleLazyImageIntersection'), ahead: 300, moving: 200 },
+        { is: (o, callback) => callback.includes('sectionEnhancePending'), ahead: 200, moving: 350, isRow: true }
+    ];
+    const TOGETHER = 6;         // pictures on their way while the page is quiet
+    const PER_PICTURE = 6;      // that start with one picture of the window while it moves
+    const ROWS_PER_PICTURE = 2;
     const TOO_LONG = 3000;
-    const isPosterLoader = o => !!o && !o.root && o.threshold === undefined && /^\d+px$/.test(o.rootMargin);
 
-    const next = new Map();     // place of a poster -> what loads it
-    let loading = 0;
+    const next = new Map();     // place of a poster or a row -> what loads it
+    let loading = 0, frame = 0;
+    const follow = target => {
+        const parent = target.isConnected && target.parentNode;
+        const { start, isRow } = next.get(target);
+        next.delete(target);
+        if (!parent) return;
+        loading++;
+        let done = () => {
+            clearTimeout(timer);
+            done = () => {};
+            loading--;
+            if (next.size) goAhead();
+        };
+        const timer = setTimeout(() => done(), isRow ? 150 : TOO_LONG);
+        start();
+        if (isRow) return;
+        // The picture takes the place of its frame
+        requestAnimationFrame(() => {
+            const picture = parent.isConnected && parent.querySelector('img');
+            if (!picture || picture.complete) return done();
+            picture.addEventListener('load', () => done(), { once: true });
+            picture.addEventListener('error', () => done(), { once: true });
+        });
+    };
     const loadNext = whenQuiet(() => {
-        for (const [target, start] of next) {
+        for (const [target, { top, quiet }] of next) {
             if (loading >= TOGETHER) return;
-            next.delete(target);
-            const parent = target.isConnected && target.parentNode;
-            if (!parent) continue;
-            loading++;
-            let done = () => {
-                clearTimeout(timer);
-                done = () => {};
-                loading--;
-                if (next.size) loadNext();
-            };
-            const timer = setTimeout(() => done(), TOO_LONG);
-            start();
-            // The picture takes the place of its frame
-            requestAnimationFrame(() => {
-                const picture = parent.isConnected && parent.querySelector('img');
-                if (!picture || picture.complete) return done();
-                picture.addEventListener('load', () => done(), { once: true });
-                picture.addEventListener('error', () => done(), { once: true });
-            });
+            if (top - scrolled - innerHeight < quiet * innerHeight / 100) follow(target);
         }
     });
+    // The nearest ones in the direction of the page. This runs right after a picture of the window,
+    // when asking for places costs nothing.
+    let scrolled = 0, down = true;
+    const loadMoving = () => {
+        frame = 0;
+        const { scrollTop } = document.scrollingElement;
+        if (scrollTop !== scrolled) down = scrollTop > scrolled;
+        scrolled = scrollTop;
+        // A row first has to ask the server what is in it, so it doesn't wait behind the posters
+        const posters = [], rows = [];
+        for (const [target, { top, bottom, reach, isRow }] of next) {
+            const far = down ? top - scrollTop - innerHeight : scrollTop - bottom;
+            if (far < reach * innerHeight / 100 && far > -innerHeight) (isRow ? rows : posters).push([far, target]);
+        }
+        const nearest = (list, count) => list.sort((a, b) => a[0] - b[0]).slice(0, count);
+        for (const [, target] of [...nearest(rows, ROWS_PER_PICTURE), ...nearest(posters, PER_PICTURE)]) follow(target);
+        if ((rows.length > ROWS_PER_PICTURE || posters.length > PER_PICTURE) && isMoving()) goAhead();
+    };
+    const goAhead = () => {
+        if (isMoving()) frame ||= requestAnimationFrame(() => setTimeout(loadMoving));
+        else loadNext();
+    };
+    document.addEventListener('scroll', e => {
+        if (e.target !== document) return;
+        movedAt = performance.now();
+        if (next.size) goAhead();
+    }, { capture: true, passive: true });
 
     window.IntersectionObserver = class IntersectionObserver extends NativeObserver {
         #ahead;
+        #isAddOn = false;
         constructor(callback, options) {
-            super(callback, options);
-            if (!isPosterLoader(options)) return;
+            const source = options && !options.root && typeof callback === 'function' ? Function.prototype.toString.call(callback) + callback.name : '';
+            const kind = source && KINDS.find(k => k.is(options, source));
+            super(!kind || kind.isRow ? callback : (entries, observer) => {
+                const now = entries.filter(e => e.isIntersecting).length;
+                if (now && !inSight) inSightSince = performance.now();
+                inSight += now;
+                callback.call(observer, entries, observer);
+            }, options);
+            if (!kind) return;
+            this.#isAddOn = !kind.load && !kind.isRow;
+            const { can = () => true, load = target => callback.call(this, [{ target, isIntersecting: true, intersectionRatio: 1 }], this) } = kind;
             this.#ahead = new NativeObserver(entries => {
-                for (const entry of entries) {
-                    // The loader hangs this function on each frame. Anything else that is watched in
-                    // the same way belongs to an add-on and is left alone.
-                    const { target } = entry;
-                    if (entry.isIntersecting && typeof target.onVisible === 'function') next.set(target, () => target.onVisible());
-                    else next.delete(target);
+                const scrollTop = scrolled = document.scrollingElement.scrollTop;
+                for (const { target, isIntersecting, boundingClientRect: box } of entries) {
+                    if (!isIntersecting || !can(target)) next.delete(target);
+                    else next.set(target, { start: () => load(target), top: box.top + scrollTop, bottom: box.bottom + scrollTop, quiet: kind.ahead, reach: kind.moving, isRow: kind.isRow });
                 }
-                if (next.size) loadNext();
-            }, { rootMargin: AHEAD });
+                if (next.size) goAhead();
+            }, { rootMargin: `${kind.moving}% 50% ${Math.max(kind.ahead, kind.moving)}% 50%` });
         }
         observe(target) {
+            if (this.#isAddOn && target.dataset.src) target.dataset.src = light(target.dataset.src);
             super.observe(target);
             this.#ahead?.observe(target);
         }

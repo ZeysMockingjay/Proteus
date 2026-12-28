@@ -4,7 +4,8 @@
 // takes no time from anybody. Here it is for everything else: right after signing in, and when
 // Proteus wakes up after hours. Only transform and opacity move, which the graphics chip does alone.
 //
-// The first time, it asks for a name. This and the switch are in Client Settings.
+// The first time, it asks for a name. This and the switch are in Client Settings. The menu of the
+// user opens the same screen at any time. Then it stays until a click or a key.
 (() => {
     const GREETED = 'proteusGreeted';
     const HOLD = 1050;                   // until the message leaves, in ms
@@ -31,7 +32,9 @@
     color: #e8eef4; font-family: Geist, "Noto Sans", sans-serif; text-align: center;
     transition: opacity 0.42s ease-in; pointer-events: none; user-select: none;
 }
-.proteusWelcome.asks { pointer-events: auto; }
+.proteusWelcome:is(.asks, .stays) { pointer-events: auto; }
+.proteusWelcome.stays { animation: proteusAppear 0.24s ease-out; }
+html:has(> .proteusWelcome.stays)::-webkit-scrollbar-thumb { background: transparent !important; }
 .proteusWelcome.leaves { opacity: 0; }
 /* The same place and size as in the start picture, so that only the word below it changes */
 .proteusWelcome > span { position: absolute; left: 50%; top: 50%; width: 238.2px; height: 206px; margin: -103px 0 0 -119.1px; transition: transform 0.42s cubic-bezier(0.5, 0, 0.75, 0); }
@@ -62,6 +65,7 @@
 .proteusWelcome button[type=submit] { background: #e9eef3; color: #11151a; }
 .proteusWelcome button[type=submit]:is(:hover, :focus-visible) { background: #fff; }
 .proteusWelcome small { font-size: 13px; opacity: 0.5; }
+@keyframes proteusAppear { from { opacity: 0; } }
 @keyframes proteusRise { from { opacity: 0; transform: translateY(44px) scale(0.985); } }
 @keyframes proteusFly { to { opacity: 0; transform: translateY(-84px) scale(0.99); } }
 @media (prefers-reduced-motion: reduce) {
@@ -103,7 +107,7 @@
         setTimeout(() => old?.remove(), after);
     };
 
-    const greet = name => {
+    const say = name => {
         const shown = open();
         shown.classList.remove('asks');
         shown.querySelector('form')?.remove();
@@ -112,7 +116,28 @@
         message.textContent = greeting(name);
         shown.append(message);
         lightUp();
+        return shown;
+    };
+    const greet = name => {
+        say(name);
         setTimeout(() => close(460), HOLD);
+    };
+    // Whoever asks for the screen may look at it for as long as they like
+    const show = () => {
+        if (screen) return;
+        const shown = say(settings().welcomeName);
+        shown.classList.add('stays');
+        const leave = e => {
+            // Taking a picture of the window is no reason to go
+            if (e.type === 'keydown' && /^(Control|Shift|Alt|Meta|PrintScreen|F11)$/.test(e.key)) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            removeEventListener('keydown', leave, true);
+            shown.removeEventListener('click', leave);
+            close(460);
+        };
+        addEventListener('keydown', leave, true);
+        shown.addEventListener('click', leave);
     };
 
     const ask = async () => {
@@ -195,5 +220,32 @@
         else if (hiddenSince && Date.now() - hiddenSince > AWAY && isWanted() && isHome() && isSignedIn() && !screen) start();
     });
 
-    window.proteusWelcome = { greeting, start };
+    // In the menu of the user, below the settings of this app
+    const addEntry = (tries = 20) => {
+        const list = document.querySelector('#app-user-menu .MuiMenu-list');
+        const above = list?.querySelector('[data-testid="AppSettingsAltIcon"]')?.closest('[role="menuitem"]');
+        if (!above) return tries && requestAnimationFrame(() => addEntry(tries - 1));
+        if (list.querySelector('.proteusEntry')) return;
+        const entry = above.cloneNode(true);
+        entry.classList.add('proteusEntry');
+        entry.classList.remove('Mui-focusVisible');
+        entry.tabIndex = -1;
+        entry.querySelector('svg').innerHTML = '<path d="M12 3c.5 2.2 3.6 9.5 4.6 12.3C15.4 16 13.4 17 12 21c-1.4-4-3.4-5-4.6-5.7C8.4 12.5 11.5 5.2 12 3zM7.4 15.3l3-.5L12 7l1.6 7.8 3 .5M10.4 14.8 12 18.5l1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>';
+        entry.querySelector('svg').removeAttribute('data-testid');
+        entry.querySelector('.MuiListItemText-primary').textContent = 'Welcome Screen';
+        entry.addEventListener('click', () => {
+            document.querySelector('#app-user-menu .MuiBackdrop-root')?.click();
+            show();
+        });
+        entry.addEventListener('keydown', e => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            e.stopPropagation();
+            entry.click();
+        });
+        above.after(entry);
+    };
+    document.addEventListener('click', e => { if (e.target.closest?.('[aria-controls="app-user-menu"]')) addEntry(); });
+
+    window.proteusWelcome = { greeting, start, show };
 })();

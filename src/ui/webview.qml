@@ -598,18 +598,24 @@ Window
     opacity: mainWindow.active ? 1 : 0.62
   }
 
-  // The edges of the window change its size. Everything inside of the window lies above this.
+  // The edges of the window change its size. They lie in the shadow, outside of the window, so
+  // nothing in the window ever shows or keeps their pointer.
   MouseArea
   {
     z: -1
     enabled: windowFrame.shadow > 0
     anchors.fill: parent
     hoverEnabled: true
-    readonly property int corner: windowFrame.shadow + 18
-    readonly property int edges: (mouseX < corner && (mouseX < windowFrame.shadow || mouseY < corner || mouseY > height - corner) ? Qt.LeftEdge : 0)
-                                 | (mouseX > width - corner && (mouseX > width - windowFrame.shadow || mouseY < corner || mouseY > height - corner) ? Qt.RightEdge : 0)
-                                 | (mouseY < corner && (mouseY < windowFrame.shadow || mouseX < corner || mouseX > width - corner) ? Qt.TopEdge : 0)
-                                 | (mouseY > height - corner && (mouseY > height - windowFrame.shadow || mouseX < corner || mouseX > width - corner) ? Qt.BottomEdge : 0)
+    readonly property int shadow: windowFrame.shadow
+    readonly property int corner: shadow + 18
+    readonly property int edges:
+    {
+      const left = mouseX, right = width - mouseX, top = mouseY, bottom = height - mouseY
+      if (!enabled || Math.min(left, right, top, bottom) >= shadow)
+        return 0
+      return (left < corner ? Qt.LeftEdge : right < corner ? Qt.RightEdge : 0)
+             | (top < corner ? Qt.TopEdge : bottom < corner ? Qt.BottomEdge : 0)
+    }
     cursorShape:
     {
       switch (edges)
