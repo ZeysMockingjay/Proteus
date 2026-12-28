@@ -84,6 +84,32 @@
         }
     };
 
+    // ---- The memory of the web app on the disk ----
+
+    // After every answer of the server, it writes all of them to the disk again. The page stands
+    // still while they are copied, up to 0.1 seconds. Now only the newest state is written, once
+    // it is quiet.
+    const SAVED = 'jellyfin-query-cache';
+    const put = IDBObjectStore.prototype.put;
+    let newest = null, saveTimer = 0;
+    const save = () => {
+        clearTimeout(saveTimer);
+        saveTimer = 0;
+        if (!newest) return;
+        const { db, name, value } = newest;
+        newest = null;
+        try { put.call(db.transaction(name, 'readwrite').objectStore(name), value, SAVED); } catch { /* closed */ }
+    };
+    const saveLater = () => { saveTimer = setTimeout(() => requestIdleCallback(save, { timeout: 5000 }), 4000); };
+    IDBObjectStore.prototype.put = function(value, key) {
+        if (key !== SAVED || !this.transaction?.db) return put.apply(this, arguments);
+        newest = { db: this.transaction.db, name: this.name, value };
+        if (!saveTimer) saveLater();
+        return null;            // the web app only waits for the transaction, which ends by itself
+    };
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
     // ---- Reading selectors ----
 
     // The index after the bracket that opens at i

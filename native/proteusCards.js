@@ -215,6 +215,43 @@
         if (!place.dataset.proteusSoon) giveSize(parent);
     };
 
+    // ---- The buttons on a poster ----
+
+    // They are only seen under the pointer, but were more than half of the work for a poster. Now they
+    // are built when the pointer gets there, for the posters in the window once it is quiet, and for
+    // all of them as soon as somebody uses the keyboard or a screen reader.
+    const menus = new Map();        // poster -> what builds its buttons
+    const inWindow = new Set();
+    const needsAll = () => /\b(layout-tv|proteusKeys|proteusReader)\b/.test(document.documentElement.className);
+    const buildMenu = card => {
+        const build = menus.get(card);
+        dropMenu(card);
+        build?.();
+    };
+    const dropMenu = card => {
+        menus.delete(card);
+        inWindow.delete(card);
+        menuWatcher.unobserve(card);
+    };
+    const buildMenus = whenQuiet(() => {
+        const all = needsAll();
+        for (const card of [...(all ? menus.keys() : inWindow)].slice(0, 2)) buildMenu(card);
+        if (all ? menus.size : inWindow.size) buildMenus();
+    });
+    const menuWatcher = new NativeObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+            if (isIntersecting && menus.has(target)) inWindow.add(target);
+            else inWindow.delete(target);
+        }
+        if (inWindow.size) buildMenus();
+    });
+    for (const name of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(name, e => {
+        const card = menus.size && e.target.closest?.('.card');
+        if (card && menus.has(card)) buildMenu(card);
+    }, { capture: true, passive: true });
+    const lookForAll = () => setTimeout(() => { if (menus.size && needsAll()) buildMenus(); });
+    document.addEventListener('keydown', lookForAll, true);
+
     const install = (React, runtime) => {
         let later = [];
         const patient = new WeakMap();  // what the web app builds a poster with -> the patient version
@@ -258,6 +295,22 @@
             patient.set(Card, Patient);
             return Patient;
         };
+        const isMenu = new WeakMap();   // component -> whether it makes the buttons
+        const Menu = ({ type, props }) => {
+            const [ready, setReady] = React.useState(needsAll);
+            const ref = React.useRef(null);
+            React.useLayoutEffect(() => {
+                const card = !ready && ref.current.closest('.card');
+                if (!card) {
+                    if (!ready) setReady(true);
+                    return;
+                }
+                menus.set(card, () => setReady(true));
+                menuWatcher.observe(card);
+                return () => dropMenu(card);
+            }, [ready]);
+            return ready ? React.createElement(type, props) : React.createElement('i', { ref, hidden: true });
+        };
         // Until a picture is there, a blurred one is calculated in its place. That takes longer than to
         // show a picture out of the cache, so it only happens if there is something to wait for.
         const Blur = ({ type, props }) => {
@@ -273,6 +326,10 @@
         runtime.jsx = function (type, props, key) {
             if (key !== undefined && typeof type === 'function' && props?.item?.Id && props.cardOptions && !props.children) {
                 return jsx(patientOf(type), props, key);
+            }
+            if (typeof type === 'function' && props?.item?.Id && props.cardOptions && 'action' in props) {
+                if (!isMenu.has(type)) isMenu.set(type, Function.prototype.toString.call(type).includes('cardOverlayContainer'));
+                if (isMenu.get(type)) return jsx(Menu, { type, props }, key);
             }
             if (typeof props?.hash === 'string' && type?.defaultProps?.resolutionX) return jsx(Blur, { type, props }, key);
             if (typeof props?.src === 'string' && props.src.includes('quality=96')) {
@@ -442,7 +499,10 @@
     };
     for (const type of ['pointerover', 'focusin']) document.addEventListener(type, openRow, { capture: true, passive: true });
     window.apiPromise?.then?.(api => {
-        const reader = isThere => document.documentElement.classList.toggle('proteusReader', isThere);
+        const reader = isThere => {
+            document.documentElement.classList.toggle('proteusReader', isThere);
+            lookForAll();
+        };
         api.system.screenReaderActive?.(reader);
         api.system.screenReaderChanged?.connect(reader);
     });

@@ -305,8 +305,27 @@
     // The place in the history. history.state has it only for some of the ways through the web app.
     const place = () => window.navigation?.currentEntry?.index ?? 0;
     let step = place();
-    const onWay = () => {
+    // The web app starts to build the page as soon as it hears of the way back, and nothing is drawn
+    // until it is done. So it hears of it once the copy is on the screen.
+    let held = [], waits = 0;
+    const deliver = () => {
+        clearTimeout(waits);
+        const events = held;
+        held = [];
+        for (const e of events) window.dispatchEvent(new e.constructor(e.type, { state: history.state, oldURL: e.oldURL, newURL: e.newURL }));
+    };
+    const onWay = e => {
+        if (!e.isTrusted) return;
         const now = location.hash, was = before;
+        if (held.length) {
+            if (now === was) {
+                held.push(e);
+                e.stopImmediatePropagation();
+                return;
+            }
+            // Somebody is faster than that
+            held = [];
+        }
         const back = place() < step;
         if (now === was) return;
         before = now;
@@ -320,6 +339,10 @@
         const copy = back && last ? last : top;
         if (!copy || copy.shape !== shape() || copy.person !== person()) return;
         show(copy, back);
+        held.push(e);
+        e.stopImmediatePropagation();
+        waits = setTimeout(deliver, 120);
+        requestAnimationFrame(() => setTimeout(deliver));
     };
     for (const name of ['popstate', 'hashchange']) window.addEventListener(name, onWay, true);
     document.addEventListener('viewshow', e => {

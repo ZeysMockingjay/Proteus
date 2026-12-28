@@ -23,7 +23,10 @@
     const MOST = 60;
     const answers = new Map();
     const pathOf = url => String(url).split(/[?#]/)[0];
-    const forget = () => answers.clear();
+    const forget = () => {
+        answers.clear();
+        dropLists();
+    };
 
     const ask = window.fetch;
     const share = (url, init, time) => {
@@ -74,7 +77,13 @@
             if (window.ApiClient?.getSavedEndpointInfo?.()?.IsInNetwork) return open.call(this, 'GET', 'data:text/plain,0', ...rest);
             dropPrepared();     // would make the connection look slower than it is
         }
-        if (!/^(GET|HEAD|OPTIONS)$/i.test(method) && !HARMLESS.test(pathOf(url))) {
+        if (/^GET$/i.test(method)) {
+            const list = listFor(String(url));
+            if (list) {
+                this.addEventListener('loadend', () => URL.revokeObjectURL(list), { once: true });
+                return open.call(this, method, list, ...rest);
+            }
+        } else if (!/^(HEAD|OPTIONS)$/i.test(method) && !HARMLESS.test(pathOf(url))) {
             forget();
             this.addEventListener('loadend', forget, { once: true });
         }
@@ -91,6 +100,54 @@
             this.addEventListener('close', forget);
         }
     };
+
+    // ---- Libraries ----
+
+    // What the web app asks for when a library is opened. Next time, the answers are here before
+    // the click. They are used once, and thrown away like the ones above.
+    const LISTS = 'proteusLists', LIST_AGE = 30 * 60 * 1000;
+    const lists = new Map();    // address -> { text, at }
+    let opened = '', openedAt = 0, noted = [], fetchedLists = 0, listTimer = 0;
+    const readLists = () => { try { return JSON.parse(localStorage.getItem(LISTS)) || {}; } catch { return {}; } };
+    function listFor(url) {
+        if (opened && performance.now() - openedAt < 3000 && url.includes(opened) && !noted.includes(url)) noted.push(url);
+        const list = lists.get(url);
+        if (!list) return null;
+        lists.delete(url);
+        return performance.now() - list.at < LIST_AGE ? URL.createObjectURL(new Blob([list.text], { type: 'application/json' })) : null;
+    }
+    const fetchLists = async () => {
+        await quiet();
+        const user = client().getCurrentUserId();
+        for (const urls of Object.values(readLists())) {
+            for (const url of urls) {
+                if (lists.has(url) || !url.includes(user) || !url.startsWith(client().serverAddress())) continue;
+                const start = fetchedLists;
+                const text = await client().fetch({ type: 'GET', url }).then(r => r.text());
+                await quiet();
+                if (start === fetchedLists) lists.set(url, { text, at: performance.now() });
+            }
+        }
+    };
+    const fetchListsSoon = pause => {
+        clearTimeout(listTimer);
+        listTimer = setTimeout(() => quietly(fetchLists), pause);
+    };
+    function dropLists() {
+        fetchedLists++;         // what is on its way is too old as well
+        if (!lists.size) return;
+        lists.clear();
+        fetchListsSoon(20000);
+    }
+    const noteLibrary = () => {
+        opened = /[?&]topParentId=([0-9a-f]{32})/i.exec(location.hash)?.[1] || '';
+        openedAt = performance.now();
+        const id = opened, urls = noted = [];
+        if (id) setTimeout(() => {
+            if (urls.length) localStorage.setItem(LISTS, JSON.stringify({ ...readLists(), [id]: urls.slice(0, 8) }));
+        }, 3000);
+    };
+    window.addEventListener('hashchange', noteLibrary, true);
 
     // ---- What comes next ----
 
@@ -234,7 +291,10 @@
         }
     };
 
-    window.addEventListener('load', () => setTimeout(() => quietly(fetchPosters), 9000));
+    window.addEventListener('load', () => {
+        fetchListsSoon(3500);
+        setTimeout(() => quietly(fetchPosters), 9000);
+    });
     window.addEventListener('load', () => setTimeout(() => whenIdle(() => {
         loadParts();
         quietly(() => client().getEndpointInfo());
