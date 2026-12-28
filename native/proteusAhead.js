@@ -26,6 +26,7 @@
     const forget = () => {
         answers.clear();
         dropLists();
+        window.proteusMenus?.();
     };
 
     const ask = window.fetch;

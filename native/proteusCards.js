@@ -262,7 +262,7 @@
     // They are only seen under the pointer, but were more than half of the work for a poster. Now they
     // are built when the pointer gets there, for the posters in the window once it is quiet, and for
     // all of them as soon as somebody uses the keyboard or a screen reader.
-    const menus = new Map();        // poster -> what builds its buttons
+    const menus = new WeakMap();    // poster -> what builds its buttons
     const inWindow = new Set();
     const needsAll = () => /\b(layout-tv|proteusKeys|proteusReader)\b/.test(document.documentElement.className);
     const buildMenu = card => {
@@ -275,10 +275,15 @@
         inWindow.delete(card);
         menuWatcher.unobserve(card);
     };
+    const missing = () => [...document.getElementsByClassName('card')].filter(card => menus.has(card));
     const buildMenus = whenQuiet(() => {
-        const all = needsAll();
-        for (const card of [...(all ? menus.keys() : inWindow)].slice(0, 2)) buildMenu(card);
-        if (all ? menus.size : inWindow.size) buildMenus();
+        for (const card of [...inWindow].slice(0, 2)) buildMenu(card);
+        if (inWindow.size) buildMenus();
+    });
+    const buildAllMenus = whenQuiet(() => {
+        const cards = missing();
+        for (const card of cards.slice(0, 4)) buildMenu(card);
+        if (cards.length > 4) buildAllMenus();
     });
     const menuWatcher = new NativeObserver(entries => {
         for (const { target, isIntersecting } of entries) {
@@ -288,11 +293,38 @@
         if (inWindow.size) buildMenus();
     });
     for (const name of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(name, e => {
-        const card = menus.size && e.target.closest?.('.card');
+        const card = e.target.closest?.('.card');
         if (card && menus.has(card)) buildMenu(card);
     }, { capture: true, passive: true });
-    const lookForAll = () => setTimeout(() => { if (menus.size && needsAll()) buildMenus(); });
-    document.addEventListener('keydown', lookForAll, true);
+    const lookForAll = () => setTimeout(() => { if (needsAll()) buildAllMenus(); });
+    document.addEventListener('keydown', e => { if (/^(Tab|Arrow)/.test(e.key)) lookForAll(); }, true);
+
+    // The posters of add-ons come with their buttons. These are taken out and put back in under the
+    // pointer, so the page has a third less in it and nobody has to get them ready.
+    const holdMenu = card => {
+        const menu = card.querySelector('.cardOverlayContainer');
+        if (!menu?.firstChild || menus.has(card) || menu.classList.contains('MuiBox-root') || card.matches(':hover')) return;
+        const buttons = document.createDocumentFragment();
+        buttons.append(...menu.childNodes);
+        held.add(card);
+        menus.set(card, () => {
+            menu.append(buttons);
+            window.proteusAdded?.(card);
+        });
+    };
+    const held = new WeakSet();
+    new MutationObserver(records => {
+        if (needsAll()) return;
+        for (const { addedNodes } of records) for (const element of addedNodes) {
+            if (element.nodeType !== 1) continue;
+            if (element.classList.contains('card')) holdMenu(element);
+            else if (element.firstElementChild) for (const card of element.getElementsByClassName('card')) holdMenu(card);
+        }
+    }).observe(document, { childList: true, subtree: true });
+    // What was watched or liked is told to the buttons that are there
+    window.proteusMenus = () => {
+        for (const card of missing()) if (held.has(card)) buildMenu(card);
+    };
 
     const install = (React, runtime) => {
         let later = [];
@@ -361,7 +393,7 @@
                 menuWatcher.observe(card);
                 return () => dropMenu(card);
             }, [ready]);
-            return ready ? React.createElement(type, props) : React.createElement('i', { ref, hidden: true });
+            return ready ? React.createElement(type, props) : React.createElement('div', { ref, className: 'cardOverlayContainer' });
         };
         // Until a picture is there, a blurred one is calculated in its place. That takes longer than to
         // show a picture out of the cache, so it only happens if there is something to wait for.
