@@ -267,6 +267,7 @@ Window
       close.accepted = false
       asleepSince = Date.now()
       asleep = true
+      web.runJavaScript("window.proteusEndFilm?.()")
       components.player.stop()
       mainWindow.hide()
       components.system.announceBackground()
