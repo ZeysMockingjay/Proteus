@@ -25,7 +25,7 @@
     const pathOf = url => String(url).split(/[?#]/)[0];
     const forget = () => {
         answers.clear();
-        dropLists();
+        lists.clear();
         window.proteusMenus?.();
     };
 
@@ -98,54 +98,51 @@
             this.addEventListener('message', e => {
                 if (typeof e.data === 'string' && /"MessageType":\s*"(UserDataChanged|LibraryChanged|RefreshProgress|UserUpdated)"/.test(e.data)) forget();
             });
-            this.addEventListener('close', forget);
+            // (behind some servers it never opens)
+            this.addEventListener('open', () => this.addEventListener('close', forget));
         }
     };
 
     // ---- Libraries ----
 
-    // What the web app asks for when a library is opened. Next time, the answers are here before
-    // the click. They are used once, and thrown away like the ones above.
-    const LISTS = 'proteusLists', LIST_AGE = 30 * 60 * 1000;
-    const lists = new Map();    // address -> { text, at }
-    let opened = '', openedAt = 0, noted = [], fetchedLists = 0, listTimer = 0;
+    // What the web app asks for when a library is opened, and cannot show anything without. The next
+    // time, it is asked for as soon as the pointer is on the link.
+    const LISTS = 'proteusLists', LIST_AGE = 20000;
+    const lists = new Map();    // address -> { answer, at, text }
+    let opened = '', openedAt = 0, noted = [];
     const readLists = () => { try { return JSON.parse(localStorage.getItem(LISTS)) || {}; } catch { return {}; } };
     function listFor(url) {
-        if (opened && performance.now() - openedAt < 3000 && url.includes(opened) && !noted.includes(url)) noted.push(url);
+        if (opened && performance.now() - openedAt < 3000 && url.includes(opened) && !noted.includes(url)
+            && /[/]Items([/][0-9a-f]{32})?[?]/i.test(url)) noted.push(url);
         const list = lists.get(url);
-        if (!list) return null;
+        if (!list?.text) return null;
         lists.delete(url);
         return performance.now() - list.at < LIST_AGE ? URL.createObjectURL(new Blob([list.text], { type: 'application/json' })) : null;
     }
-    const fetchLists = async () => {
-        await quiet();
+    const fetchLists = id => {
         const user = client().getCurrentUserId();
-        for (const urls of Object.values(readLists())) {
-            for (const url of urls) {
-                if (lists.has(url) || !url.includes(user) || !url.startsWith(client().serverAddress())) continue;
-                const start = fetchedLists;
-                const text = await client().fetch({ type: 'GET', url }).then(r => r.text());
-                await quiet();
-                if (start === fetchedLists) lists.set(url, { text, at: performance.now() });
-            }
+        for (const url of readLists()[id] || []) {
+            if (performance.now() - lists.get(url)?.at < LIST_AGE || !url.includes(user) || !url.startsWith(client().serverAddress())) continue;
+            const list = { at: performance.now(), text: '' };
+            lists.set(url, list);
+            quietly(() => client().fetch({ type: 'GET', url }).then(r => r.text()).then(text => { list.text = text; }));
         }
     };
-    const fetchListsSoon = pause => {
-        clearTimeout(listTimer);
-        listTimer = setTimeout(() => quietly(fetchLists), pause);
+    let library = '';
+    const lookForLibrary = e => {
+        const link = e.target.closest?.('a[href*="topParentId="], .card[data-type="CollectionFolder"], .card[data-type="UserView"]');
+        const id = link && (/topParentId=([0-9a-f]{32})/i.exec(link.getAttribute('href') || '')?.[1] || link.dataset.id);
+        if (id === library) return;
+        library = id;
+        if (id && !location.hash.includes(id)) fetchLists(id);
     };
-    function dropLists() {
-        fetchedLists++;         // what is on its way is too old as well
-        if (!lists.size) return;
-        lists.clear();
-        fetchListsSoon(20000);
-    }
+    for (const name of ['pointerover', 'focusin']) document.addEventListener(name, lookForLibrary, { capture: true, passive: true });
     const noteLibrary = () => {
         opened = /[?&]topParentId=([0-9a-f]{32})/i.exec(location.hash)?.[1] || '';
         openedAt = performance.now();
         const id = opened, urls = noted = [];
         if (id) setTimeout(() => {
-            if (urls.length) localStorage.setItem(LISTS, JSON.stringify({ ...readLists(), [id]: urls.slice(0, 8) }));
+            if (urls.length) localStorage.setItem(LISTS, JSON.stringify({ ...readLists(), [id]: urls.slice(0, 3) }));
         }, 3000);
     };
     window.addEventListener('hashchange', noteLibrary, true);
@@ -292,10 +289,7 @@
         }
     };
 
-    window.addEventListener('load', () => {
-        fetchListsSoon(3500);
-        setTimeout(() => quietly(fetchPosters), 9000);
-    });
+    window.addEventListener('load', () => setTimeout(() => quietly(fetchPosters), 9000));
     window.addEventListener('load', () => setTimeout(() => whenIdle(() => {
         loadParts();
         quietly(() => client().getEndpointInfo());

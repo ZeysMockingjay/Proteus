@@ -219,53 +219,79 @@ const reopen = async () => {
     set(false);
 };
 
-// Scrolls with 400 pixels a second and looks at every poster that comes into the window: how long
+// A finger scrolls quickly, and the page notes for every poster that comes into the window: how long
 // is its place empty? Placeholders of rows that are not there yet count as well.
-const WATCH = `(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
+const WATCH = `(() => {
     const POSTER = '.card, [data-proteus-soon], [class*="skeleton-card"], [class*="skeletonCard"]';
-    const has = card => {
+    const isFilled = card => {
         const picture = card.querySelector('img');
-        if (picture) return picture.complete && picture.naturalWidth > 0;
+        if (picture?.complete && picture.naturalWidth) return true;
         const style = card.querySelector('.cardImageContainer')?.style;
         return !!style && /url\\(/.test(style.backgroundImage + style.maskImage);
     };
-    const inside = card => {
-        const box = card.getBoundingClientRect();
-        return box.width > 40 && box.bottom > 60 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
+    const notes = new Map();
+    const leaves = (note, time) => {
+        note.shown += time - note.since;
+        note.empty += Math.max(0, Math.min(time, note.filled || time) - note.since);
+        note.since = 0;
     };
-    const seen = new Map();
-    const page = document.scrollingElement, from = page.scrollTop, start = performance.now();
-    let last = start;
-    for (let now = start; now - start < 3500;) {
-        page.scrollTop = from + (now - start) * 0.4;
-        await new Promise(requestAnimationFrame);
-        now = performance.now();
-        for (const card of document.querySelectorAll(POSTER)) {
-            if (!inside(card)) continue;
-            const times = seen.get(card) || [0, 0];
-            times[0] += now - last;
-            if (!has(card)) times[1] += now - last;
-            seen.set(card, times);
+    const sight = new IntersectionObserver(entries => {
+        for (const { target, isIntersecting, time } of entries) {
+            const note = notes.get(target);
+            if (!isIntersecting) { if (note.since) leaves(note, time); continue; }
+            note.since ||= time;
+            if (!note.filled && isFilled(target)) note.filled = time;
         }
-        last = now;
-    }
-    const all = [...seen.values()], sum = i => all.reduce((a, t) => a + t[i], 0);
-    return [100 * sum(1) / sum(0), sum(1) / all.length, all.length];
+    });
+    const add = root => {
+        if (root.nodeType !== 1) return;
+        for (const card of [...root.matches(POSTER) ? [root] : [], ...root.querySelectorAll(POSTER)]) {
+            if (notes.has(card)) continue;
+            notes.set(card, { since: 0, shown: 0, empty: 0, filled: 0 });
+            sight.observe(card);
+        }
+    };
+    const fills = element => {
+        const note = notes.get(element.closest?.('.card'));
+        if (note) note.filled ||= performance.now();
+    };
+    document.addEventListener('load', e => { if (e.target.localName === 'img') fills(e.target); }, true);
+    new MutationObserver(records => {
+        for (const { type, target, addedNodes } of records) {
+            if (type === 'childList') addedNodes.forEach(add);
+            else if (target.classList.contains('cardImageContainer') && /url\\(/.test(target.style.backgroundImage + target.style.maskImage)) fills(target);
+        }
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    add(document.body);
+    window.begin = () => { for (const n of notes.values()) { n.shown = n.empty = 0; if (n.since) n.since = performance.now(); } };
+    window.end = () => {
+        const seen = [...notes.values()], sum = part => seen.reduce((all, note) => all + note[part], 0);
+        for (const note of seen) if (note.since) leaves(note, performance.now());
+        const count = seen.filter(note => note.shown).length;
+        return JSON.stringify([100 * sum('empty') / sum('shown'), sum('empty') / count, count]);
+    };
 })()`;
 const posters = async (name, round) => {
     const app = open(name, name);
     for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
     await wait(4000);
-    const run = async before => {
-        await evaluate(`window.result = null; (async () => { ${before}; window.result = JSON.stringify(await ${WATCH}); })()`);
-        let result;
-        for (let k = 0; k < 150 && !result; k++) result = await evaluate('window.result') || await wait(100);
-        return JSON.parse(result);
+    await evaluate(WATCH);
+    const run = async () => {
+        const finger = spawn('python3', [new URL('finger.py', import.meta.url).pathname, '250', '2.5'], { stdio: ['ignore', 'pipe', 'inherit'] });
+        await new Promise(r => finger.stdout.once('data', r));
+        await evaluate('begin()');
+        await wait(2500);
+        const result = JSON.parse(await evaluate('end()'));
+        await wait(1000);
+        return result;
     };
-    const home = await run('0');
-    const library = await run(`const films = (await ApiClient.getUserViews()).Items.find(x => x.CollectionType === 'movies');
-        location.hash = '#/movies?topParentId=' + films.Id + '&collectionType=movies'; await new Promise(r => setTimeout(r, 3000))`);
+    const home = await run();
+    await evaluate(`(async () => {
+        const films = (await ApiClient.getUserViews()).Items.find(x => x.CollectionType === 'movies');
+        location.hash = '#/movies?topParentId=' + films.Id + '&collectionType=movies';
+    })()`);
+    await wait(4000);
+    const library = await run();
     console.log(JSON.stringify({ app: name, round, home_empty_percent: +home[0].toFixed(1), home_poster_wait_ms: Math.round(home[1]),
         library_empty_percent: +library[0].toFixed(1), library_poster_wait_ms: Math.round(library[1]) }));
     await close(app);
@@ -317,8 +343,11 @@ const library = async (name, round) => {
     for (let i = 0; i < 4; i++) {
         await evaluate(`window.result = null; (async () => {
             const films = (await ApiClient.getUserViews()).Items.find(x => x.CollectionType === 'movies');
+            const link = [...document.querySelectorAll('a[href*="topParentId=' + films.Id + '"]')].find(e => e.getClientRects().length);
+            link.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+            await new Promise(r => setTimeout(r, 300));     // from pointing at it to the click
             const start = performance.now();
-            location.hash = '#/movies?topParentId=' + films.Id + '&collectionType=movies';
+            link.click();
             const has = card => {
                 const picture = card.querySelector('img');
                 if (picture) return picture.complete && picture.naturalWidth > 0;
