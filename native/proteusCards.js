@@ -520,9 +520,10 @@
     const { addEventListener: listen, removeEventListener: stopListening } = window;
     const patients = new WeakMap();
     // These load more shortly before the end of the page. That is too late, so for them the page ends
-    // some windows earlier: the next hundred of a library, and the next rows of the home page, which
-    // still have to be asked for one by one.
-    const EARLY = [[/\/infiniteScroll\.js/, 2], [/\/homeScreen\d*\.js/, 3]];
+    // some windows earlier: the next hundred of a library, and the next rows of the home page. The home
+    // page already keeps one and a half windows itself, and builds 15 rows at once, which takes a
+    // third of a second. So not much earlier, or they come while somebody is still near the top.
+    const EARLY = [[/\/infiniteScroll\.js/, 2], [/\/homeScreen\d*\.js/, 1]];
     const patientHandler = (handler, windows) => {
         let last = -STEP, timer = 0;
         const call = e => {
@@ -603,15 +604,15 @@
         { is: (o, callback) => !o.root && o.threshold === undefined && /^\d+px$/.test(o.rootMargin), can: e => typeof e.onVisible === 'function', load: e => e.onVisible(), ahead: 500, moving: 200 },
         // Posters and pictures of the add-on that builds the home page, and its rows
         { is: (o, callback) => o.rootMargin === '50%' && callback.includes('startLazyImageLoad') || callback.includes('handleLazyImageIntersection'), ahead: 300, moving: 200 },
-        { is: (o, callback) => callback.includes('sectionEnhancePending'), ahead: 200, moving: 350, isRow: true }
+        { is: (o, callback) => callback.includes('sectionEnhancePending'), ahead: 250, moving: 200, isRow: true }
     ];
     const TOGETHER = 6;         // pictures on their way while the page is quiet
     const PER_PICTURE = 6;      // that start with one picture of the window while it moves
-    const ROWS_PER_PICTURE = 2;
+    const ROWS_PER_PICTURE = 1;
     const TOO_LONG = 3000;
 
     const next = new Map();     // place of a poster or a row -> what loads it
-    let loading = 0, frame = 0;
+    let loading = 0, isAsked = false;
     const follow = target => {
         const parent = target.isConnected && target.parentNode;
         const { start, isRow } = next.get(target);
@@ -651,34 +652,59 @@
             if (target.getBoundingClientRect().top - innerHeight < quiet * innerHeight / 100) follow(target);
         }
     });
-    // The nearest ones in the direction of the page. This runs right after a picture of the window,
-    // when asking for places costs nothing.
+    // The nearest ones in the direction of the page. Asking for a place, even for how far the page is
+    // scrolled, can make the browser lay out the page once more, up to 29 ms. It tells both by itself
+    // right after it did that anyway: here for the page, and below for what comes into reach.
     let scrolled = 0, down = true;
-    const loadMoving = () => {
-        frame = 0;
-        const { scrollTop } = document.scrollingElement;
+    const loadMoving = scrollTop => {
         if (scrollTop !== scrolled) down = scrollTop > scrolled;
         scrolled = scrollTop;
         // A row first has to ask the server what is in it, so it doesn't wait behind the posters
         const posters = [], rows = [];
-        for (const [target, { reach, isRow }] of next) {
-            const { top, bottom } = target.getBoundingClientRect();
-            const far = down ? top - innerHeight : -bottom;
+        for (const [target, one] of next) {
+            const { reach, isRow, top, bottom } = one;
+            one.from ??= scrollTop;     // (the page had been scrolled this far when the place was told)
+            const far = down ? top + one.from - scrollTop - innerHeight : scrollTop - one.from - bottom;
             if (far < reach * innerHeight / 100 && far > -innerHeight) (isRow ? rows : posters).push([far, target]);
         }
         const nearest = (list, count) => list.sort((a, b) => a[0] - b[0]).slice(0, count);
         for (const [, target] of [...nearest(rows, ROWS_PER_PICTURE), ...nearest(posters, PER_PICTURE)]) follow(target);
         if ((rows.length > ROWS_PER_PICTURE || posters.length > PER_PICTURE) && isMoving()) goAhead();
     };
+    const pagePlace = new NativeObserver(entries => {
+        pagePlace.disconnect();
+        isAsked = false;
+        loadMoving(-entries.at(-1).boundingClientRect.top);
+    });
     const goAhead = () => {
-        if (isMoving()) frame ||= requestAnimationFrame(() => setTimeout(loadMoving));
-        else loadNext();
+        if (!isMoving()) return loadNext();
+        if (isAsked) return;
+        isAsked = true;
+        pagePlace.observe(document.documentElement);
     };
     document.addEventListener('scroll', e => {
         if (e.target !== document) return;
         movedAt = performance.now();
         if (next.size) goAhead();
     }, { capture: true, passive: true });
+
+    // A row that was asked for comes whenever the server has answered, also in the middle of a movement.
+    // The add-on builds it in the next picture of the window. If no empty row is near, that can wait
+    // until the finger has rested for a second: a row with 324 studios takes 0.2 seconds.
+    const isEmptyNear = () => [...document.querySelectorAll('.page:not(.hide) .verticalSection:has(.skeleton-card, .skeleton-spotlight-item)')].some(row => {
+        const { top, bottom } = row.getBoundingClientRect();
+        return bottom > -0.1 * innerHeight && top < 1.2 * innerHeight;
+    });
+    const nativeFrame = window.requestAnimationFrame;
+    const buildRow = callback => {
+        if (performance.now() - movedAt < 1000 && !isEmptyNear()) setTimeout(buildRow, 100, callback);
+        else nativeFrame.call(window, callback);
+    };
+    window.requestAnimationFrame = function requestAnimationFrame(callback) {
+        if (callback?.name !== 'drain' || !Function.prototype.toString.call(callback).includes('enhanceFifoQueue')) return nativeFrame.call(window, callback);
+        buildRow(callback);
+        return 0;
+    };
 
     window.IntersectionObserver = class IntersectionObserver extends NativeObserver {
         #ahead;
@@ -696,9 +722,9 @@
             this.#isAddOn = !kind.load && !kind.isRow;
             const { can = () => true, load = target => callback.call(this, [{ target, isIntersecting: true, intersectionRatio: 1 }], this) } = kind;
             this.#ahead = new NativeObserver(entries => {
-                for (const { target, isIntersecting } of entries) {
+                for (const { target, isIntersecting, boundingClientRect: { top, bottom } } of entries) {
                     if (!isIntersecting || !can(target)) next.delete(target);
-                    else next.set(target, { start: () => load(target), quiet: kind.ahead, reach: kind.moving, isRow: kind.isRow });
+                    else next.set(target, { start: () => load(target), quiet: kind.ahead, reach: kind.moving, isRow: kind.isRow, top, bottom });
                 }
                 if (next.size) goAhead();
             }, { rootMargin: `${kind.moving}% 50% ${Math.max(kind.ahead, kind.moving)}% 50%` });

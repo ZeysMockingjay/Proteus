@@ -14,9 +14,9 @@
   <url type="bugtracker">https://github.com/ZeysMockingjay/Proteus/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="1.5.1" date="2026-12-28">
-      <description><p>Films start in about half the time, and Proteus opens sooner.</p></description>
-      <url>https://github.com/ZeysMockingjay/Proteus/releases/tag/v1.5.1</url>
+    <release version="1.5.2" date="2026-12-28">
+      <description><p>Films start in about half the time, Proteus opens sooner, and the home page scrolls smoothly while it is still loading.</p></description>
+      <url>https://github.com/ZeysMockingjay/Proteus/releases/tag/v1.5.2</url>
     </release>
     <release version="1.5.0" date="2026-12-28">
       <description><p>Posters are there while you scroll, libraries open at once, and Proteus is much smaller.</p></description>
