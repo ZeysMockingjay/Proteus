@@ -317,13 +317,14 @@
             const cards = [...self.rail.querySelectorAll('.card')], at = cards.indexOf(card);
             for (const other of cards) other.toggleAttribute('data-proteus-chosen', other === card);
             self.chosen = card;
-            const fact = facts.get(card.dataset.id);
-            if (!fact) {
-                learn(cards).then(() => { if (self.chosen === card && facts.has(card.dataset.id)) tell(facts.get(card.dataset.id)); }).catch(() => null);
-                return;
-            }
-            tell(fact);
-            if (at === 0) try { localStorage.setItem(KEY, JSON.stringify({ user: ApiClient.getCurrentUserId(), fact })); } catch { /* full */ }
+            const say = () => {
+                const fact = facts.get(card.dataset.id);
+                if (!fact || self.chosen !== card) return;
+                tell(fact);
+                if (at === 0) try { localStorage.setItem(KEY, JSON.stringify({ user: ApiClient.getCurrentUserId(), fact })); } catch { /* full */ }
+            };
+            if (facts.has(card.dataset.id)) say();
+            else learn(cards).then(say).catch(() => null);
         };
         $('.proteusGo').addEventListener('click', e => {
             if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || !self.chosen?.isConnected) return;
