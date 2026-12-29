@@ -329,8 +329,8 @@
             + '<span class="proteusLeft"></span><a class="proteusAim"><i></i><i></i><b></b></a><a class="proteusGo"></a><a class="proteusTitle"></a><p class="proteusMeta"></p></div>';
         tab.insertBefore(box, sections);
         page.dataset.proteusHero = '';
+        facts.clear();          // somebody may have watched something since
         const $ = name => box.querySelector(name);
-        const scene = $('.proteusScene');
         const spots = { left: [], right: [] };
         const self = { box, page, sections, rail: null, chosen: null, active: { left: 0, right: 0 } };
 
@@ -412,18 +412,23 @@
             box.classList.add('told');
             show(fact.picture || '', 'home');
         };
+        // How far each poster of the row is from the chosen one
+        self.spread = () => {
+            const cards = [...self.rail.querySelectorAll('.card')], at = cards.indexOf(self.chosen);
+            cards.forEach((c, i) => { c.dataset.proteusFar = Math.min(3, Math.abs(i - at)); });
+            return cards;
+        };
         self.choose = card => {
             if (!card || card === self.chosen) return;
             self.chosen = card;
-            const cards = [...self.rail.querySelectorAll('.card')], at = cards.indexOf(card);
-            cards.forEach((c, i) => { c.dataset.proteusFar = Math.min(3, Math.abs(i - at)); });
+            const cards = self.spread(), at = cards.indexOf(card);
             const fact = facts.get(card.dataset.id);
             if (!fact) {
                 learn(cards).then(() => { if (self.chosen === card && facts.has(card.dataset.id)) tell(facts.get(card.dataset.id)); }).catch(() => null);
                 return;
             }
             tell(fact);
-            if (at === 0) try { localStorage.setItem(KEY, JSON.stringify(fact)); } catch { /* full */ }
+            if (at === 0) try { localStorage.setItem(KEY, JSON.stringify({ user: ApiClient.getCurrentUserId(), fact })); } catch { /* full */ }
         };
         for (const name of ['.proteusAim', '.proteusGo']) $(name).addEventListener('click', e => {
             if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || !self.chosen?.isConnected) return;
@@ -432,18 +437,20 @@
         });
         // The light on the rings follows the pointer a little
         let moved = null;
-        scene.addEventListener('pointermove', e => {
+        const aim = $('.proteusAim');
+        page.addEventListener('pointermove', e => {
+            if (scrollY > innerHeight / 2 || !box.isConnected) return;
             if (!moved) requestAnimationFrame(() => {
-                const r = $('.proteusAim').getBoundingClientRect(), way = clamp((moved.clientX - r.left - r.width / 2) / innerWidth, -0.5, 0.5);
-                scene.style.setProperty('--lens-a', `${(50 + way * 62).toFixed(1)}%`);
-                scene.style.setProperty('--lens-b', `${(50 - way * 62).toFixed(1)}%`);
+                const r = aim.getBoundingClientRect(), way = clamp((moved.clientX - r.left - r.width / 2) / innerWidth, -0.5, 0.5);
+                aim.style.setProperty('--lens-a', `${(50 + way * 62).toFixed(1)}%`);
+                aim.style.setProperty('--lens-b', `${(50 - way * 62).toFixed(1)}%`);
                 moved = null;
             });
             moved = e;
         }, { passive: true });
         try {
             const last = JSON.parse(localStorage.getItem(KEY));
-            if (last) tell(last);
+            if (last?.fact && last.user === ApiClient.getCurrentUserId()) tell(last.fact);
         } catch { /* nothing yet */ }
         return self;
     };
@@ -454,6 +461,10 @@
     const dropHero = () => {
         hero?.box.remove();
         if (hero) delete hero.page.dataset.proteusHero;
+        if (hero?.rail) {
+            delete hero.rail.dataset.proteusRail;
+            for (const card of hero.rail.querySelectorAll('[data-proteus-far]')) delete card.dataset.proteusFar;
+        }
         hero = null;
     };
     let looking = 0, search = null;
@@ -481,6 +492,7 @@
             }
             const first = hero.rail?.querySelector('.card');
             if (first && !hero.chosen?.isConnected) hero.choose(first);
+            else if (hero.rail?.querySelector('.card:not([data-proteus-far])')) hero.spread();
             hero.write();
             // Nothing to show: then the page is as it always was
             if (!hero.rail && time > 9000) dropHero();
@@ -516,13 +528,13 @@
 
     // ---- The player ----
 
-    const DOTS = 21;
+    const DOTS = 21, veils = {};
     const dressPlayer = page => {
         const controls = page.querySelector('.osdControls'), bottom = page.querySelector('.videoOsdBottom-maincontrols');
         if (!controls || !bottom || page.querySelector('.proteusVeil')) return;
         const sheet = make('div', 'proteusVeil');
         for (const kind of ['open', 'aside']) {
-            const canvas = veil(kind);
+            const canvas = veils[kind] ??= veil(kind);
             canvas.className = kind;
             sheet.append(canvas);
         }
