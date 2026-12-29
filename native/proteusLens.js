@@ -1115,7 +1115,7 @@ ${desk} #videoOsdPage:has(> .videoOsdBottom-maincontrols:not(.hide):not(.videoOs
 ${desk} #videoOsdPage:has(> .videoOsdBottom-maincontrols:not(.hide):not(.videoOsdBottom-hidden)) > .proteusVolume:hover { opacity: 1; }
 
 /* The logo between the two rings of the lens */
-${on} :is(.proteusLogo, .proteusWelcome > span)::before, ${on} :is(.proteusLogo, .proteusWelcome > span)::after {
+${on} .proteusWelcome > span::before, ${on} .proteusWelcome > span::after {
     content: "";
     position: absolute;
     left: 50%;
@@ -1130,7 +1130,7 @@ ${on} :is(.proteusLogo, .proteusWelcome > span)::before, ${on} :is(.proteusLogo,
     background: radial-gradient(54% 26% at 50% 0, rgba(228, 239, 249, 0.3), rgba(228, 239, 249, 0)), radial-gradient(62% 30% at 50% 100%, rgba(244, 249, 253, 0.85), rgba(244, 249, 253, 0));
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-${on} :is(.proteusLogo, .proteusWelcome > span)::before {
+${on} .proteusWelcome > span::before {
     width: 68%;
     background: radial-gradient(62% 32% at 50% 0, rgba(248, 251, 254, 0.95), rgba(248, 251, 254, 0)), radial-gradient(54% 26% at 50% 100%, rgba(228, 239, 249, 0.34), rgba(228, 239, 249, 0));
 }
@@ -1152,10 +1152,10 @@ ${on} .proteusWelcome button {
     color: #eef3f8;
 }
 ${on} .proteusWelcome button[type=submit] { background: radial-gradient(58% 2.8px at 42% 0, #fff, rgba(255, 255, 255, 0)), radial-gradient(54% 2.4px at 60% 100%, rgba(236, 244, 251, 0.9), rgba(236, 244, 251, 0)), radial-gradient(70% 110% at 50% 118%, rgba(190, 216, 242, 0.3), rgba(190, 216, 242, 0.05)); }
-${on} .proteusLogo { margin-bottom: 26px; }
-/* The page to connect to a server, see find-webclient.html */
+${on} #loginPage :is(.raised, .button-submit) + .raised, ${on} #loginPage .btnQuick { margin-top: 14px; }
+/* The pages to connect to a server, see find-webclient.html, and to sign in */
 ${on} body:has(> #container > .logo) { background: radial-gradient(70vmax 52vmax at 50% 42%, #0c1218, #090d12 58%, #070a0e) fixed; }
-${on} #container > .logo::before, ${on} #container > .logo::after {
+${on} :is(#container > .logo, .proteusLogo)::before, ${on} :is(#container > .logo, .proteusLogo)::after {
     content: "";
     position: absolute;
     left: 50%;
@@ -1171,7 +1171,7 @@ ${on} #container > .logo::before, ${on} #container > .logo::after {
     animation: proteusSeen 0.7s ease-out both;
 }
 /* (its lower half would run through the name) */
-${on} #container > .logo::after { width: 96%; background: radial-gradient(54% 26% at 50% 0, rgba(228, 239, 249, 0.36), rgba(228, 239, 249, 0)); }
+${on} :is(#container > .logo, .proteusLogo)::after { width: 96%; background: radial-gradient(54% 26% at 50% 0, rgba(228, 239, 249, 0.36), rgba(228, 239, 249, 0)); }
 ${on} #connect-form > #title { font-weight: 400; }
 ${on} #connect-form > #address {
     margin-bottom: 1.6em;
@@ -1187,6 +1187,8 @@ ${on} #connect-form > button {
     background: radial-gradient(48% 2.8px at 42% 0, #fff, rgba(255, 255, 255, 0)), radial-gradient(46% 2.4px at 60% 100%, rgba(236, 244, 251, 0.9), rgba(236, 244, 251, 0)), radial-gradient(60% 110% at 50% 118%, rgba(190, 216, 242, 0.28), rgba(190, 216, 242, 0.03));
     box-shadow: none;
 }
+${on} #connect-form > #status { margin-bottom: 1.4em; }
+${on} #connect-form > button:focus-visible { outline: 1px solid rgba(214, 226, 238, 0.36); }
 ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); background: var(--lens-light); opacity: 0.8; }
 @media (prefers-reduced-motion: reduce) {
     ${on} .proteusWelcome > span::before, ${on} .proteusWelcome > span::after { animation: none; }
