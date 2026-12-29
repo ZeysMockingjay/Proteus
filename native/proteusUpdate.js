@@ -121,14 +121,25 @@
 
     // ---- Is there a new version? ----
 
+    // A film that is paused, or music, doesn't count
+    const isWatching = () => {
+        const playback = window.proteusPlayback;
+        const player = playback?._currentPlayer;
+        return !!player && !!playback.isPlayingVideo(player) && !playback.paused(player);
+    };
+
     window.apiPromise?.then(({ update }) => {
         if (!update) return;
         let timer = 0;
+        let later = 0;
         const look = ({ state, version }) => {
             clearInterval(timer);
+            clearTimeout(later);
             if (state !== 'ready') return;
             const show = () => {
-                if (document.visibilityState === 'visible') tell(update, version);
+                clearTimeout(later);
+                if (window.jmpInfo?.settings?.main?.quietFilms !== false && isWatching()) later = setTimeout(show, 1500);
+                else if (document.visibilityState === 'visible') tell(update, version);
                 else document.addEventListener('visibilitychange', show, { once: true });
             };
             show();

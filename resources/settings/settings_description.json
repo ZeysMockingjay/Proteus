@@ -134,6 +134,12 @@
         "default": true
       },
       {
+        "value": "quietFilms",
+        "display_name": "Don't Disturb Films",
+        "help": "The message about a new version waits until the film is paused or over.",
+        "default": true
+      },
+      {
         "value": "enableInputRepeat",
         "display_name": "Enable Input Repeat",
         "help": "Allows disabling repeating of control inputs.",
