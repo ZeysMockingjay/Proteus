@@ -163,6 +163,17 @@ static bool readMemorySaver()
   return value.typeId() != QMetaType::Bool || value.toBool();
 }
 
+/////////////////////////////////////////////////////////////////////////////////////////
+// Qt collects small pictures in large textures, whose size depends on the window. This window
+// only has a logo and a few icons, so small ones are enough. This saves about 25 MB of graphics
+// memory (measured with Intel graphics).
+static void useSmallAtlas()
+{
+  for (const char* side : { "QSG_ATLAS_WIDTH", "QSG_ATLAS_HEIGHT" })
+    if (!qEnvironmentVariableIsSet(side))
+      qputenv(side, "512");
+}
+
 #ifdef __GLIBC__
 /////////////////////////////////////////////////////////////////////////////////////////
 // The C library keeps a pool of free memory for nearly every thread, and there are about 80
@@ -175,17 +186,6 @@ static void useFewMemoryPools()
   mallopt(M_ARENA_MAX, 2);
   // For the processes of the web interface
   qputenv("MALLOC_ARENA_MAX", "2");
-}
-
-/////////////////////////////////////////////////////////////////////////////////////////
-// Qt collects small pictures in large textures, whose size depends on the window. This window
-// only has a logo and a few icons, so small ones are enough. This saves about 25 MB of graphics
-// memory (measured with Intel graphics).
-static void useSmallAtlas()
-{
-  for (const char* side : { "QSG_ATLAS_WIDTH", "QSG_ATLAS_HEIGHT" })
-    if (!qEnvironmentVariableIsSet(side))
-      qputenv(side, "512");
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
