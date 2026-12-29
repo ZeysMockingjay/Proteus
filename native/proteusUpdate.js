@@ -109,7 +109,11 @@
             await playback.play({ ...options, items, startIndex: Math.max(0, items.findIndex(x => x.Id === film.id)) });
         } else await playback.play({ ...options, ids: [film.id] });
         if (film.paused) {
-            for (let i = 0; i < 100 && !playback.isPlaying(); i++) await wait(50);
+            // Only once the picture is there: a film that is paused earlier stays at its beginning
+            const at = () => playback.isPlaying() ? playback.getPlayerState().PlayState.PositionTicks || 0 : 0;
+            for (let i = 0; i < 600 && at() <= Math.max(0, film.ticks - 5e7); i++) await wait(50);
+            const first = at();
+            for (let i = 0; i < 40 && at() === first; i++) await wait(50);
             playback.pause();
         }
     };
