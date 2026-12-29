@@ -15,6 +15,7 @@ const remap = {
 
 class inputPlugin {
     constructor({ inputManager, playbackManager }) {
+        window.proteusPlayback = playbackManager; // for proteusUpdate.js
         // The window is closed, but Proteus stays ready (webview.qml). The page ends the film itself,
         // as with its own button: it tells the server where, and leaves the page of the film.
         window.proteusEndFilm = () => {

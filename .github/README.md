@@ -38,6 +38,7 @@ Every feature of the original, in silver and glass.
 - **Films open sooner:** Proteus gets the page of a film while your pointer rests on its poster, and while you read that page, the first seconds of the film and the server's answer on how to play it. If you left it halfway, it gets them from there
 - **Finds your language:** the audio button is there for every film, with the language you prefer right next to it
 - **Says hello:** a short greeting that fits the time of day, while the first posters load. Your name and the switch are in Client Settings. *Welcome Screen* in the menu of your user brings back the light and the logo whenever you like
+- **Updates that don't get in the way:** a small message says when a new version is ready. One click restarts Proteus and brings your film back at the same place
 - **Three themes:** *Proteus Lens*, *Proteus Glass* with more glass, and *Legacy Jellyfin* for the plain original look
 - **Keeps itself up to date** in the background: new versions are built and tested on GitHub, and load while you use the app
 - Installs next to Jellyfin Desktop, and can take over its login

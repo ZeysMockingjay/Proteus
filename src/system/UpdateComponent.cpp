@@ -11,11 +11,15 @@
 #include "Paths.h"
 #include "ReleaseUpdater.h"
 #include "Version.h"
+#include "core/ProfileManager.h"
 #include "player/PlayerComponent.h"
 #include "settings/SettingsComponent.h"
 #include "settings/SettingsSection.h"
 
 #ifdef LINUX_DBUS
+#include <fcntl.h>
+#include <sys/file.h>
+
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusMetaType>
@@ -55,7 +59,15 @@ void UpdateComponent::componentPostInitialize()
 {
   connect(&PlayerComponent::Get(), &PlayerComponent::filmOpened, this, [this](bool open) {
     m_filmOpen = open;
+    m_filmPaused = false;
     if (!open && m_waiting)
+      whenFree();
+  });
+  // A paused film doesn't mind the download either
+  connect(&PlayerComponent::Get(), &PlayerComponent::playing, this, [this]() { m_filmPaused = false; });
+  connect(&PlayerComponent::Get(), &PlayerComponent::paused, this, [this]() {
+    m_filmPaused = true;
+    if (m_waiting)
       whenFree();
   });
 
@@ -141,7 +153,7 @@ void UpdateComponent::check()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void UpdateComponent::whenFree()
 {
-  m_waiting = m_filmOpen;
+  m_waiting = m_filmOpen && !m_filmPaused;
   if (!m_waiting)
     check();
 }
@@ -179,8 +191,13 @@ void UpdateComponent::restart()
     qDBusRegisterMetaType<QMap<uint, QDBusUnixFileDescriptor>>();
     qDBusRegisterMetaType<QMap<QString, QString>>();
     auto text = [](const QByteArray& s) { return s + '\0'; };
+    // The new version waits until this one has ended. The system gives the lock back at that moment.
+    const QByteArray lockFile = QFile::encodeName(ProfileManager::activeProfile().dataDir(QStringLiteral("restart.lock")));
+    const int lock = ::open(lockFile.constData(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+    if (lock >= 0)
+      ::flock(lock, LOCK_EX | LOCK_NB);
     // With the same options as this time
-    QList<QByteArray> command = { text("sh"), text("-c"), text("sleep 2; exec jellyfin-desktop \"$@\""), text("proteus") };
+    QList<QByteArray> command = { text("sh"), text("-c"), text("flock -w 8 \"$0\" true || sleep 2; exec jellyfin-desktop \"$@\""), text(lockFile) };
     for (const QString& argument : QCoreApplication::arguments().mid(1))
       command << text(argument.toLocal8Bit());
     const uint LATEST_VERSION = 2;

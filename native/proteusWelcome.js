@@ -15,7 +15,8 @@
 
     const greeting = window.proteusGreeting;
     const settings = () => window.jmpInfo.settings?.main ?? {};
-    const isWanted = () => settings().welcome !== false;
+    // After an update, Proteus goes straight back to where it was (proteusUpdate.js)
+    const isWanted = () => settings().welcome !== false && !window.proteusReturns;
     const isHome = () => /^#?\/?(home|$)/.test(location.hash.replace(/^#\//, ''));
     const isSignedIn = () => {
         try {

@@ -53,6 +53,7 @@ private:
   QString m_version;
   int m_percent = -1;
   bool m_filmOpen = false;
+  bool m_filmPaused = false;
   bool m_waiting = false;
   QTimer m_timer;
 
