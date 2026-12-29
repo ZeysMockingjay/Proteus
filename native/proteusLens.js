@@ -331,18 +331,36 @@
         page.dataset.proteusHero = '';
         const $ = name => box.querySelector(name);
         const scene = $('.proteusScene');
-        const self = { box, page, sections, rail: null, chosen: null, active: { left: 0, right: 0 } };
         const spots = { left: [], right: [] };
+        const self = { box, page, sections, rail: null, chosen: null, active: { left: 0, right: 0 } };
 
-        const mark = side => {
-            const y = spots[side][self.active[side]], here = box.querySelector(`.proteusHere.${side}`);
-            if (y == null || !here) return;
-            const { clientWidth: w } = document.documentElement, h = innerHeight, way = side === 'left' ? -1 : 1;
+        // Where the point with its two bars is, and how far it leans
+        const spot = side => {
+            const y = spots[side][self.active[side]] ?? 0, { clientWidth: w } = document.documentElement, h = innerHeight, way = side === 'left' ? -1 : 1;
             const lean = Math.atan((curve(way, y + 1, w, h) - curve(way, y - 1, w, h)) / 2) * -180 / Math.PI;
-            here.style.transform = `translate(${curve(way, y, w, h).toFixed(1)}px, ${y.toFixed(1)}px)`;
-            here.lastChild.setAttribute('transform', `rotate(${lean.toFixed(1)})`);
-            box.querySelectorAll(`.proteusWords.${side} > *`).forEach((e, i) => e.classList.toggle('here', i === self.active[side]));
+            return [`translate(${curve(way, y, w, h).toFixed(1)}px, ${y.toFixed(1)}px)`, `rotate(${lean.toFixed(1)})`];
         };
+        // It glides to the word below the pointer, and back
+        const pointTo = (side, i) => {
+            if (i < 0 || !spots[side].length) return;
+            self.active[side] = i;
+            const here = box.querySelector(`.proteusHere.${side}`), [place, lean] = spot(side);
+            here.style.transform = place;
+            here.lastChild.setAttribute('transform', lean);
+            box.querySelectorAll(`.proteusWords.${side} > *`).forEach((e, k) => e.classList.toggle('here', k === i));
+        };
+        for (const side of ['left', 'right']) {
+            const words = $(`.proteusWords.${side}`);
+            let away = 0;
+            for (const name of ['pointerover', 'focusin']) words.addEventListener(name, e => {
+                clearTimeout(away);
+                pointTo(side, [...words.children].indexOf(e.target));
+            });
+            for (const name of ['pointerout', 'focusout']) words.addEventListener(name, () => {
+                clearTimeout(away);
+                away = setTimeout(() => pointTo(side, 0), 260);
+            });
+        }
         // Words along the two curves: the places of the web app on the left, the rows of this page on the right
         let written = '';
         self.write = () => {
@@ -359,6 +377,7 @@
             const form = JSON.stringify([w, h, places.map(p => p.name), rows.map(r => r.name)]);
             if (form === written) return;
             written = form;
+            self.active = { left: 0, right: 0 };
             let arcs = '';
             for (const [side, way, list] of [['left', -1, places], ['right', 1, rows]]) {
                 const gap = Math.min(52, 0.5 * h / Math.max(1, list.length - 1)), middle = 0.41 * h;
@@ -376,12 +395,11 @@
                     return word;
                 }));
                 arcs += drawArc(way, spots[side], w, h);
-                arcs += list.length ? `<svg class="proteusHere ${side}" width="64" height="64" viewBox="-32 -32 64 64" fill="none" aria-hidden="true"><defs><radialGradient id="proteusHere${side}"><stop stop-color="#e6f1fb" stop-opacity=".5"/><stop offset=".4" stop-color="#cfe2f4" stop-opacity=".14"/><stop offset="1" stop-color="#cfe2f4" stop-opacity="0"/></radialGradient><linearGradient id="proteusBar${side}" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`
-                    + `<g><circle r="15" fill="url(#proteusHere${side})"/><circle r="3.2" fill="#f6fafd"/><rect x="${way < 0 ? 20 : -21.8}" y="-12" width="1.8" height="24" fill="url(#proteusBar${side})" opacity=".95"/><rect x="${way < 0 ? -21.8 : 20}" y="-12" width="1.8" height="24" fill="url(#proteusBar${side})" opacity=".32"/></g></svg>` : '';
+                arcs += list.length ? `<svg class="proteusHere ${side}" style="transform:${spot(side)[0]}" width="64" height="64" viewBox="-32 -32 64 64" fill="none" aria-hidden="true"><defs><radialGradient id="proteusHere${side}"><stop stop-color="#e6f1fb" stop-opacity=".5"/><stop offset=".4" stop-color="#cfe2f4" stop-opacity=".14"/><stop offset="1" stop-color="#cfe2f4" stop-opacity="0"/></radialGradient><linearGradient id="proteusBar${side}" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`
+                    + `<g transform="${spot(side)[1]}"><circle r="15" fill="url(#proteusHere${side})"/><circle r="3.2" fill="#f6fafd"/><rect x="${way < 0 ? 20 : -21.8}" y="-12" width="1.8" height="24" fill="url(#proteusBar${side})" opacity=".95"/><rect x="${way < 0 ? -21.8 : 20}" y="-12" width="1.8" height="24" fill="url(#proteusBar${side})" opacity=".32"/></g></svg>` : '';
             }
             $('.proteusArcs').innerHTML = arcs;
-            mark('left');
-            mark('right');
+            for (const side of ['left', 'right']) box.querySelectorAll(`.proteusWords.${side} > *`).forEach((e, i) => e.classList.toggle('here', i === self.active[side]));
         };
         const tell = fact => {
             $('.proteusTitle').textContent = fact.title;
@@ -698,6 +716,8 @@ ${desk} [data-proteus-centre] > .MuiStack-root > a:first-of-type {
     font-size: 0;
 }
 ${desk} [data-proteus-centre] > .MuiStack-root > a:first-of-type .MuiButton-startIcon { margin: 0; }
+/* The quick copy of the home page brings its own bar */
+${on}:has(> .proteusHome > .bar) .MuiAppBar-root { opacity: 0; }
 /* At the top of the home page, the places stand on the left curve instead */
 ${desk}:has(.homePage:not(.hide)[data-proteus-hero]) [data-proteus-centre]:not([data-proteus-over]) > .MuiStack-root:not(:focus-within) > a:not(:first-of-type) {
     opacity: 0;
@@ -725,7 +745,7 @@ ${desk} .homePage[data-proteus-hero] .homeSectionsContainer.homeSectionsContaine
 .proteusScene a { pointer-events: auto; color: inherit; text-decoration: none; cursor: pointer; }
 .proteusWords { inset: 0; pointer-events: none; }
 .proteusArcs > svg { position: absolute; left: 0; top: 0; }
-.proteusHere { margin: -32px 0 0 -32px; transition: transform 0.4s cubic-bezier(0.2, 0, 0, 1); }
+.proteusHere { margin: -32px 0 0 -32px; transition: transform 0.36s cubic-bezier(0.2, 0, 0, 1); }
 .proteusWords > a {
     padding: 6px 10px;
     margin-inline: -10px;
@@ -738,9 +758,9 @@ ${desk} .homePage[data-proteus-hero] .homeSectionsContainer.homeSectionsContaine
     transition: color 0.16s linear;
 }
 .proteusWords > a:is(:hover, :focus-visible, .here) { color: #eaf1f8; }
-.proteusWords > a { text-shadow: 0 0 16px rgba(7, 10, 14, 0.85), 0 0 4px rgba(7, 10, 14, 0.5); }
+.proteusWords > a { text-shadow: 0 0 16px rgba(7, 10, 14, 0.9), 0 0 4px rgba(7, 10, 14, 0.65); }
 .proteusScene > .proteusAim { left: 50%; top: 32.4%; width: 172px; height: 172px; margin: -86px 0 0 -86px; border-radius: 50%; }
-.proteusScene > :is(.proteusGo, .proteusLeft) { top: 32.4%; margin-top: -19px; padding: 8px 10px; font-size: 16px; line-height: 22px; text-shadow: 0 0 22px rgba(7, 10, 14, 0.5); }
+.proteusScene > :is(.proteusGo, .proteusLeft) { top: 32.4%; margin-top: -19px; padding: 8px 10px; font-size: 16px; line-height: 22px; text-shadow: 0 0 18px rgba(7, 10, 14, 0.9), 0 0 5px rgba(7, 10, 14, 0.6); }
 .proteusScene > .proteusGo { left: calc(50% + 136px); }
 .proteusScene > .proteusLeft { right: calc(50% + 136px); }
 .proteusScene > .proteusTitle {
