@@ -172,7 +172,7 @@ qt_add_qml_module(${MAIN_TARGET}
 
 # The light of the start screen, the glass of the window bar and its buttons, and the round corners
 # of the window
-set(BAR_SHADERS bladelight.frag cornercut.vert cornercut.frag windowbar.frag windowblur.frag windowbutton.frag)
+set(BAR_SHADERS bladelight.frag lensground.frag cornercut.vert cornercut.frag windowbar.frag windowblur.frag windowbutton.frag)
 foreach(S ${BAR_SHADERS})
   list(APPEND BAR_SHADER_FILES ui/shaders/${S})
   list(APPEND BAR_SHADER_OUTPUTS ${S}.qsb)

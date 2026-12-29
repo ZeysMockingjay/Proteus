@@ -105,7 +105,7 @@
                 }
                 if (e.localName === 'svg') {
                     if (c.maskImage !== 'none') paint(c, box, dim);
-                    else if (e.outerHTML.length < 24000) add(box, `color:${c.color}${dim < 0.995 ? `;opacity:${n(dim)}` : ''}`, e.outerHTML.replace(/proteus(Gather|Arc|Here|Bar)/g, 'proteusHome$1'));
+                    else if (e.outerHTML.length < 24000) add(box, `color:${c.color}${dim < 0.995 ? `;opacity:${n(dim)}` : ''}`, e.outerHTML.replace(/proteus(Gather|Arc|Here|Bar)/g, 'proteusHome$1').replace(/^(<svg[^>]*?) style="transform:[^"]*"/, '$1'));
                     continue;
                 }
                 if (e.localName === 'img') {
@@ -182,7 +182,7 @@
             const content = make('h'), bar = make('b');
             const steps = (function* () {
                 // The picture behind everything, and the dark layer on it
-                for (const e of document.querySelectorAll('.backdropContainer, .backgroundContainer, .proteusStage')) yield* read(e, content);
+                for (const e of ['.backdropContainer', '.backgroundContainer', '.proteusStage'].flatMap(name => [...document.querySelectorAll(name)])) yield* read(e, content);
                 yield* read(home, content);
                 const rail = document.querySelector('#kefin-home-category-rail');
                 if (rail && !home.contains(rail)) yield* read(rail, content);

@@ -36,6 +36,9 @@ Window
   // The start page still takes over whenever the server does not answer as it should: it
   // knows how to retry, tells what is wrong and lets the user pick another server.
   property string savedServer: ""
+  // The theme "Proteus Lens" has a bluer ground
+  property bool lens: false
+  readonly property color ground: lens ? "#070a0e" : "#0b0c0f"
   property bool quickStart: false
 
   function useStartPage(reason) {
@@ -51,6 +54,7 @@ Window
   Component.onCompleted: {
     if (components && components.settings) {
       savedServer = components.settings.getSavedServerUrl()
+      lens = components.settings.value("main", "theme") === "lens"
       quickStart = savedServer !== ""
       webUrl = quickStart ? components.settings.getStartUrl() : components.settings.getWebClientUrl(webDesktopMode)
       if (quickStart && components.settings.value("main", "welcome") && components.settings.value("main", "greetsAtStart"))
@@ -134,11 +138,23 @@ Window
     }
     z: 101
     anchors.fill: frame
-    color: "#0b0c0f"
+    color: mainWindow.ground
     visible: opacity > 0
     onVisibleChanged: if (!visible) web.runJavaScript("performance.mark('proteusStart')")     // for the benchmark
     opacity: done ? 0 : 1
     Behavior on opacity { NumberAnimation { duration: splash.greeting ? 260 : 200; easing.type: splash.greeting ? Easing.InQuad : Easing.OutCubic } }
+
+    ShaderEffect {
+      anchors.fill: parent
+      visible: mainWindow.lens
+      property real power: 1
+      property vector2d area: Qt.vector2d(width, height)
+      property vector2d middle: Qt.vector2d(sign.x + light.x + light.width / 2, sign.y + light.y + light.height / 2 + rise.y)
+      property real wide: 238
+      property real fine: 1 / Screen.devicePixelRatio
+      property real below: splash.greeting ? 1 : 0        // otherwise it would run through the name
+      fragmentShader: "qrc:/shaders/lensground.frag.qsb"
+    }
 
     Connections {
       target: mainWindow
@@ -163,9 +179,9 @@ Window
       elide: Text.ElideRight
       text: splash.greeting
       color: "#f1f4f8"
-      font { family: "Geist"; weight: Font.Medium; letterSpacing: -0.022 * font.pixelSize }
+      font { family: "Geist"; weight: mainWindow.lens ? Font.Light : Font.Medium; letterSpacing: -0.022 * font.pixelSize }
       font.pixelSize: Math.max(30, Math.min(54, parent.width * 0.031))
-      y: parent.height / 2 + 74
+      y: parent.height / 2 + (mainWindow.lens ? 124 : 74)
       opacity: shown ? 1 : 0
       transform: Translate {
         y: splash.done ? -34 : message.shown ? 0 : 22
@@ -184,6 +200,7 @@ Window
       height: 206
       // Moved like this, it doesn't run after a window that changes its size
       transform: Translate {
+        id: rise
         y: splash.done && splash.greeting ? -34 : 0
         Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.InQuad } }
       }
@@ -693,7 +710,7 @@ Window
     z: 100
     // Only a film needs a page that can be looked through. For everything else, the graphics
     // chip has half as much to do if the page simply covers what is behind it.
-    backgroundColor: mainWindow.showsFilm ? "transparent" : "#0b0c0f"
+    backgroundColor: mainWindow.showsFilm ? "transparent" : mainWindow.ground
 
     // The window can stay black after it was minimized, or after the computer slept, until the
     // page draws something. A layer around the page helps, but copies the whole window for each
@@ -753,7 +770,7 @@ Window
     function reapplyTransparentBackground()
     {
       web.backgroundColor = mainWindow.showsFilm ? "#000000" : "#010101";
-      web.backgroundColor = Qt.binding(() => mainWindow.showsFilm ? "transparent" : "#0b0c0f");
+      web.backgroundColor = Qt.binding(() => mainWindow.showsFilm ? "transparent" : mainWindow.ground);
     }
 
     onRenderProcessPidChanged: function(pid)

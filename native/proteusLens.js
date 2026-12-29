@@ -1119,9 +1119,9 @@ ${on} .proteusWelcome > span::before, ${on} .proteusWelcome > span::after {
     content: "";
     position: absolute;
     left: 50%;
-    top: 47%;
+    top: 39%;
     z-index: 2;
-    width: 106%;
+    width: 100%;
     aspect-ratio: 1;
     translate: -50% -50%;
     padding: 1.5px;
@@ -1131,13 +1131,13 @@ ${on} .proteusWelcome > span::before, ${on} .proteusWelcome > span::after {
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 ${on} .proteusWelcome > span::before {
-    width: 68%;
+    width: 66%;
     background: radial-gradient(62% 32% at 50% 0, rgba(248, 251, 254, 0.95), rgba(248, 251, 254, 0)), radial-gradient(54% 26% at 50% 100%, rgba(228, 239, 249, 0.34), rgba(228, 239, 249, 0));
 }
 /* The rings come up around the logo that the start picture left there */
 ${on} .proteusWelcome > span::before, ${on} .proteusWelcome > span::after { animation: proteusSeen 0.7s 0.05s ease-out both; }
 ${on} .proteusWelcome { background: radial-gradient(60vmax 44vmax at 50% 46%, #121b25, #0b1016 56%, #070a0e); }
-${on} .proteusWelcome > :is(p, form) { top: calc(50% + 146px); }
+${on} .proteusWelcome > :is(p, form) { top: calc(50% + 124px); }
 ${on} .proteusWelcome > p { font-weight: 300; }
 ${on} .proteusWelcome input {
     border-radius: 6px;
@@ -1159,8 +1159,8 @@ ${on} :is(#container > .logo, .proteusLogo)::before, ${on} :is(#container > .log
     content: "";
     position: absolute;
     left: 50%;
-    top: 36.5%;
-    width: 65%;
+    top: 39%;
+    width: 66%;
     aspect-ratio: 1;
     translate: -50% -50%;
     padding: 1.5px;
@@ -1171,7 +1171,7 @@ ${on} :is(#container > .logo, .proteusLogo)::before, ${on} :is(#container > .log
     animation: proteusSeen 0.7s ease-out both;
 }
 /* (its lower half would run through the name) */
-${on} :is(#container > .logo, .proteusLogo)::after { width: 96%; background: radial-gradient(54% 26% at 50% 0, rgba(228, 239, 249, 0.36), rgba(228, 239, 249, 0)); }
+${on} :is(#container > .logo, .proteusLogo)::after { width: 100%; background: radial-gradient(54% 26% at 50% 0, rgba(228, 239, 249, 0.36), rgba(228, 239, 249, 0)); }
 ${on} #connect-form > #title { font-weight: 400; }
 ${on} #connect-form > #address {
     margin-bottom: 1.6em;
@@ -1292,5 +1292,9 @@ ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); backgro
         });
     };
     if (document.documentElement) start();
-    else document.addEventListener('readystatechange', start, { once: true });
+    else new MutationObserver((_, watcher) => {
+        if (!document.documentElement) return;
+        watcher.disconnect();
+        start();
+    }).observe(document, { childList: true });
 })();
