@@ -651,8 +651,8 @@ window.jmpInfo.settingsUpdate.push(function(section) {
                 console.log('Player fullscreen notified');
             }
 
-            if (window.Events && window.playbackManager && window.playbackManager._currentPlayer) {
-                window.Events.trigger(window.playbackManager._currentPlayer, 'fullscreenchange');
+            if (window.Events && window.proteusPlayback?._currentPlayer) {
+                window.Events.trigger(window.proteusPlayback._currentPlayer, 'fullscreenchange');
             }
         }
     }

@@ -353,6 +353,7 @@
                 const ms = (options.playerStartPositionTicks || 0) / 10000;
                 this._currentPlayOptions = options;
                 this._subtitleTrackIndexToSetOnPlaying = options.mediaSource.DefaultSubtitleStreamIndex == null ? -1 : options.mediaSource.DefaultSubtitleStreamIndex;
+                document.documentElement.toggleAttribute('data-proteus-subtitles', this._subtitleTrackIndexToSetOnPlaying >= 0);
                 this._audioTrackIndexToSetOnPlaying = options.mediaSource.DefaultAudioStreamIndex;
 
                 console.log('[MPV] Audio track index:', this._audioTrackIndexToSetOnPlaying);
@@ -408,6 +409,7 @@
         setSubtitleStreamIndex(index) {
             console.log('[MPV] setSubtitleStreamIndex called with index:', index);
             this._subtitleTrackIndexToSetOnPlaying = index;
+            document.documentElement.toggleAttribute('data-proteus-subtitles', index >= 0); // for the button
 
             if (index < 0) {
                 window.api.player.setSubtitleStream(-1);
@@ -684,7 +686,9 @@
     }
 
     isFullscreen() {
-        // Check native window fullscreen state
+        // The setting arrives late when the window leaves full screen
+        if (document.documentElement.hasAttribute('data-proteus-full')) return true;
+        if (window.innerHeight < screen.height - 1) return false;
         if (window.jmpInfo && window.jmpInfo.settings && window.jmpInfo.settings.main) {
             return window.jmpInfo.settings.main.fullscreen === true;
         }
