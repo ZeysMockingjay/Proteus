@@ -97,6 +97,11 @@
                     add(box, dim < 0.995 ? `opacity:${n(dim)}` : '', '', 'canvas', ` data-lens="${safe(e.dataset.lens)}"`);
                     continue;
                 }
+                if (e.localName === 'canvas') {
+                    // The light behind the small logo
+                    if (e.width && e.width <= 160) add(box, dim < 0.995 ? `opacity:${n(dim)}` : '', '', 'img', ` alt="" src="${e.toDataURL()}"`);
+                    continue;
+                }
                 if (e.localName === 'svg') {
                     if (c.maskImage !== 'none') paint(c, box, dim);
                     else if (e.outerHTML.length < 12000) add(box, `color:${c.color}${dim < 0.995 ? `;opacity:${n(dim)}` : ''}`, e.outerHTML.replace(/proteusGather/g, 'proteusHomeGather'));
