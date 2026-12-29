@@ -10,6 +10,7 @@
 #include <QElapsedTimer>
 #include <QTextStream>
 
+#include <atomic>
 #include <functional>
 #include <vector>
 
@@ -133,7 +134,7 @@ public:
 
   Q_INVOKABLE void setPlaybackRate(int rate);
 
-  // Cached from the observed playback-time property, in milliseconds.
+  // In milliseconds, counted on since mpv was asked for it the last time.
   Q_INVOKABLE qint64 getPosition();
   // Cached from the observed duration property, in milliseconds.
   Q_INVOKABLE qint64 getDuration();
@@ -155,6 +156,9 @@ public:
       m_mpv = controller;
   }
   void initializeMpv();
+
+  // mpv has something to tell, and the main thread knows. Set by threads of mpv.
+  std::atomic_bool m_eventsWaiting{false};
 
   virtual void setWindow(QQuickWindow* window);
 
@@ -298,6 +302,18 @@ private:
   qint64 m_durationMs;
   qint64 m_positionMs;
   qint64 m_lastPositionUpdateMs;
+  // How the position is asked for (see askForPosition)
+  QTimer m_positionTimer;
+  QElapsedTimer m_positionClock;
+  double m_speed = 1;
+  bool m_positionAsked = false;
+  bool m_positionAskAgain = false;
+  // Which parts of the film are loaded: what the page knows, and what it will be told next
+  QVariantList m_ranges, m_nextRanges;
+  QTimer m_rangesTimer;
+  void tellRanges();
+  void askForPosition();
+  void positionArrived(double seconds);
   qint64 m_playbackAudioDelay;
   QQuickWindow* m_window;
   float m_mediaFrameRate;

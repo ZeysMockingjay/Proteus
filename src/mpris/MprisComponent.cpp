@@ -143,9 +143,12 @@ double MprisComponent::volume() const
   return m_volume;
 }
 
+// The page tells the position once a second, and only the time since then is missing
 qint64 MprisComponent::position() const
 {
-  return m_position;
+  if (m_playbackStatus != "Playing" || !m_positionClock.isValid())
+    return m_position;
+  return m_position + static_cast<qint64>(qMin<qint64>(m_positionClock.elapsed(), 1300) * 1000 * m_rate);
 }
 
 QString MprisComponent::loopStatus() const
@@ -274,7 +277,7 @@ void MprisComponent::Seek(qint64 offset)
   if (!canSeek())
     return;
 
-  qint64 newPos = m_position + offset;
+  qint64 newPos = position() + offset;
   if (newPos < 0)
     newPos = 0;
   if (newPos > m_duration)
@@ -393,11 +396,19 @@ void MprisComponent::notifyFullscreenChange(bool isFullscreen)
   emitPropertyChange("org.mpris.MediaPlayer2", "Fullscreen", isFullscreen);
 }
 
+// Before the speed or the state changes: how far it is by now
+void MprisComponent::holdPosition()
+{
+  m_position = position();
+  m_positionClock.start();
+}
+
 void MprisComponent::notifyRateChange(double rate)
 {
   qDebug() << "MPRIS: Received playback rate change notification from web client:" << rate;
   if (m_rate != rate)
   {
+    holdPosition();
     m_rate = rate;
     emitPropertyChange("org.mpris.MediaPlayer2.Player", "Rate", rate);
   }
@@ -477,6 +488,7 @@ void MprisComponent::notifyPlaybackState(const QString& state)
 
   if (state == "Playing")
   {
+    holdPosition();
     m_playbackStatus = "Playing";
     m_playerState = PlayerComponent::State::playing;
     updateNavigationCapabilities();
@@ -494,6 +506,7 @@ void MprisComponent::notifyPlaybackState(const QString& state)
   }
   else if (state == "Paused")
   {
+    holdPosition();
     m_playbackStatus = "Paused";
     m_playerState = PlayerComponent::State::paused;
     updateNavigationCapabilities();
@@ -545,6 +558,7 @@ void MprisComponent::notifyPlaybackState(const QString& state)
 void MprisComponent::notifyPosition(qint64 positionMs)
 {
   m_position = positionMs * 1000;
+  m_positionClock.start();
 
   if (m_seekPending && m_playerAdaptor) {
     m_seekPending = false;
@@ -556,6 +570,7 @@ void MprisComponent::notifyPosition(qint64 positionMs)
 void MprisComponent::notifySeek(qint64 positionMs)
 {
   m_position = positionMs * 1000;
+  m_positionClock.start();
 
   if (m_playerAdaptor) {
     qDebug() << "MPRIS: Player-initiated seek, emitting Seeked signal at" << m_position << "us";
@@ -787,6 +802,7 @@ void MprisComponent::updatePlaybackStatus(const QString& status)
 {
   if (m_playbackStatus != status)
   {
+    holdPosition();
     m_playbackStatus = status;
 
     updateNavigationCapabilities();

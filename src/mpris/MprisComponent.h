@@ -1,6 +1,7 @@
 #ifndef MPRISCOMPONENT_H
 #define MPRISCOMPONENT_H
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QDBusConnection>
 #include <QDBusObjectPath>
@@ -127,7 +128,9 @@ private:
 
   QString m_playbackStatus;
   QVariantMap m_metadata;
+  void holdPosition();
   qint64 m_position;
+  QElapsedTimer m_positionClock; // since m_position was set
   qint64 m_duration;
   QString m_currentTrackId;
   QString m_currentMediaType;

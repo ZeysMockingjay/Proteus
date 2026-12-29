@@ -35,14 +35,19 @@
 #include <interface/vmcs_host/vcgencmd.h>
 #endif
 
-static constexpr qint64 POSITION_UPDATE_INTERVAL_MS = 100;
+// How often the page learns where the film is, in time of the film. Videos in browsers do the same.
+static constexpr qint64 POSITION_INTERVAL_MS = 250;
+// A bit more than the time of one picture, because mpv only knows the time of the last one
+static constexpr qint64 POSITION_DELAY_MS = 45;
+static constexpr quint64 POSITION_REPLY = 1ull << 48;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 static void wakeup_cb(void *context)
 {
   auto *player = static_cast<PlayerComponent*>(context);
 
-  emit player->onMpvEvents();
+  if (!player->m_eventsWaiting.exchange(true))
+    emit player->onMpvEvents();
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -50,7 +55,7 @@ PlayerComponent::PlayerComponent(QObject* parent)
   : ComponentBase(parent), m_state(State::finished), m_paused(false), m_playbackActive(false),
   m_windowVisible(false), m_videoPlaybackActive(false), m_inPlayback(false), m_playbackCanceled(false),
   m_bufferingPercentage(100), m_lastBufferingPercentage(-1),
-  m_durationMs(0), m_positionMs(0), m_lastPositionUpdateMs(-1), m_playbackAudioDelay(0),
+  m_durationMs(0), m_positionMs(0), m_lastPositionUpdateMs(-1), m_positionTimer(this), m_rangesTimer(this), m_playbackAudioDelay(0),
   m_window(nullptr), m_mediaFrameRate(0),
   m_restoreDisplayTimer(this), m_reloadAudioTimer(this),
   m_streamSwitchImminent(false), m_doAc3Transcoding(false), m_ac3TranscodingActive(false),
@@ -205,7 +210,6 @@ void PlayerComponent::initializeMpv()
   mpv_observe_property(m_mpv->mpv(), 0, "pause", MPV_FORMAT_FLAG);
   mpv_observe_property(m_mpv->mpv(), 0, "core-idle", MPV_FORMAT_FLAG);
   mpv_observe_property(m_mpv->mpv(), 0, "cache-buffering-state", MPV_FORMAT_INT64);
-  mpv_observe_property(m_mpv->mpv(), 0, "playback-time", MPV_FORMAT_DOUBLE);
   mpv_observe_property(m_mpv->mpv(), 0, "vo-configured", MPV_FORMAT_FLAG);
   mpv_observe_property(m_mpv->mpv(), 0, "duration", MPV_FORMAT_DOUBLE);
   mpv_observe_property(m_mpv->mpv(), 0, "audio-device-list", MPV_FORMAT_NODE);
@@ -245,6 +249,12 @@ void PlayerComponent::initializeMpv()
   if (auto* s = SettingsComponent::Get().getSection(SETTINGS_SECTION_OTHER))
     connect(s, &SettingsSection::valuesUpdated, this, &PlayerComponent::updateConfiguration);
 
+  m_positionTimer.setSingleShot(true);
+  m_positionTimer.setTimerType(Qt::PreciseTimer);
+  connect(&m_positionTimer, &QTimer::timeout, this, &PlayerComponent::askForPosition);
+  m_rangesTimer.setSingleShot(true);
+  m_rangesTimer.setInterval(1000);
+  connect(&m_rangesTimer, &QTimer::timeout, this, &PlayerComponent::tellRanges);
   connect(this, &PlayerComponent::onMpvEvents, this, &PlayerComponent::handleMpvEvents, Qt::QueuedConnection);
   emit onMpvEvents();
 
@@ -605,6 +615,8 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
   {
     case MPV_EVENT_START_FILE:
     {
+      m_ranges.clear();
+      m_nextRanges.clear();
       m_inPlayback = true;
       break;
     }
@@ -645,27 +657,18 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
       if (strcmp(prop->name, "pause") == 0 && prop->format == MPV_FORMAT_FLAG)
       {
         m_paused = !!*static_cast<int*>(prop->data);
+        askForPosition();
       }
       else if (strcmp(prop->name, "core-idle") == 0 && prop->format == MPV_FORMAT_FLAG)
       {
+        m_positionMs = getPosition();
+        m_positionClock.start();
         m_playbackActive = !*static_cast<int*>(prop->data);
+        askForPosition();
       }
       else if (strcmp(prop->name, "cache-buffering-state") == 0)
       {
         m_bufferingPercentage = prop->format == MPV_FORMAT_INT64 ? static_cast<int>(*static_cast<int64_t*>(prop->data)) : 100;
-      }
-      else if (strcmp(prop->name, "playback-time") == 0 && prop->format == MPV_FORMAT_DOUBLE)
-      {
-        const double pos = *static_cast<double*>(prop->data);
-        if (qIsFinite(pos)) {
-          m_positionMs = qMax<qint64>(qRound64(pos * 1000.0), 0);
-          if (m_lastPositionUpdateMs < 0 ||
-              qAbs(m_positionMs - m_lastPositionUpdateMs) >= POSITION_UPDATE_INTERVAL_MS)
-          {
-            emit positionUpdate(static_cast<quint64>(m_positionMs));
-            m_lastPositionUpdateMs = m_positionMs;
-          }
-        }
       }
       else if (strcmp(prop->name, "vo-configured") == 0)
       {
@@ -708,7 +711,9 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
           r[QStringLiteral("end")] = static_cast<qint64>(rangeMap[QStringLiteral("end")].toDouble() * ticksPerSecond);
           ranges.append(r);
         }
-        emit bufferedRangesUpdated(ranges);
+        m_nextRanges = ranges;
+        if (!m_rangesTimer.isActive())
+          tellRanges();
       }
       else if (strcmp(prop->name, "video-dec-params") == 0)
       {
@@ -721,6 +726,19 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
         if (SettingsComponent::Get().value(SETTINGS_SECTION_VIDEO, "aspect").toString() == "force_16_9_if_4_3")
           updateVideoAspectSettings();
       }
+      break;
+    }
+    case MPV_EVENT_SEEK:
+    case MPV_EVENT_PLAYBACK_RESTART:
+      askForPosition();
+      break;
+    case MPV_EVENT_GET_PROPERTY_REPLY:
+    {
+      if (event->reply_userdata != POSITION_REPLY)
+        break;
+      auto *prop = static_cast<mpv_event_property*>(event->data);
+      const bool known = event->error >= 0 && prop->format == MPV_FORMAT_DOUBLE;
+      positionArrived(known ? *static_cast<double*>(prop->data) : qQNaN());
       break;
     }
     case MPV_EVENT_LOG_MESSAGE:
@@ -837,6 +855,7 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::handleMpvEvents()
 {
+  m_eventsWaiting = false;
   // Process all events, until the event queue is empty.
   while (1)
   {
@@ -1260,6 +1279,9 @@ void PlayerComponent::setPlaybackRate(int rate)
   if (isLater([this, rate] { setPlaybackRate(rate); }))
     return;
   double speed = rate / 1000.0;
+  m_positionMs = getPosition();
+  m_positionClock.start();
+  m_speed = speed;
   m_mpv->setProperty( "speed", speed);
   emit playbackRateChanged(speed);
 }
@@ -1267,7 +1289,63 @@ void PlayerComponent::setPlaybackRate(int rate)
 /////////////////////////////////////////////////////////////////////////////////////////
 qint64 PlayerComponent::getPosition()
 {
-  return m_positionMs;
+  if (!m_playbackActive || !m_positionClock.isValid())
+    return m_positionMs;
+  return m_positionMs + qMin(qRound64(m_positionClock.elapsed() * m_speed), 2 * POSITION_INTERVAL_MS);
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
+// mpv could report each change of the position, but then it wakes up this thread several times
+// for each picture of the film. So it is asked four times a second, and whenever something
+// happened. The questions come right after each quarter of a second of the film, so the page
+// can change the seconds it shows at the right moment.
+void PlayerComponent::askForPosition()
+{
+  if (m_positionAsked)
+  {
+    m_positionAskAgain = true; // The answer could be from before what just happened
+    return;
+  }
+  m_positionTimer.stop();
+  m_positionAsked = mpv_get_property_async(m_mpv->mpv(), POSITION_REPLY, "playback-time", MPV_FORMAT_DOUBLE) >= 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
+// While a film loads, this changes several times a second. Once a second is enough for the page.
+void PlayerComponent::tellRanges()
+{
+  if (m_ranges == m_nextRanges)
+    return;
+  m_ranges = m_nextRanges;
+  emit bufferedRangesUpdated(m_ranges);
+  m_rangesTimer.start();
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::positionArrived(double seconds)
+{
+  m_positionAsked = false;
+  if (qIsFinite(seconds))
+  {
+    m_positionMs = qMax<qint64>(qRound64(seconds * 1000.0), 0);
+    m_positionClock.start();
+    if (m_positionMs != m_lastPositionUpdateMs)
+    {
+      m_lastPositionUpdateMs = m_positionMs;
+      emit positionUpdate(static_cast<quint64>(m_positionMs));
+    }
+  }
+
+  if (m_positionAskAgain)
+  {
+    m_positionAskAgain = false;
+    askForPosition();
+  }
+  else if (m_playbackActive && m_inPlayback)
+  {
+    const qint64 left = POSITION_INTERVAL_MS - m_positionMs % POSITION_INTERVAL_MS;
+    m_positionTimer.start(static_cast<int>(left / qMax(m_speed, 0.01)) + POSITION_DELAY_MS);
+  }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////

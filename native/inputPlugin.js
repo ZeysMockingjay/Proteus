@@ -27,7 +27,6 @@ class inputPlugin {
         this.id = 'inputPlugin';
 
         this.durationCheckInterval = null;
-        this.positionUpdateInterval = null;
         this.attachedPlayer = null;
 
         (async () => {
@@ -92,6 +91,7 @@ class inputPlugin {
 
             let globalListenersAttached = false;
             let lastReportedPosition = 0;
+            let lastNotifiedPosition = 0;
 
             if (!globalListenersAttached) {
                 let lastFullscreenState = window.jmpInfo.settings.main.fullscreen;
@@ -250,23 +250,6 @@ class inputPlugin {
                         if (initialPos !== undefined && initialPos !== null) {
                             api.player.notifyPosition(Math.floor(initialPos));
                         }
-
-                        if (this.positionUpdateInterval) {
-                            clearInterval(this.positionUpdateInterval);
-                        }
-                        this.positionUpdateInterval = setInterval(() => {
-                            const positionMs = playbackManager.currentTime();
-                            if (positionMs !== undefined && positionMs !== null) {
-                                const positionDiff = Math.abs(positionMs - lastReportedPosition);
-                                if (lastReportedPosition > 0 && positionDiff > 2000) {
-                                    api.player.notifyRateChange(0.0);
-                                    api.player.notifySeek(Math.floor(positionMs));
-                                } else {
-                                    api.player.notifyPosition(Math.floor(positionMs));
-                                }
-                                lastReportedPosition = positionMs;
-                            }
-                        }, 500);
                     });
 
                     window.Events.on(player, 'pause', () => {
@@ -288,11 +271,6 @@ class inputPlugin {
                         if (this.durationCheckInterval) {
                             clearInterval(this.durationCheckInterval);
                             this.durationCheckInterval = null;
-                        }
-
-                        if (this.positionUpdateInterval) {
-                            clearInterval(this.positionUpdateInterval);
-                            this.positionUpdateInterval = null;
                         }
 
                         lastDuration = 0;
@@ -321,7 +299,9 @@ class inputPlugin {
                                 // Player-initiated seek - set rate to 0 during buffering
                                 api.player.notifyRateChange(0.0);
                                 api.player.notifySeek(Math.floor(positionMs));
-                            } else if (positionDiff > 100) {
+                            } else if (Math.abs(positionMs - lastNotifiedPosition) >= 1000) {
+                                // Proteus counts on by itself in between
+                                lastNotifiedPosition = positionMs;
                                 api.player.notifyPosition(Math.floor(positionMs));
                             }
                             lastReportedPosition = positionMs;
@@ -338,11 +318,6 @@ class inputPlugin {
         if (this.durationCheckInterval) {
             clearInterval(this.durationCheckInterval);
             this.durationCheckInterval = null;
-        }
-
-        if (this.positionUpdateInterval) {
-            clearInterval(this.positionUpdateInterval);
-            this.positionUpdateInterval = null;
         }
 
         if (this.attachedPlayer) {

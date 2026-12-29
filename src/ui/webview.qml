@@ -650,9 +650,17 @@ Window
       property bool isReady: false
       objectName: "video"
       enabled: true
-      // It has to be there once, to get ready
-      visible: mainWindow.showsFilm || !isReady
+      // It has to be there once, to get ready. After a film it stays for a moment, behind the page:
+      // only when it draws can the engine give back its memory on the graphics chip.
+      visible: mainWindow.showsFilm || !isReady || cleaning.running
       onReady: isReady = true
+
+      Timer { id: cleaning; interval: 2000 }
+      Connections
+      {
+        target: mainWindow
+        function onShowsFilmChanged() { if (!mainWindow.showsFilm) cleaning.restart() }
+      }
 
       Component.onCompleted: {
         console.log("MpvVideoItem size:", width, "x", height, "visible:", visible)

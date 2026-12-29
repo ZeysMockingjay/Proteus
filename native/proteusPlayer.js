@@ -221,11 +221,62 @@
         }
     };
 
+    // ---- Quiet while the controls are hidden ----
+
+    // Jellyfin writes the time and moves the timeline 1.4 times a second, also while nobody can see
+    // them. After each change, the add-ons of the server search the whole page again. That was more
+    // work than anything else during a film. So the newest values wait until the controls are back.
+    const waitForControls = page => {
+        const controls = page.querySelector('.videoOsdBottom-maincontrols');
+        const slider = page.querySelector('.osdPositionSlider');
+        if (!controls || !slider || controls.proteusWaits) return;
+        controls.proteusWaits = true;
+        const late = new Map();
+        const isHidden = () => controls.classList.contains('hide');
+        const hold = (element, name) => {
+            let from = element;
+            while (from && !Object.getOwnPropertyDescriptor(from, name)) from = Object.getPrototypeOf(from);
+            const { get, set } = from ? Object.getOwnPropertyDescriptor(from, name) : {};
+            if (!get || !set) return;
+            const key = {};
+            Object.defineProperty(element, name, {
+                configurable: true,
+                get() { return late.has(key) ? late.get(key).value : get.call(element); },
+                set(value) {
+                    late.delete(key);
+                    if (isHidden()) late.set(key, { value, write: () => set.call(element, value) });
+                    else set.call(element, value);
+                }
+            });
+        };
+        for (const text of page.querySelectorAll('.osdPositionText, .osdDurationText, .endsAtText')) hold(text, 'innerHTML');
+        hold(slider, 'value');
+        const ranges = slider.setBufferedRanges;
+        if (ranges) slider.setBufferedRanges = (...list) => {
+            const write = () => ranges.apply(slider, list);
+            if (isHidden()) late.set('ranges', { write });
+            else write();
+        };
+        // Before the next picture of the page
+        new MutationObserver(() => {
+            if (!late.size || isHidden()) return;
+            const all = [...late.values()];
+            late.clear();
+            for (const { write } of all) write();
+        }).observe(controls, { attributes: true, attributeFilter: ['class'] });
+    };
+
     // ---- The time ----
 
     // Jellyfin writes where the film is and how long it takes to both ends of the timeline. In the
     // look of Proteus both stand next to the buttons, so the timeline has the full width. A click
     // still changes between the length and what is left.
+    let tick = () => {}, ticks = false;
+    const running = all => {
+        const [h, m, s] = [Math.floor(all / 3600), Math.floor(all / 60) % 60, all % 60].map(String);
+        return (h === '0' ? [m] : [h, m.padStart(2, '0')]).concat(s.padStart(2, '0')).join(':');
+    };
+    const seconds = text => text.replace(/^[-\u2212]/, '').split(':').reduce((sum, part) => sum * 60 + +part, 0);
     const showClock = () => {
         const page = document.querySelector('#videoOsdPage');
         const line = page?.querySelector('.osdTimeText');
@@ -233,19 +284,42 @@
         if (!line || !now || !end || line.querySelector('.proteusClock')) return;
         const clock = Object.assign(document.createElement('button'), { type: 'button', className: 'proteusClock', tabIndex: -1, hidden: true });      // only the look of Proteus shows it
         const [at, of] = [0, 1].map(() => clock.appendChild(document.createElement('span')));
+        const put = (span, text) => { if (span.textContent !== text) span.textContent = text; };
+        let last = -1, total = 0;
+        // Jellyfin writes the time every 0.75 seconds, so the seconds don't change evenly. The
+        // player tells the position right after each full second, so both texts follow it. What is
+        // not the position stays as it is, such as the time of a program on TV.
         const write = () => {
             const left = /^[-\u2212]/.test(end.textContent);
-            at.textContent = now.textContent;
-            of.textContent = end.textContent && (left ? `\u2212${end.textContent.slice(1)}` : `/ ${end.textContent}`);
-            clock.title = left ? 'Time left' : 'Length';
+            const title = left ? 'Time left' : 'Length';
+            if (clock.title !== title) clock.title = title;
+            const second = Math.floor(last / 1000);
+            const follows = Math.abs(seconds(now.textContent) - second) <= 1;     // not if one isn't a number
+            const sum = seconds(now.textContent) + seconds(end.textContent);
+            if (Math.abs(sum - total) > 1) total = sum;
+            put(at, follows ? running(second) : now.textContent);
+            put(of, !end.textContent ? '' : !left ? `/ ${end.textContent}` :
+                `\u2212${follows && total >= second ? running(total - second) : end.textContent.slice(1)}`);
         };
         clock.addEventListener('click', () => end.click());
+        tick = position => {
+            last = position;
+            if (clock.getClientRects().length) write();
+        };
+        if (!ticks) {
+            ticks = true;
+            window.api?.player?.positionUpdate?.connect(position => tick(position));
+        }
         const watcher = new MutationObserver(write);
         for (const text of [now, end]) watcher.observe(text, { childList: true, characterData: true, subtree: true });
         write();
         line.prepend(clock);
     };
-    document.addEventListener('viewshow', e => { if (e.target.id === 'videoOsdPage') showClock(); });
+    document.addEventListener('viewshow', e => {
+        if (e.target.id !== 'videoOsdPage') return;
+        showClock();
+        waitForControls(e.target);
+    });
 
     const look = records => {
         for (const { addedNodes } of records) {
