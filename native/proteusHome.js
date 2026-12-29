@@ -37,23 +37,18 @@
     function* read(root, copy, opacity = 1) {
         // Each part that is drawn by itself starts at a whole pixel. The rows are in such parts, in
         // each other, so what is in them ends up to a pixel away from where it says it is: dx and dy
-        const stack = [[root, opacity, 0, 0, '']];
-        let dx = 0, dy = 0, through = '';     // through: the filter that is on everything in a part
+        const stack = [[root, opacity, 0, 0]];
+        let dx = 0, dy = 0;
         const { pieces, links, styles } = copy;
         const place = (x, y, w, h) => `left:${n(x)}px;top:${n(y)}px;width:${n(w)}px;height:${n(h)}px`;
         const name = style => {
             if (!styles.has(style)) styles.set(style, `${copy.letter}${styles.size}`);
             return styles.get(style);
         };
-        const add = ([x, y, ...size], style, inside = '', tag = 'i', more = '') => pieces.push(`<${tag} class="${name(through ? `${style};filter:${through}` : style)}" style="${place(x + dx, y + dy, ...size)}"${more}>${inside}</${tag}>`);
+        const add = ([x, y, ...size], style, inside = '', tag = 'i', more = '') => pieces.push(`<${tag} class="${name(style)}" style="${place(x + dx, y + dy, ...size)}"${more}>${inside}</${tag}>`);
         const paint = (c, box, dim) => {
             const fade = dim < 0.995 ? `;opacity:${n(dim)}` : '';
             const round = c.borderRadius !== '0px' ? `;border-radius:${c.borderRadius}` : '';
-            if (c.maskComposite === 'exclude, add' || c.maskComposite === 'exclude') {
-                // Only the edge of it can be seen: the rings of the theme "Proteus Lens"
-                if (document.documentElement.dataset.proteus && c.backgroundImage !== 'none') add(box, `padding:${c.paddingTop};background:${c.backgroundImage};mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)${round}${fade}`);
-                return;
-            }
             if (c.maskImage && c.maskImage !== 'none') {
                 if (seen(c.backgroundColor)) add(box, `background:${c.backgroundColor};mask:${c.maskImage} center/contain no-repeat${fade}`);
                 return;
@@ -73,8 +68,8 @@
         };
         let count = 0;
         while (stack.length) {
-            const [e, before, x, y, filter] = stack.pop();
-            [dx, dy, through] = [x, y, filter];
+            const [e, before, x, y] = stack.pop();
+            [dx, dy] = [x, y];
             if (typeof e === 'function') {
                 e();
                 continue;
@@ -89,8 +84,7 @@
             const dim = before * c.opacity;
             if (dim < 0.02) continue;
             if (c.willChange === 'transform' || c.transform !== 'none' || /layout|paint|content|strict/.test(c.contain)) [dx, dy] = [Math.round(r.left + dx) - r.left, Math.round(r.top + dy) - r.top];
-            if (c.filter !== 'none' && document.documentElement.dataset.proteus) through = c.filter;
-            const [sx, sy, sf] = [dx, dy, through];
+            const [sx, sy] = [dx, dy];
 
             if (!out && r.width && r.height) {
                 if (e.matches('.card[data-id]')) {
@@ -105,7 +99,7 @@
                 }
                 if (e.localName === 'svg') {
                     if (c.maskImage !== 'none') paint(c, box, dim);
-                    else if (e.outerHTML.length < 24000) add(box, `color:${c.color}${dim < 0.995 ? `;opacity:${n(dim)}` : ''}`, e.outerHTML.replace(/proteus(Gather|Arc|Here|Bar)/g, 'proteusHome$1').replace(/^(<svg[^>]*?) style="transform:[^"]*"/, '$1'));
+                    else if (e.outerHTML.length < 12000) add(box, `color:${c.color}${dim < 0.995 ? `;opacity:${n(dim)}` : ''}`, e.outerHTML.replace(/proteusGather/g, 'proteusHomeGather'));
                     continue;
                 }
                 if (e.localName === 'img') {
@@ -127,7 +121,7 @@
                     const at = p.position === 'absolute' ? [r.left + (parseFloat(p.left) || 0), r.top + (parseFloat(p.top) || 0)] : [r.left + (r.width - w) / 2, r.top + (r.height - h) / 2];
                     const spot = [...at, w, h], strength = dim * p.opacity;
                     if (which === '::before' && !(p.zIndex > 0)) paint(p, spot, strength);
-                    else stack.push([() => paint(p, spot, strength), 1, dx, dy, through]);    // lies above the children
+                    else stack.push([() => paint(p, spot, strength), 1, dx, dy]);    // lies above the children
                 }
                 for (const node of e.childNodes) {
                     if (node.nodeType !== 3 || !node.data.trim() || /material-icons/.test(e.className)) continue;
@@ -146,7 +140,7 @@
                 }
             }
             // The last one ends up on top, as on the page
-            for (let i = e.children.length - 1; i >= 0; i--) stack.push([e.children[i], dim, sx, sy, sf]);
+            for (let i = e.children.length - 1; i >= 0; i--) stack.push([e.children[i], dim, sx, sy]);
         }
     }
     const finish = copy => {

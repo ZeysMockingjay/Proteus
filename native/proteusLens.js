@@ -1,8 +1,8 @@
-// The theme "Proteus Lens": the page is what a lens shows, and the controls are only light.
+// The theme "Proteus Lens": the simple layout of Proteus with finer details.
 //
-// - Pictures are seen through a lens. Towards its edge they get softer, darker and bluer.
+// - The picture of a film fades into the dark like the light at the edge of a lens.
 // - There are no panels. Where glass would catch the light there is a highlight, and nothing else.
-// - The home page starts with a stage for the film that is chosen in the row below it.
+// - The home page starts with the film that is chosen in its first row.
 //
 // It lies on top of proteusTheme.js, which is the theme "Proteus Glass" by itself and stays as it is.
 // Everything here only counts while the page is marked with data-proteus="lens".
@@ -16,13 +16,13 @@
     const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
     const make = (tag, className, more = {}) => Object.assign(document.createElement(tag), { className }, more);
 
-    // ---- The lens ----
+    // ---- Pictures ----
 
     // Measured in the view through the binoculars in the film "Dune": how much is left of red, green
     // and blue, from the edge to the middle. Red goes first and blue last, so the edge turns blue.
     const FALL = [[0, 0, 0], [.008, .011, .014], [.022, .029, .036], [.043, .062, .08], [.098, .12, .158], [.196, .218, .28],
         [.416, .44, .505], [.623, .626, .672], [.826, .822, .842], [.938, .932, .942], [.984, .983, .987], [1, 1, 1]];
-    const DEEP = [7, 10, 14];       // The dark of the lens itself
+    const DEEP = [7, 10, 14];       // The dark that it fades into
     const FINE = 1024;
     let table = null;
     const smooth = (u, k) => {
@@ -35,50 +35,38 @@
         return t * t * (3 - 2 * t);
     };
 
-    // The middle and the size of each lens, in parts of the window. Its light begins to fall at "from".
-    // Below and above, the picture sinks into the dark with the same curve: nothing is left at foot[0].
-    const LENSES = {
-        home: { x: 0.5, y: 0.5, w: 0.47, h: 0.98, from: 0.6, foot: [0.765, 0.24], head: [-0.17, 0.15], dim: 0.1, up: 0.3 },
-        film: { x: 0.83, y: 0.44, w: 0.51, h: 1.02, from: 0.48, foot: [1.02, 0.55], head: [-0.17, 0.15], dim: 0.12, up: 0.25 },
-        page: { x: 0.5, y: 0.2, w: 0.72, h: 1, from: 0.1, foot: [0.95, 0.1], dim: 0.7, up: 0.3 },
-        open: { x: 0.5, y: 0.46, w: 0.485, h: 1.18, from: 0.69, foot: [1.04, 0.6], head: [-0.055, 0.22] },
-        aside: { x: 0.2, y: 0.46, w: 0.52, h: 1.18, from: 0.62, foot: [1.04, 0.6], head: [-0.055, 0.22] }
+    // A picture lies at the top right and is this wide, in parts of the window. In parts of the picture:
+    // nothing is left of it at side[0] and foot[0], and it is complete from side[1] and foot[1] on.
+    const FADES = {
+        home: { wide: 0.76, side: [0, 0.5], foot: [1, 0.42], head: [-0.2, 0.12], dim: 0.06, up: 0.25 },
+        film: { wide: 0.8, side: [0.02, 0.56], foot: [1, 0.46], head: [-0.2, 0.12], dim: 0.06, up: 0.25 },
+        page: { wide: 1, foot: [0.95, 0.1], dim: 0.7, up: 0.3 }
     };
     const MAP = [384, 216];
     const canvasOf = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
-    const each = (lens, put) => {
+    const each = (fade, put) => {
         table ??= Array.from({ length: FINE + 1 }, (_, i) => [0, 1, 2].map(k => smooth(i / FINE, k)));
         const [w, h] = MAP, canvas = canvasOf(w, h), pen = canvas.getContext('2d'), picture = pen.createImageData(w, h), d = picture.data;
-        const at = u => table[Math.round(clamp(u) * FINE)], full = table[FINE];
+        const between = (ends, v) => table[ends ? Math.round(clamp((v - ends[0]) / (ends[1] - ends[0])) * FINE) : FINE];
         for (let j = 0, n = 0; j < h; j++) {
-            const y = (j + 0.5) / h, dy = ((y - lens.y) / lens.h) ** 2;
-            const foot = lens.foot ? at((lens.foot[0] - y) / (lens.foot[0] - lens.foot[1])) : full;
-            const head = lens.head ? at((y - lens.head[0]) / (lens.head[1] - lens.head[0])) : full;
+            const y = (j + 0.5) / h, foot = between(fade.foot, y), head = between(fade.head, y);
             for (let i = 0; i < w; i++, n += 4) {
-                const x = (i + 0.5) / w, t = at((1 - Math.sqrt(((x - lens.x) / lens.w) ** 2 + dy)) / (1 - lens.from));
-                put(d, n, t[0] * foot[0] * head[0], t[1] * foot[1] * head[1], t[2] * foot[2] * head[2]);
+                // (it leans a little, so that nobody sees an upright edge)
+                const side = between(fade.side, (i + 0.5) / w - 0.14 * y * y);
+                put(d, n, ...side.map((v, k) => v * foot[k] * head[k]));
             }
         }
         pen.putImageData(picture, 0, 0);
         return canvas;
     };
     const maps = {};
-    const mapsOf = kind => maps[kind] ??= (lens => ({
-        // What is left of each colour, and what the lens adds
-        light: each(lens, (d, n, r, g, b) => { d[n] = r * 255 + 0.5; d[n + 1] = g * 255 + 0.5; d[n + 2] = b * 255 + 0.5; d[n + 3] = 255; }),
-        dark: each(lens, (d, n, r, g, b) => { d[n] = DEEP[0] * (1 - r) + 0.5; d[n + 1] = DEEP[1] * (1 - g) + 0.5; d[n + 2] = DEEP[2] * (1 - b) + 0.5; d[n + 3] = 255; }),
+    const mapsOf = kind => maps[kind] ??= (fade => ({
+        // What is left of each colour, and what the dark adds
+        light: each(fade, (d, n, r, g, b) => { d[n] = r * 255 + 0.5; d[n + 1] = g * 255 + 0.5; d[n + 2] = b * 255 + 0.5; d[n + 3] = 255; }),
+        dark: each(fade, (d, n, r, g, b) => { d[n] = DEEP[0] * (1 - r) + 0.5; d[n + 1] = DEEP[1] * (1 - g) + 0.5; d[n + 2] = DEEP[2] * (1 - b) + 0.5; d[n + 3] = 255; }),
         // How soft the picture is
-        soft: [[0.04, 0.45], [0.2, 0.85]].map(([a, b]) => each({ ...lens, from: lens.from * 0.84, foot: null, head: null }, (d, n, r) => { d[n + 3] = 255 * step(a, b, 1 - r); }))
-    }))(LENSES[kind]);
-    // For a running film: one sheet over it, which can only have one strength for all three colours.
-    // Its own colour makes up for the difference.
-    const LIT = [58, 58, 58];
-    const veil = kind => each(LENSES[kind], (d, n, r, g, b) => {
-        const a = 1 - r;
-        if (a < 0.003) return;
-        for (const [k, t] of [r, g, b].entries()) d[n + k] = clamp((LIT[k] * (t - r) + DEEP[k] * (1 - t)) / a, 0, 255) + 0.5;
-        d[n + 3] = a * 255 + 0.5;
-    });
+        soft: [[0.04, 0.45], [0.2, 0.85]].map(([a, b]) => each({ side: fade.side }, (d, n, r) => { d[n + 3] = 255 * step(a, b, 1 - r); }))
+    }))(FADES[kind]);
 
     // Fine grain. It also hides the steps that such dark colours would have.
     let grain = null;
@@ -95,38 +83,37 @@
         return grain;
     };
 
-    // Draws a picture as it looks through the lens
+    // Draws the picture of a film with its soft edges
     const draw = (canvas, image, kind) => {
-        const { width: w, height: h } = canvas, lens = LENSES[kind], pen = canvas.getContext('2d', { alpha: false });
-        const size = Math.max(w / image.naturalWidth, h / image.naturalHeight), iw = image.naturalWidth * size, ih = image.naturalHeight * size;
+        const { width: w, height: h } = canvas, fade = FADES[kind], pen = canvas.getContext('2d', { alpha: false });
+        const wide = Math.round(w * fade.wide), high = fade.wide < 1 ? Math.min(h, Math.round(wide * 9 / 16)) : h, left = w - wide;
+        const size = Math.max(wide / image.naturalWidth, high / image.naturalHeight), [iw, ih] = [wide / size, high / size];
+        pen.fillStyle = `rgb(${DEEP})`;
+        pen.fillRect(0, 0, w, h);
         pen.imageSmoothingQuality = 'high';
-        pen.drawImage(image, (w - iw) / 2, (h - ih) * lens.up, iw, ih);
+        pen.drawImage(image, (image.naturalWidth - iw) / 2, (image.naturalHeight - ih) * fade.up, iw, ih, left, 0, wide, high);
         const { light, dark, soft } = mapsOf(kind);
-        const over = (picture, how, to = pen) => {
-            to.globalCompositeOperation = how;
-            to.imageSmoothingQuality = 'high';
-            to.drawImage(picture, 0, 0, w, h);
-            to.globalCompositeOperation = 'source-over';
+        const over = (picture, how) => {
+            pen.globalCompositeOperation = how;
+            pen.drawImage(picture, left, 0, wide, high);
+            pen.globalCompositeOperation = 'source-over';
         };
         // Two softer versions of it: making a picture small and large again is the cheapest blur
-        for (const [i, tiny] of [150, 44].entries()) {
-            const steps = [[tiny, Math.round(tiny * h / w)], [tiny * 3, Math.round(tiny * 3 * h / w)]];
-            let from = canvas;
-            for (const [width, height] of steps) {
-                const next = canvasOf(width, height), to = next.getContext('2d');
+        if (fade.side) for (const [i, tiny] of [150, 44].entries()) {
+            let from = canvas, part = [left, 0, wide, high];
+            for (const width of [tiny, tiny * 3, wide]) {
+                const next = canvasOf(width, Math.round(width * high / wide)), to = next.getContext('2d');
                 to.imageSmoothingQuality = 'high';
-                to.drawImage(from, 0, 0, width, height);
-                from = next;
+                to.drawImage(from, ...part, 0, 0, next.width, next.height);
+                [from, part] = [next, [0, 0, next.width, next.height]];
             }
-            const wide = canvasOf(w, h), to = wide.getContext('2d');
-            over(from, 'source-over', to);
-            over(soft[i], 'destination-in', to);
-            over(wide, 'source-over');
+            const to = from.getContext('2d');
+            to.globalCompositeOperation = 'destination-in';
+            to.drawImage(soft[i], 0, 0, from.width, from.height);
+            over(from, 'source-over');
         }
-        if (lens.dim) {
-            pen.fillStyle = `rgba(7,10,14,${lens.dim})`;
-            pen.fillRect(0, 0, w, h);
-        }
+        pen.fillStyle = `rgba(${DEEP},${fade.dim})`;
+        pen.fillRect(left, 0, wide, high);
         over(light, 'multiply');
         over(dark, 'lighter');
         pen.fillStyle = pen.createPattern(drawGrain(), 'repeat');
@@ -278,6 +265,7 @@
                 : [item.RunTimeTicks && clock(item.RunTimeTicks), item.ProductionYear, item.Genres?.[0]],
             left: at && item.RunTimeTicks > at ? `${clock(item.RunTimeTicks - at)} left` : '',
             word: at ? 'Continue' : 'Play',
+            part: item.RunTimeTicks ? clamp(at / item.RunTimeTicks) : 0,
             picture: pictureOf(item) || thumb || ''
         };
     };
@@ -286,27 +274,6 @@
         if (!ids.length) return;
         const { Items } = await ApiClient.getItems(ApiClient.getCurrentUserId(), { Ids: ids.join(), Fields: 'Genres,PrimaryImageAspectRatio', EnableTotalRecordCount: false });
         for (const item of Items) facts.set(item.Id, describe(item));
-    };
-
-    const curve = (side, y, w, h) => w / 2 + side * 0.4245 * w * Math.sqrt(Math.max(0, 1 - ((y / h - 0.5) / 0.87) ** 2));
-    // One of the two curved lines, with a fine scale and a brighter dot for each word
-    const drawArc = (side, stops, w, h) => {
-        const from = 0.02 * h, to = 0.72 * h, n = v => Math.round(v * 10) / 10;
-        const line = Array.from({ length: 37 }, (_, i) => from + (to - from) * i / 36).map((y, i) => `${i ? 'L' : 'M'}${n(curve(side, y, w, h))} ${n(y)}`).join('');
-        const id = side < 0 ? 'proteusArcL' : 'proteusArcR';
-        let dots = '', rays = '';
-        const add = (y, r, wide, a) => {
-            const x = curve(side, y, w, h);
-            dots += `<circle cx="${n(x)}" cy="${n(y)}" r="${r}" opacity="${n(a * 10) / 10}"/>`;
-            rays += `M${n(x)} ${n(y - r * 0.6)}l${n(-side * wide)} ${n(r * 0.6)}l${n(side * wide)} ${n(r * 0.6)}z`;
-        };
-        for (let y = 0.11 * h; y < 0.7 * h; y += 17) add(y, 1, 13, 0.42 * step(0.08 * h, 0.2 * h, y) * step(0.72 * h, 0.58 * h, y) + 0.04);
-        for (const y of stops) add(y, 1.8, 24, 0.9);
-        const [near, far] = side < 0 ? [0, 1] : [1, 0];
-        return `<svg class="proteusArc" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" aria-hidden="true"><defs>
-<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${n(from)}" y2="${n(to)}"><stop stop-color="#a9c0d4" stop-opacity="0"/><stop offset=".3" stop-color="#b4c9db" stop-opacity=".42"/><stop offset=".7" stop-color="#b4c9db" stop-opacity=".42"/><stop offset="1" stop-color="#a9c0d4" stop-opacity="0"/></linearGradient>
-<linearGradient id="${id}B" x1="${near}" x2="${far}"><stop stop-color="#5f90d2" stop-opacity=".62"/><stop offset="1" stop-color="#5f90d2" stop-opacity="0"/></linearGradient></defs>
-<path d="${line}" stroke="url(#${id})" stroke-width=".9"/><path d="${rays}" fill="url(#${id}B)" opacity=".5"/><g fill="#d3e0ec">${dots}</g></svg>`;
     };
 
     const go = (card, action) => {
@@ -325,103 +292,31 @@
         if (!sections) return null;
         tab.querySelector(':scope > .proteusHero')?.remove();
         const box = make('section', 'proteusHero');
-        box.innerHTML = '<div class="proteusScene"><div class="proteusArcs"></div><nav class="proteusWords left"></nav><nav class="proteusWords right"></nav>'
-            + '<span class="proteusLeft"></span><a class="proteusAim"><i></i><i></i><b></b></a><a class="proteusGo"></a><a class="proteusTitle"></a><p class="proteusMeta"></p></div>';
+        box.innerHTML = '<a class="proteusTitle"></a><p class="proteusMeta"></p><div class="proteusActs"><a class="proteusGo"><svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true"><path d="M1 1.7v12.6c0 .6.6.9 1.1.6l10.4-6.3c.5-.3.5-.9 0-1.2L2.1 1.1C1.6.8 1 1.1 1 1.7z"/></svg><span></span></a>'
+            + '<span class="proteusPart"><i></i></span><span class="proteusLeft"></span></div>';
         tab.insertBefore(box, sections);
         page.dataset.proteusHero = '';
         facts.clear();          // somebody may have watched something since
         const $ = name => box.querySelector(name);
-        const spots = { left: [], right: [] };
-        const self = { box, page, sections, rail: null, chosen: null, active: { left: 0, right: 0 } };
-
-        // Where the point with its two bars is, and how far it leans
-        const spot = side => {
-            const y = spots[side][self.active[side]] ?? 0, { clientWidth: w } = document.documentElement, h = innerHeight, way = side === 'left' ? -1 : 1;
-            const lean = Math.atan((curve(way, y + 1, w, h) - curve(way, y - 1, w, h)) / 2) * -180 / Math.PI;
-            return [`translate(${curve(way, y, w, h).toFixed(1)}px, ${y.toFixed(1)}px)`, `rotate(${lean.toFixed(1)})`];
-        };
-        // It glides to the word below the pointer, and back
-        const pointTo = (side, i) => {
-            if (i < 0 || !spots[side].length) return;
-            self.active[side] = i;
-            const here = box.querySelector(`.proteusHere.${side}`), [place, lean] = spot(side);
-            here.style.transform = place;
-            here.lastChild.setAttribute('transform', lean);
-            box.querySelectorAll(`.proteusWords.${side} > *`).forEach((e, k) => e.classList.toggle('here', k === i));
-        };
-        for (const side of ['left', 'right']) {
-            const words = $(`.proteusWords.${side}`);
-            let away = 0;
-            for (const name of ['pointerover', 'focusin']) words.addEventListener(name, e => {
-                clearTimeout(away);
-                pointTo(side, [...words.children].indexOf(e.target));
-            });
-            for (const name of ['pointerout', 'focusout']) words.addEventListener(name, () => {
-                clearTimeout(away);
-                away = setTimeout(() => pointTo(side, 0), 260);
-            });
-        }
-        // Words along the two curves: the places of the web app on the left, the rows of this page on the right
-        let written = '';
-        self.write = () => {
-            const { clientWidth: w } = document.documentElement, h = innerHeight;
-            const discover = [...document.querySelectorAll('#kefin-home-category-rail .kefin-home-category-item')].slice(1);
-            const places = [{ name: 'Home', href: '#/home', go: () => scrollTo({ top: 0, behavior: 'smooth' }) },
-                ...discover.map(item => ({ name: item.querySelector('.kefin-home-category-btn-label')?.textContent.trim(), href: '#/home', go: () => item.querySelector('button').click() })),
-                ...[...document.querySelectorAll('.MuiAppBar-root .MuiToolbar-root > .MuiStack-root > a')].slice(1).map(a => ({ name: a.textContent.trim(), href: a.getAttribute('href') || '#/home', go: () => a.click() }))]
-                .filter(p => p.name).slice(0, 9);
-            const rows = [...sections.children].filter(s => s.matches('.verticalSection') && s.querySelector('.card') && s.getClientRects().length)
-                .map((s, i) => ({ s, i, order: s === self.rail ? -1e6 : +getComputedStyle(s).order || 0 })).sort((a, b) => a.order - b.order || a.i - b.i)
-                .map(({ s }) => ({ name: s.querySelector('.sectionTitle')?.textContent.trim(), href: '#/home', go: () => scrollTo({ top: s === self.rail ? 0 : s.getBoundingClientRect().top + scrollY - 76, behavior: 'smooth' }) }))
-                .filter(r => r.name).slice(0, 7);
-            const form = JSON.stringify([w, h, places.map(p => p.name), rows.map(r => r.name)]);
-            if (form === written) return;
-            written = form;
-            self.active = { left: 0, right: 0 };
-            let arcs = '';
-            for (const [side, way, list] of [['left', -1, places], ['right', 1, rows]]) {
-                const gap = Math.min(52, 0.5 * h / Math.max(1, list.length - 1)), middle = 0.41 * h;
-                spots[side] = list.map((_, i) => middle + (i - (list.length - 1) / 2) * gap);
-                const words = box.querySelector(`.proteusWords.${side}`);
-                words.replaceChildren(...list.map((entry, i) => {
-                    const word = make('a', '', { textContent: entry.name, href: entry.href });
-                    const x = curve(way, spots[side][i], w, h);
-                    word.style.cssText = `top:${(spots[side][i] - 17).toFixed(1)}px;${side}:${((side === 'left' ? x : w - x) + 34).toFixed(1)}px`;
-                    word.addEventListener('click', e => {
-                        if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
-                        e.preventDefault();
-                        entry.go();
-                    });
-                    return word;
-                }));
-                arcs += drawArc(way, spots[side], w, h);
-                arcs += list.length ? `<svg class="proteusHere ${side}" style="transform:${spot(side)[0]}" width="64" height="64" viewBox="-32 -32 64 64" fill="none" aria-hidden="true"><defs><radialGradient id="proteusHere${side}"><stop stop-color="#e6f1fb" stop-opacity=".5"/><stop offset=".4" stop-color="#cfe2f4" stop-opacity=".14"/><stop offset="1" stop-color="#cfe2f4" stop-opacity="0"/></radialGradient><linearGradient id="proteusBar${side}" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`
-                    + `<g transform="${spot(side)[1]}"><circle r="15" fill="url(#proteusHere${side})"/><circle r="3.2" fill="#f6fafd"/><rect x="${way < 0 ? 20 : -21.8}" y="-12" width="1.8" height="24" fill="url(#proteusBar${side})" opacity=".95"/><rect x="${way < 0 ? -21.8 : 20}" y="-12" width="1.8" height="24" fill="url(#proteusBar${side})" opacity=".32"/></g></svg>` : '';
-            }
-            $('.proteusArcs').innerHTML = arcs;
-            for (const side of ['left', 'right']) box.querySelectorAll(`.proteusWords.${side} > *`).forEach((e, i) => e.classList.toggle('here', i === self.active[side]));
-        };
+        const self = { box, page, sections, rail: null, chosen: null };
         const tell = fact => {
             $('.proteusTitle').textContent = fact.title;
-            $('.proteusTitle').style.setProperty('--long', Math.max(1, fact.title.length / 21).toFixed(2));
+            $('.proteusTitle').style.setProperty('--long', Math.max(1, fact.title.length / 24).toFixed(2));
             $('.proteusMeta').replaceChildren(...fact.meta.filter(Boolean).map(text => make('span', '', { textContent: text })));
             $('.proteusLeft').textContent = fact.left;
-            $('.proteusGo').textContent = fact.word;
-            for (const name of ['.proteusTitle', '.proteusAim', '.proteusGo']) $(name).href = `#/details?id=${fact.id}&serverId=${fact.server || ''}`;
-            $('.proteusAim').setAttribute('aria-label', `${fact.word}: ${fact.title}`);
+            $('.proteusPart').hidden = !fact.left;
+            $('.proteusPart > i').style.width = `${(fact.part * 100).toFixed(1)}%`;
+            $('.proteusGo > span').textContent = fact.word;
+            for (const name of ['.proteusTitle', '.proteusGo']) $(name).href = `#/details?id=${fact.id}&serverId=${fact.server || ''}`;
+            $('.proteusGo').setAttribute('aria-label', `${fact.word}: ${fact.title}`);
             box.classList.add('told');
             show(fact.picture || '', 'home');
         };
-        // How far each poster of the row is from the chosen one
-        self.spread = () => {
-            const cards = [...self.rail.querySelectorAll('.card')], at = cards.indexOf(self.chosen);
-            cards.forEach((c, i) => { c.dataset.proteusFar = Math.min(3, Math.abs(i - at)); });
-            return cards;
-        };
         self.choose = card => {
             if (!card || card === self.chosen) return;
+            const cards = [...self.rail.querySelectorAll('.card')], at = cards.indexOf(card);
+            for (const other of cards) other.toggleAttribute('data-proteus-chosen', other === card);
             self.chosen = card;
-            const cards = self.spread(), at = cards.indexOf(card);
             const fact = facts.get(card.dataset.id);
             if (!fact) {
                 learn(cards).then(() => { if (self.chosen === card && facts.has(card.dataset.id)) tell(facts.get(card.dataset.id)); }).catch(() => null);
@@ -430,24 +325,11 @@
             tell(fact);
             if (at === 0) try { localStorage.setItem(KEY, JSON.stringify({ user: ApiClient.getCurrentUserId(), fact })); } catch { /* full */ }
         };
-        for (const name of ['.proteusAim', '.proteusGo']) $(name).addEventListener('click', e => {
+        $('.proteusGo').addEventListener('click', e => {
             if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || !self.chosen?.isConnected) return;
             e.preventDefault();
             go(self.chosen, self.chosen.dataset.positionticks > 0 ? 'resume' : 'play');
         });
-        // The light on the rings follows the pointer a little
-        let moved = null;
-        const aim = $('.proteusAim');
-        page.addEventListener('pointermove', e => {
-            if (scrollY > innerHeight / 2 || !box.isConnected) return;
-            if (!moved) requestAnimationFrame(() => {
-                const r = aim.getBoundingClientRect(), way = clamp((moved.clientX - r.left - r.width / 2) / innerWidth, -0.5, 0.5);
-                aim.style.setProperty('--lens-a', `${(50 + way * 62).toFixed(1)}%`);
-                aim.style.setProperty('--lens-b', `${(50 - way * 62).toFixed(1)}%`);
-                moved = null;
-            });
-            moved = e;
-        }, { passive: true });
         try {
             const last = JSON.parse(localStorage.getItem(KEY));
             if (last?.fact && last.user === ApiClient.getCurrentUserId()) tell(last.fact);
@@ -463,7 +345,7 @@
         if (hero) delete hero.page.dataset.proteusHero;
         if (hero?.rail) {
             delete hero.rail.dataset.proteusRail;
-            for (const card of hero.rail.querySelectorAll('[data-proteus-far]')) delete card.dataset.proteusFar;
+            for (const card of hero.rail.querySelectorAll('[data-proteus-chosen]')) delete card.dataset.proteusChosen;
         }
         hero = null;
     };
@@ -492,8 +374,6 @@
             }
             const first = hero.rail?.querySelector('.card');
             if (first && !hero.chosen?.isConnected) hero.choose(first);
-            else if (hero.rail?.querySelector('.card:not([data-proteus-far])')) hero.spread();
-            hero.write();
             // Nothing to show: then the page is as it always was
             if (!hero.rail && time > 9000) dropHero();
             if (time > 20000 || !hero) clearInterval(looking);
@@ -526,103 +406,16 @@
         if (e.target.closest?.('.kefin-home-category-btn')) setTimeout(() => lookHome(pageOf()), 60);
     }, true);
 
-    // ---- The player ----
-
-    const DOTS = 21, veils = {};
-    const dressPlayer = page => {
-        const controls = page.querySelector('.osdControls'), bottom = page.querySelector('.videoOsdBottom-maincontrols');
-        if (!controls || !bottom || page.querySelector('.proteusVeil')) return;
-        const sheet = make('div', 'proteusVeil');
-        for (const kind of ['open', 'aside']) {
-            const canvas = veils[kind] ??= veil(kind);
-            canvas.className = kind;
-            sheet.append(canvas);
-        }
-        page.prepend(sheet);
-
-        // The time above the point. While the point is dragged, both come from the same value.
-        const line = controls.querySelector('.osdPositionSlider'), track = line?.closest('.sliderContainer')?.querySelector('.mdl-slider-background-lower');
-        if (track) {
-            const point = make('span', 'proteusNow'), now = point.appendChild(document.createElement('b'));
-            line.closest('.sliderContainer').append(point);
-            const seconds = text => (text || '').replace(/^[-\u2212]/, '').split(':').reduce((sum, part) => sum * 60 + +part, 0);
-            const running = all => {
-                const [h, m, s] = [Math.floor(all / 3600), Math.floor(all / 60) % 60, Math.floor(all) % 60].map(String);
-                return (h === '0' ? [m] : [h, m.padStart(2, '0')]).concat(s.padStart(2, '0')).join(':');
-            };
-            let drags = false, total = 0;
-            const write = () => {
-                const part = (parseFloat(track.style.width) || 0) / 100;
-                point.style.left = `calc(8px + ${(part * 100).toFixed(2)}% - ${(part * 16).toFixed(1)}px)`;
-                const at = page.querySelector('.osdPositionText')?.textContent, end = page.querySelector('.osdDurationText')?.textContent;
-                if (!drags) total = /^[-\u2212]/.test(end) ? seconds(at) + seconds(end) : seconds(end);
-                const text = drags && total > 0 ? running(part * total) : page.querySelector('.proteusClock > span')?.textContent || at || '';
-                if (now.textContent !== text) now.textContent = text;
-            };
-            new MutationObserver(write).observe(track, { attributes: true, attributeFilter: ['style'] });
-            const clockText = page.querySelector('.proteusClock');
-            if (clockText) new MutationObserver(write).observe(clockText, { childList: true, characterData: true, subtree: true });
-            line.addEventListener('pointerdown', () => { drags = true; });
-            for (const name of ['pointerup', 'pointercancel', 'change']) line.addEventListener(name, () => { drags = false; });
-            write();
-        }
-
-        // The volume: a scale on the curve at the right. It moves the slider of the web app.
-        const volume = controls.querySelector('.osdVolumeSlider'), level = volume?.closest('.sliderContainer')?.querySelector('.mdl-slider-background-lower');
-        if (level) {
-            const scale = make('div', 'proteusVolume', { title: 'Volume' });
-            scale.innerHTML = '<svg fill="none" aria-hidden="true"></svg>';
-            page.append(scale);
-            const svg = scale.firstChild, n = v => Math.round(v * 10) / 10;
-            let size = '';
-            const write = () => {
-                const w = innerWidth, h = innerHeight, now = `${w}x${h}`, part = clamp((parseFloat(level.style.width) || 0) / 100);
-                const y = i => h * (0.655 - 0.37 * i / (DOTS - 1)), x = v => curve(1, v, w, h) - w + 170;
-                if (now !== size) {
-                    size = now;
-                    svg.setAttribute('viewBox', `0 0 170 ${h}`);
-                    svg.innerHTML = '<defs><linearGradient id="proteusVol" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#c3d5e5" stop-opacity="0"/><stop offset=".25" stop-color="#c3d5e5" stop-opacity=".34"/><stop offset=".75" stop-color="#c3d5e5" stop-opacity=".34"/><stop offset="1" stop-color="#c3d5e5" stop-opacity="0"/></linearGradient></defs>'
-                        + `<path d="${Array.from({ length: 25 }, (_, i) => h * (0.12 + 0.68 * i / 24)).map((v, i) => `${i ? 'L' : 'M'}${n(x(v))} ${n(v)}`).join('')}" stroke="url(#proteusVol)" stroke-width=".9"/>`
-                        + Array.from({ length: DOTS }, (_, i) => `<circle cx="${n(x(y(i)))}" cy="${n(y(i))}" r="1.4"/>`).join('') + '<g><circle r="13" opacity=".12"/><circle r="3.2"/><rect x="-19" y="-10" width="1.8" height="20"/><rect x="17.2" y="-10" width="1.8" height="20" opacity=".4"/></g>';
-                }
-                svg.querySelectorAll('circle[cx]').forEach((dot, i) => dot.setAttribute('opacity', i / (DOTS - 1) <= part + 0.001 ? 0.95 : 0.26));
-                const at = h * (0.655 - 0.37 * part);
-                svg.lastChild.setAttribute('transform', `translate(${n(x(at))} ${n(at)})`);
-                scale.setAttribute('aria-valuenow', Math.round(part * 100));
-            };
-            const put = e => {
-                volume.value = clamp((0.655 - e.clientY / innerHeight) / 0.37) * 100;
-                volume.dispatchEvent(new Event('input', { bubbles: true }));
-                volume.dispatchEvent(new Event('change', { bubbles: true }));
-            };
-            scale.addEventListener('pointerdown', e => {
-                if (e.button) return;
-                e.stopPropagation();
-                scale.setPointerCapture(e.pointerId);
-                put(e);
-                scale.onpointermove = put;
-            });
-            scale.addEventListener('pointerup', () => { scale.onpointermove = null; });
-            for (const name of ['click', 'dblclick']) scale.addEventListener(name, e => e.stopPropagation());
-            new MutationObserver(write).observe(level, { attributes: true, attributeFilter: ['style'] });
-            window.addEventListener('resize', write);
-            write();
-        }
-    };
-    // A menu of the player: the lens moves aside, and the words stand in its dark edge
-    const watchMenus = new MutationObserver(() => {
-        const sheet = document.querySelector('#videoOsdPage .proteusVeil');
-        if (!sheet) return;
-        const menu = document.querySelector('.dialogContainer .actionSheet');
-        const box = menu?.getBoundingClientRect();
-        sheet.classList.toggle('aside', !!box && box.left + box.width / 2 > innerWidth * 0.55);
-    });
-
     // ---- The look ----
 
     const on = 'html[data-proteus="lens"]';
     const desk = `${on}.layout-desktop`;
     const controls = '.raised, .fab, .btnPlay, .MuiButton-root, .smart-search-btn, .emby-input, .emby-textarea, .emby-select';
+    // A shade over a film. It starts and ends without an edge, and gets bluer where it gets weaker.
+    const shade = (to, most) => `linear-gradient(${to}, ${Array.from({ length: 13 }, (_, i) => {
+        const u = i / 12, blue = [5 + 9 * u, 8 + 15 * u, 12 + 24 * u].map(Math.round);
+        return `rgba(${blue}, ${(most * (1 - step(0, 1, u))).toFixed(3)}) ${(u * 100).toFixed(1)}%`;
+    }).join(', ')})`;
     const css = () => `
 /* A highlight is a very flat ellipse on an edge: widest in its middle, and thinner to both sides. */
 ${on} {
@@ -651,6 +444,8 @@ ${on} {
     --rounded-cards: 4px !important;
     --jf-card-borderRadius: 4px;
     --lens-light: radial-gradient(46% 2px at 40% 0, rgba(240, 247, 253, 0.8), rgba(240, 247, 253, 0)), radial-gradient(44% 1.7px at 62% 100%, rgba(208, 224, 240, 0.46), rgba(208, 224, 240, 0));
+    --lens-first: radial-gradient(58% 2.8px at 42% 0, #fff, rgba(255, 255, 255, 0)), radial-gradient(54% 2.4px at 60% 100%, rgba(236, 244, 251, 0.9), rgba(236, 244, 251, 0)), radial-gradient(70% 110% at 50% 118%, rgba(190, 216, 242, 0.3), rgba(190, 216, 242, 0.05));
+    --lens-over: radial-gradient(56% 2.4px at 46% 0, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0)), radial-gradient(52% 2px at 56% 100%, rgba(224, 236, 247, 0.7), rgba(224, 236, 247, 0)), radial-gradient(60% 90% at 56% 116%, rgba(178, 206, 236, 0.18), rgba(178, 206, 236, 0));
     --lens-gleam: radial-gradient(52% 60% at 60% 112%, rgba(178, 206, 236, 0.1), rgba(178, 206, 236, 0));
 }
 :where(html[data-proteus="lens"]) { background-color: #070a0e !important; }
@@ -717,121 +512,64 @@ ${desk} .MuiAppBar-root:not(.osdHeader):has(> [data-proteus-over])::before { opa
 ${on} .MuiAppBar-root :is(.MuiButton-root, .MuiIconButton-root, .headerButton):hover { background: var(--lens-gleam) !important; }
 ${on} .MuiAppBar-root .MuiButton-root { font-weight: 400; color: rgba(214, 226, 238, 0.86); }
 ${on} .MuiAppBar-root .MuiAvatar-root:not(:has(img)) { background: none; }
-${desk} [data-proteus-centre] { position: relative; }
-${desk} [data-proteus-centre] > .MuiStack-root > a:first-of-type {
-    position: absolute;
-    left: 50%;
-    width: 56px;
-    min-width: 0;
-    padding: 0;
-    translate: -50% 0;
-    font-size: 0;
-}
-${desk} [data-proteus-centre] > .MuiStack-root > a:first-of-type .MuiButton-startIcon { margin: 0; }
+/* The places are words, without a symbol each */
+${desk} .MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root > .MuiStack-root > a:not(:first-of-type) .MuiButton-startIcon,
+${desk} .MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root > .MuiStack-root > a[id^="customTabButton"]::before { display: none; }
+${desk} .MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root > .MuiStack-root > a:not(:first-of-type) { padding-inline: 11px; }
 /* The quick copy of the home page brings its own bar */
 ${on}:has(> .proteusHome > .bar) .MuiAppBar-root { opacity: 0; }
-/* At the top of the home page, the places stand on the left curve instead */
-${desk}:has(.homePage:not(.hide)[data-proteus-hero]) [data-proteus-centre]:not([data-proteus-over]) > .MuiStack-root:not(:focus-within) > a:not(:first-of-type) {
-    opacity: 0;
-    pointer-events: none;
-}
-${desk}:has(.homePage:not(.hide)[data-proteus-hero]) #kefin-home-category-rail { display: none !important; }
+/* Home and Discover: a fading line below the chosen one */
+${desk} .kefin-home-category-item .kefin-home-category-btn-label.kefin-home-category-btn-label { box-shadow: none; font-weight: 400 !important; }
+${desk} .kefin-home-category-item.is-active .kefin-home-category-btn-label.kefin-home-category-btn-label { box-shadow: none; background: radial-gradient(56% 1.8px at 50% 100%, #f4f9fd, rgba(244, 249, 253, 0)) !important; }
 
-/* The stage of the home page */
+/* The start of the home page: the chosen film, what it is, and one button */
 .proteusHero { display: none; }
 ${desk} .proteusHero:not([hidden]) {
-    display: block;
-    position: relative;
-    height: calc(100vh - 71px - 246px);
-    min-height: 330px;
-}
-${desk} .homePage[data-proteus-hero] .homeSectionsContainer.homeSectionsContainer { padding-top: 0 !important; }
-.proteusScene {
-    position: absolute;
-    inset: -71px 0 auto;
-    height: 100vh;
-    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    box-sizing: border-box;
+    height: calc(100vh - 71px - 318px);
+    min-height: 300px;
+    padding: 0 3.3% 34px;
     color: #eef3f8;
 }
-.proteusScene > :is(a, nav, span, p), .proteusWords > a { position: absolute; margin: 0; white-space: nowrap; }
-.proteusScene a { pointer-events: auto; color: inherit; text-decoration: none; cursor: pointer; }
-.proteusWords { inset: 0; pointer-events: none; }
-.proteusArcs > svg { position: absolute; left: 0; top: 0; }
-.proteusHere { margin: -32px 0 0 -32px; transition: transform 0.36s cubic-bezier(0.2, 0, 0, 1); }
-.proteusWords > a {
-    padding: 6px 10px;
-    margin-inline: -10px;
-    font-size: 15.5px;
-    line-height: 22px;
-    max-width: 230px;
+${desk} .homePage[data-proteus-hero] .homeSectionsContainer.homeSectionsContainer { padding-top: 0 !important; }
+.proteusHero > *, .proteusActs > * { margin: 0; white-space: nowrap; }
+.proteusHero a { color: inherit; text-decoration: none; cursor: pointer; }
+.proteusHero > .proteusTitle {
+    max-width: 72%;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: #a9bccd;
-    transition: color 0.16s linear;
-}
-.proteusWords > a:is(:hover, :focus-visible, .here) { color: #eaf1f8; }
-.proteusWords > a { text-shadow: 0 0 16px rgba(7, 10, 14, 0.9), 0 0 4px rgba(7, 10, 14, 0.65); }
-.proteusScene > .proteusAim { left: 50%; top: 32.4%; width: 172px; height: 172px; margin: -86px 0 0 -86px; border-radius: 50%; }
-.proteusScene > :is(.proteusGo, .proteusLeft) { top: 32.4%; margin-top: -19px; padding: 8px 10px; font-size: 16px; line-height: 22px; text-shadow: 0 0 18px rgba(7, 10, 14, 0.9), 0 0 5px rgba(7, 10, 14, 0.6); }
-.proteusScene > .proteusGo { left: calc(50% + 136px); }
-.proteusScene > .proteusLeft { right: calc(50% + 136px); }
-.proteusScene > .proteusTitle {
-    left: 50%;
-    top: 61.8%;
-    translate: -50% -100%;
-    max-width: 88%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: calc(min(4.7vw, 9.2vh) / var(--long, 1));
+    font-size: clamp(34px, min(4.1vw, 8vh) / var(--long, 1), 78px);
     font-weight: 300;
     line-height: 1.16;
-    letter-spacing: -0.014em;
+    letter-spacing: -0.018em;
 }
-.proteusScene > .proteusMeta { left: 50%; top: 62.6%; translate: -50% 0; display: flex; gap: 30px; font-size: 16px; line-height: 24px; color: #d5e0ea; }
-.proteusHero:not(.told) :is(.proteusAim, .proteusGo, .proteusLeft) { visibility: hidden; }
+.proteusHero > .proteusMeta { display: flex; gap: 22px; margin-top: 8px; font-size: 15.5px; line-height: 24px; color: #bccbd9; }
+.proteusActs { display: flex; align-items: center; margin-top: 22px; }
+.proteusActs > .proteusGo {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    height: 44px;
+    margin-right: 22px;
+    padding: 0 24px 0 20px;
+    border-radius: 99px;
+    font-size: 15.5px;
+}
+/* How much of it was seen: a fine line with a small bar where it goes on */
+.proteusPart { position: relative; width: 116px; height: 1.5px; border-radius: 1px; background: rgba(206, 222, 238, 0.24); }
+.proteusPart[hidden] { display: none; }
+.proteusPart > i { position: absolute; inset: 0 auto 0 0; min-width: 2px; background: linear-gradient(90deg, rgba(214, 228, 242, 0.5), #f4f9fd); }
+.proteusPart > i::after { content: ""; position: absolute; right: -1.5px; top: -4.25px; width: 3px; height: 10px; border-radius: 2px; background: #f4f9fd; }
+.proteusLeft { margin-left: 14px !important; font-size: 14px; color: var(--proteus-soft); font-variant-numeric: tabular-nums; }
+.proteusHero:not(.told) > * { visibility: hidden; }
 
-/* The rings: only where they would catch the light */
-.proteusAim > i, ${desk} .itemDetailPage[data-proteus-seen] .btnPlay > .detailButton-content::before, ${desk} .itemDetailPage[data-proteus-seen] .btnPlay > .detailButton-content::after, ${desk} .videoOsdBottom .btnPause.btnPause::before, ${desk} .videoOsdBottom .btnPause.btnPause::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    padding: 1.5px;
-    pointer-events: none;
-    background: radial-gradient(54% 26% at var(--lens-a, 50%) 0, rgba(228, 239, 249, 0.36), rgba(228, 239, 249, 0)), radial-gradient(62% 30% at var(--lens-b, 50%) 100%, rgba(244, 249, 253, 0.95), rgba(244, 249, 253, 0));
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    transition: scale 0.35s cubic-bezier(0.2, 0, 0, 1), opacity 0.2s linear;
-    opacity: 0.9;
-}
-.proteusAim > i:first-child, ${desk} .itemDetailPage[data-proteus-seen] .btnPlay > .detailButton-content::before, ${desk} .videoOsdBottom .btnPause.btnPause::before {
-    inset: 19%;
-    background: radial-gradient(62% 32% at var(--lens-a, 50%) 0, rgba(248, 251, 254, 1), rgba(248, 251, 254, 0)), radial-gradient(54% 26% at var(--lens-b, 50%) 100%, rgba(228, 239, 249, 0.36), rgba(228, 239, 249, 0));
-}
-.proteusAim > b {
-    position: absolute;
-    inset: calc(50% - 1px) -28% auto;
-    height: 2px;
-    background: radial-gradient(50% 50% at 50% 50%, rgba(236, 244, 251, 0.85), rgba(236, 244, 251, 0)) 0 0 / 17% 100% no-repeat, radial-gradient(50% 50% at 50% 50%, rgba(236, 244, 251, 0.85), rgba(236, 244, 251, 0)) 100% 0 / 17% 100% no-repeat;
-    pointer-events: none;
-}
-.proteusAim:is(:hover, :focus-visible) > i { opacity: 1; scale: 1.035; }
-.proteusAim:is(:hover, :focus-visible) > i:first-child { scale: 0.95; }
-.proteusAim:active > i { scale: 0.98; }
-
-/* The row below the stage: what is not chosen lies further away */
-${desk} [data-proteus-rail].verticalSection {
-    order: -1000 !important;
-    margin-bottom: 26px;
-}
-${desk} [data-proteus-rail] .card.overflowBackdropCard { width: 16.6vw !important; }
-${desk} [data-proteus-rail] :is(.sectionTitle, .sectionTitleTextButton) { font-size: 14px !important; font-weight: 400 !important; color: var(--proteus-soft); }
-${desk} [data-proteus-rail] .sectionTitleContainer, ${desk} [data-proteus-rail] > .sectionTitle { min-height: 0; margin: 0; }
-${desk} [data-proteus-rail] .cardScalable { transition: filter 0.35s linear; }
-${desk} [data-proteus-rail] .cardText { transition: opacity 0.35s linear; }
-${desk} [data-proteus-rail] [data-proteus-far="1"] .cardScalable { filter: brightness(0.66) saturate(0.86); }
-${desk} [data-proteus-rail] [data-proteus-far="2"] .cardScalable { filter: brightness(0.5) saturate(0.76) blur(0.8px); }
-${desk} [data-proteus-rail] [data-proteus-far="3"] .cardScalable { filter: brightness(0.4) saturate(0.7) blur(1.6px); }
-${desk} [data-proteus-rail] :is([data-proteus-far="2"], [data-proteus-far="3"]) .cardText { opacity: 0.6; }
+/* The row below it */
+${desk} [data-proteus-rail].verticalSection { order: -1000 !important; }
+${desk} [data-proteus-rail] .card.overflowBackdropCard { width: 18.6vw !important; }
 
 /* Titles */
 ${on} :is(.sectionTitle, .userPreferencesPage h2) { font-weight: 400; letter-spacing: 0; }
@@ -853,7 +591,7 @@ ${on} .cardBox:not(.visualCardBox) > .cardScalable::before {
     }
 }
 ${on} .card:focus-within > .cardBox:not(.visualCardBox) > .cardScalable::before,
-${on} [data-proteus-far="0"] > .cardBox > .cardScalable::before {
+${on} [data-proteus-chosen] > .cardBox > .cardScalable::before {
     background: radial-gradient(54% 2.4px at 46% 0, rgba(248, 252, 255, 0.98), rgba(248, 252, 255, 0)), radial-gradient(50% 2px at 56% 100%, rgba(214, 228, 242, 0.66), rgba(214, 228, 242, 0));
 }
 ${on} :is(.countIndicator, .playedIndicator) {
@@ -878,11 +616,12 @@ ${on} :is(.raised, .MuiButton-contained, .MuiButton-outlined, .MuiButton-text) {
 ${on} :is(.raised, .fab, .MuiButton-contained, .MuiButton-outlined, .smart-search-btn):hover {
     background: radial-gradient(56% 2.6px at 42% 0, #fff, rgba(255, 255, 255, 0)), radial-gradient(52% 2.2px at 60% 100%, rgba(224, 236, 247, 0.8), rgba(224, 236, 247, 0)), radial-gradient(56% 90% at 58% 116%, rgba(178, 206, 236, 0.2), rgba(178, 206, 236, 0)) !important;
 }
-${on} :is(.button-submit, .MuiButton-containedPrimary, .MuiButtonGroup-contained .MuiButton-contained, .smart-search-btn.active) {
-    background: radial-gradient(58% 2.8px at 42% 0, #fff, rgba(255, 255, 255, 0)), radial-gradient(54% 2.4px at 60% 100%, rgba(236, 244, 251, 0.9), rgba(236, 244, 251, 0)), radial-gradient(70% 110% at 50% 118%, rgba(190, 216, 242, 0.3), rgba(190, 216, 242, 0.05)) !important;
+${on} :is(.button-submit, .MuiButton-containedPrimary, .MuiButtonGroup-contained .MuiButton-contained, .smart-search-btn.active, .proteusGo, .mainDetailButtons > .btnPlay.btnPlay) {
+    background: var(--lens-first) !important;
     box-shadow: none !important;
     color: #fff !important;
 }
+${on} :is(.proteusGo, .mainDetailButtons > .btnPlay.btnPlay):is(:hover, :focus-visible) { background: radial-gradient(70% 3.2px at 46% 0, #fff, rgba(255, 255, 255, 0)), radial-gradient(66% 2.8px at 56% 100%, #fff, rgba(255, 255, 255, 0)), radial-gradient(76% 120% at 50% 118%, rgba(190, 216, 242, 0.46), rgba(190, 216, 242, 0.08)) !important; }
 ${on} :is(.emby-input, .emby-textarea, .emby-select, .proteusList) {
     background: radial-gradient(50% 1.6px at 50% 100%, rgba(208, 224, 240, 0.62), rgba(208, 224, 240, 0)), radial-gradient(50% 90% at 50% 122%, rgba(178, 206, 236, 0.09), rgba(178, 206, 236, 0)) !important;
     box-shadow: none !important;
@@ -927,7 +666,7 @@ ${desk} .itemDetailPage[data-proteus-seen="picture"] .detailImageContainer { dis
 /* Without a picture to look at through the lens, the poster takes its place */
 ${desk} .itemDetailPage[data-proteus-seen="poster"] .detailImageContainer {
     position: absolute !important;
-    inset: 9.5vh 6.4vw auto auto !important;
+    inset: 9.5vh 4.4vw auto auto !important;
     width: min(23vw, 340px);
     height: auto;
     margin: 0 !important;
@@ -950,7 +689,7 @@ ${desk} .itemDetailPage[data-proteus-seen] .detailPagePrimaryContainer {
     align-items: flex-start;
     box-sizing: border-box;
     min-height: calc(100vh - 56px - 96px);
-    padding: 9.5vh 0 40px 6.4vw !important;
+    padding: 9.5vh 0 40px 3.3vw !important;
     position: relative;
     width: 100%;
     background: none !important;
@@ -962,7 +701,7 @@ ${desk} .itemDetailPage[data-proteus-seen] .detailPagePrimaryContainer :is(.vert
     order: 20;
     align-self: stretch;
     max-width: none;
-    margin: 34px 0 0 calc(3.3vw - 6.4vw) !important;
+    margin: 34px 0 0 !important;
     padding-right: 3.3vw;
 }
 ${desk} .itemDetailPage[data-proteus-seen] .detailPagePrimaryContainer :is(.series-episodes-section, .collectionItems):empty { display: none; }
@@ -1000,176 +739,87 @@ ${desk} .itemDetailPage[data-proteus-seen] .mainDetailButtons {
     order: 5;
     align-items: center;
     gap: 4px;
-    margin: 26px 0 18px 26px !important;
+    margin: 26px 0 18px !important;
     padding: 0 !important;
     background: none !important;
     box-shadow: none;
     backdrop-filter: none !important;
 }
-${desk} .itemDetailPage[data-proteus-seen] .mainDetailButtons > .detailButton:not(.btnPlay) { border-radius: 50% !important; width: 44px; min-width: 0; height: 44px; margin: 0 !important; padding: 0 !important; justify-content: center; color: #cfdbe6; }
-${desk} .itemDetailPage[data-proteus-seen] .mainDetailButtons > .detailButton:not(.btnPlay):hover { background: radial-gradient(60% 34% at 50% 0, rgba(240, 247, 253, 0.12), transparent), radial-gradient(60% 40% at 50% 100%, rgba(190, 214, 240, 0.16), transparent) !important; color: #fff; }
+${desk} .itemDetailPage[data-proteus-seen] .mainDetailButtons > .detailButton:not(.btnPlay) { border-radius: 99px !important; width: 48px; min-width: 0; height: 40px; margin: 0 !important; padding: 0 !important; justify-content: center; color: #cfdbe6; }
+${desk} .itemDetailPage[data-proteus-seen] .mainDetailButtons > .detailButton:not(.btnPlay):hover { background: var(--lens-over) !important; color: #fff; }
 ${desk} .itemDetailPage[data-proteus-seen] .trackSelections { order: 6; margin: 8px 0 0 !important; padding: 0 !important; width: min(460px, 100%); background: none !important; box-shadow: none; }
-${desk} .itemDetailPage[data-proteus-seen] .trackSelections .selectLabel { min-width: 92px; color: #8699aa; }
+${desk} .itemDetailPage[data-proteus-seen] .trackSelections .trackSelectionFieldContainer:not(.hide) { display: flex !important; align-items: center; margin: 0 0 4px !important; }
+${desk} .itemDetailPage[data-proteus-seen] .trackSelections .selectLabel { min-width: 92px; margin: 0 !important; padding: 0 !important; color: #8699aa; }
+${desk} .itemDetailPage[data-proteus-seen] .trackSelections .emby-select { padding: 7px 24px 7px 0 !important; margin: 0 !important; }
 ${desk} .itemDetailPage[data-proteus-seen] .itemDetailsGroup { order: 7; margin: 18px 0 0 !important; max-width: 44em; }
 ${desk} .itemDetailPage[data-proteus-seen] .itemDetailsGroup .detailsGroupItem { padding: 0 !important; margin: 0 0 6px !important; background: none !important; }
-${desk} .itemDetailPage[data-proteus-seen] .itemDetailsGroup .label { min-width: 92px; color: #8699aa; }
+${desk} .itemDetailPage[data-proteus-seen] .itemDetailsGroup .label { min-width: 92px; margin-right: 0; color: #8699aa; }
+${desk} .itemDetailPage[data-proteus-seen] .itemDetailsGroup :is(.focuscontainer-x, .focuscontainer-x *) { margin: 0; padding: 0; font-weight: 400 !important; }
 ${on} :is(.detailSectionContent, .trackSelections, .detailsGroupItem) { box-shadow: none; }
 
-/* Play: the ring of the lens. Its word stands next to it. */
+/* Play: the button with the most light */
 ${desk} .itemDetailPage[data-proteus-seen] .mainDetailButtons > .btnPlay.btnPlay {
     position: relative !important;
     inset: auto !important;
     translate: none !important;
     transform: none !important;
     flex: none;
-    width: 92px !important;
+    display: inline-flex;
+    align-items: center;
+    width: auto !important;
     min-width: 0;
-    height: 92px !important;
-    margin: 0 124px 0 0 !important;
-    padding: 0 !important;
-    overflow: visible;
-    border-radius: 50% !important;
-    background: none !important;
-    color: #f4f8fc !important;
-    font-size: 0 !important;
+    height: 46px !important;
+    margin: 0 14px 0 0 !important;
+    padding: 0 26px 0 18px !important;
+    border-radius: 99px !important;
 }
-${desk} .itemDetailPage[data-proteus-seen] .btnPlay > .detailButton-content { position: absolute; inset: 0; display: grid; place-items: center; width: auto; height: auto; }
-${desk} .itemDetailPage[data-proteus-seen] .btnPlay .detailButton-icon { font-size: 30px !important; width: 30px; height: 30px; }
-${desk} .itemDetailPage[data-proteus-seen] .btnPlay.btnPlay::after { position: absolute; left: 124px; font-size: 16.5px; font-weight: 400; }
-${desk} .itemDetailPage[data-proteus-seen] .btnPlay.btnPlay::before {
-    content: "";
-    position: absolute;
-    display: block;
-    inset: calc(50% - 1px) -26% auto;
-    width: auto;
-    height: 2px;
-    background: radial-gradient(50% 50% at 50% 50%, rgba(236, 244, 251, 0.85), rgba(236, 244, 251, 0)) 0 0 / 17% 100% no-repeat, radial-gradient(50% 50% at 50% 50%, rgba(236, 244, 251, 0.85), rgba(236, 244, 251, 0)) 100% 0 / 17% 100% no-repeat;
-}
+${desk} .itemDetailPage[data-proteus-seen] .btnPlay .detailButton-icon { font-size: 22px !important; width: 22px; height: 22px; }
+${desk} .itemDetailPage[data-proteus-seen] .btnPlay.btnPlay::after { margin-left: 9px; font-size: 15.5px; font-weight: 400; }
 
-/* The player. The lens closes around the film while the controls are there, and opens when they go. */
-.proteusVeil { display: none; }
-${on} #videoOsdPage > .proteusVeil {
-    display: block;
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-}
-${on} .proteusVeil > canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    transition: opacity 0.45s linear, transform 0.6s cubic-bezier(0.2, 0, 0, 1);
-}
-${on} .proteusVeil > .open { transform: scale(1.16); }
-${on} #videoOsdPage:has(> .videoOsdBottom-maincontrols:not(.hide):not(.videoOsdBottom-hidden)) > .proteusVeil:not(.aside) > .open,
-${on} #videoOsdPage:has(> .videoOsdBottom-maincontrols:not(.hide):not(.videoOsdBottom-hidden)) > .proteusVeil.aside > .aside { opacity: 1; transform: none; }
-${on} .osdHeader { background: none !important; }
-${desk} .videoOsdBottom.videoOsdBottom { padding: 0 8vw 20px !important; background: none !important; }
-${desk} .osdHeader .MuiToolbar-root { padding-inline: calc(8vw - 14px) !important; }
-${desk} .videoOsdBottom .osdControls .mdl-slider-container.flex-grow { margin-inline: -8px 86px !important; }
-${desk} .videoOsdBottom .buttons { position: relative; height: 92px; padding: 0 !important; margin: 0; }
-${desk} .videoOsdBottom .buttons > div:first-child { position: absolute; left: 50%; top: 0; height: 92px; align-items: center; translate: -50% 0; }
-${desk} .videoOsdBottom .osdTimeText { margin: 0; }
-${desk} .videoOsdBottom .buttons:not(:has(#je-osd-rating-container)) > .osdTimeText, ${desk} .videoOsdBottom .buttons > #je-osd-rating-container { margin-inline-end: auto !important; }
-${desk} .videoOsdBottom .osdTimeText .proteusClock { position: absolute; right: 0; top: -26px; font-size: 16px; }
-${desk} .videoOsdBottom .osdTimeText .proteusClock > span + span { color: #c6d4e1; }
+/* The player: the simple row of "Proteus Glass", with nothing over the film but a soft shade above
+   and below. Only the details are finer. */
+${desk} .videoOsdBottom.videoOsdBottom { padding: 150px 44px 20px !important; background: ${shade('0deg', 0.95)} !important; }
+${desk} .osdHeader { padding-bottom: 70px; background: ${shade('180deg', 0.76)} !important; }
 ${on}.transparentDocument .dialogBackdrop { opacity: 0.12 !important; }
-${desk} .videoOsdBottom .osdTimeText .proteusClock > span:first-child { display: none; }
-${desk} .videoOsdBottom .paper-icon-button-light { border-radius: 50%; }
-${desk} .videoOsdBottom .paper-icon-button-light:hover { background: radial-gradient(60% 34% at 50% 0, rgba(240, 247, 253, 0.12), transparent), radial-gradient(60% 40% at 50% 100%, rgba(190, 214, 240, 0.16), transparent) !important; }
-${desk} .videoOsdBottom .btnPause.btnPause { position: relative; width: 84px; height: 84px; margin: 0 20px; background: none !important; }
-${desk} .videoOsdBottom .osdVolumeSliderContainer { display: none; }
-/* The line */
-${desk} .videoOsdBottom .osdPositionSlider ~ .mdl-slider-background-flex-container .mdl-slider-background-flex.mdl-slider-background-flex.mdl-slider-background-flex { height: 1px !important; margin-top: 0; border-radius: 0; background: linear-gradient(90deg, rgba(206, 222, 238, 0.12), rgba(206, 222, 238, 0.36) 8%, rgba(206, 222, 238, 0.36) 90%, rgba(206, 222, 238, 0.12)) !important; }
-${desk} .videoOsdBottom .osdPositionSlider.mdl-slider.mdl-slider.mdl-slider::-webkit-slider-thumb {
-    width: 16px !important;
-    height: 16px !important;
-    margin-top: 0 !important;
+/* The lines get brighter towards the point, which is a small bar */
+${desk} .videoOsdBottom .mdl-slider-background-flex.mdl-slider-background-flex.mdl-slider-background-flex.mdl-slider-background-flex {
+    height: 2px !important;
+    margin-top: -1px !important;
+    background: rgba(206, 222, 238, 0.2) !important;
+}
+${desk} .videoOsdBottom .mdl-slider-background-lower { background: linear-gradient(90deg, rgba(214, 228, 242, 0.5), #f6fafd) !important; }
+${desk} .videoOsdBottom .mdl-slider-background-upper { background: rgba(214, 228, 242, 0.14) !important; }
+${desk} .videoOsdBottom :is(.osdPositionSlider, .osdVolumeSlider).mdl-slider.mdl-slider.mdl-slider::-webkit-slider-thumb {
+    width: 12px !important;
+    height: 14px !important;
+    border: solid transparent !important;
+    border-width: 0 4.5px !important;
+    border-radius: 6px / 2px !important;
+    background: #fff padding-box !important;
+    box-shadow: none !important;
     opacity: 1;
-    box-shadow: 0 0 14px 5px rgba(206, 226, 246, 0.2) !important;
-    background: radial-gradient(circle 4px at 50% 50%, #fff 78%, rgba(255, 255, 255, 0)) !important;
 }
+${desk} .videoOsdBottom .osdVolumeSlider.mdl-slider.mdl-slider.mdl-slider::-webkit-slider-thumb { height: 10px !important; }
+/* Chapters: a small pill each */
 ${desk} .videoOsdBottom .sliderContainer.sliderContainer.sliderContainer .sliderMarker.sliderMarker.sliderMarker {
-    width: 5px !important;
-    height: 5px !important;
-    margin-left: -2.5px !important;
-    border-radius: 50% !important;
-    background: #dfeaf4 !important;
-    box-shadow: 0 0 9px 2px rgba(206, 226, 246, 0.3);
-    transform: translateY(-2px) !important;
+    width: 7px !important;
+    height: 3px !important;
+    margin-left: -3.5px !important;
+    border-radius: 2px !important;
+    background: #c3d3e2 !important;
+    transform: translateY(-1.5px) !important;
 }
-.proteusNow, .proteusVolume { display: none; }
-/* The time, and a short bar on both sides of the point */
-${desk} .proteusNow { display: block; position: absolute; top: 50%; width: 0; height: 0; pointer-events: none; }
-${desk} .proteusNow > b {
-    position: absolute;
-    left: 0;
-    bottom: 17px;
-    translate: -50% 0;
-    font-weight: 400;
-    font-size: 16px;
-    line-height: 22px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    color: #f0f5fa;
-    transition: opacity 0.12s linear;
-}
-${desk} .sliderContainer:hover > .proteusNow > b { opacity: 0; }
-${desk} .proteusNow::before, ${desk} .proteusNow::after {
-    content: "";
-    position: absolute;
-    left: -18px;
-    top: -11px;
-    width: 1.6px;
-    height: 22px;
-    background: linear-gradient(rgba(255, 255, 255, 0), #fff, rgba(255, 255, 255, 0));
-}
-${desk} .proteusNow::after { left: 16.4px; opacity: 0.6; }
-${desk} .proteusVolume {
-    display: block;
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 170px;
-    height: 100%;
-    clip-path: inset(22% 0 28%);
-    cursor: pointer;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.3s linear;
-}
-${desk} .proteusVolume > svg { position: absolute; left: 0; top: 0; width: 170px; height: 100%; fill: #e2ecf5; }
-${desk} .proteusVolume path { fill: none; }
-${desk} #videoOsdPage:has(> .videoOsdBottom-maincontrols:not(.hide):not(.videoOsdBottom-hidden)) > .proteusVolume { opacity: 0.8; pointer-events: auto; }
-${desk} #videoOsdPage:has(> .videoOsdBottom-maincontrols:not(.hide):not(.videoOsdBottom-hidden)) > .proteusVolume:hover { opacity: 1; }
+/* A button is only light, and pause always has some */
+${desk} .videoOsdBottom .paper-icon-button-light, ${desk} .osdHeader .headerButton { border-radius: 99px; }
+${desk} .videoOsdBottom .paper-icon-button-light:hover, ${desk} .osdHeader .headerButton:hover { background: var(--lens-over) !important; }
+${desk} .videoOsdBottom .btnPause.btnPause { width: 58px; margin-inline: 6px; background: var(--lens-light), var(--lens-gleam) !important; }
+${desk} .videoOsdBottom .btnPause.btnPause:hover { background: var(--lens-first) !important; }
+/* The time under the pointer */
+${desk} .videoOsdBottom .sliderBubble.sliderBubble.sliderBubble.sliderBubble { background: var(--lens-light), rgba(9, 13, 18, 0.88) !important; box-shadow: none; }
+${desk} .videoOsdBottom .sliderBubble.sliderBubble.sliderBubble.sliderBubble:not(:has(.chapterThumbWrapper)) { border-radius: 99px !important; padding: 4px 13px; }
 
-/* The logo between the two rings of the lens */
-${on} .proteusWelcome > span::before, ${on} .proteusWelcome > span::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 39%;
-    z-index: 2;
-    width: 100%;
-    aspect-ratio: 1;
-    translate: -50% -50%;
-    padding: 1.5px;
-    border-radius: 50%;
-    pointer-events: none;
-    background: radial-gradient(54% 26% at 50% 0, rgba(228, 239, 249, 0.3), rgba(228, 239, 249, 0)), radial-gradient(62% 30% at 50% 100%, rgba(244, 249, 253, 0.85), rgba(244, 249, 253, 0));
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
-${on} .proteusWelcome > span::before {
-    width: 66%;
-    background: radial-gradient(62% 32% at 50% 0, rgba(248, 251, 254, 0.95), rgba(248, 251, 254, 0)), radial-gradient(54% 26% at 50% 100%, rgba(228, 239, 249, 0.34), rgba(228, 239, 249, 0));
-}
-/* The rings come up around the logo that the start picture left there */
-${on} .proteusWelcome > span::before, ${on} .proteusWelcome > span::after { animation: proteusSeen 0.7s 0.05s ease-out both; }
+/* The start, the greeting, and signing in */
 ${on} .proteusWelcome { background: radial-gradient(60vmax 44vmax at 50% 46%, #121b25, #0b1016 56%, #070a0e); }
-${on} .proteusWelcome > :is(p, form) { top: calc(50% + 124px); }
 ${on} .proteusWelcome > p { font-weight: 300; }
 ${on} .proteusWelcome input {
     border-radius: 6px;
@@ -1183,27 +833,9 @@ ${on} .proteusWelcome button {
     box-shadow: none;
     color: #eef3f8;
 }
-${on} .proteusWelcome button[type=submit] { background: radial-gradient(58% 2.8px at 42% 0, #fff, rgba(255, 255, 255, 0)), radial-gradient(54% 2.4px at 60% 100%, rgba(236, 244, 251, 0.9), rgba(236, 244, 251, 0)), radial-gradient(70% 110% at 50% 118%, rgba(190, 216, 242, 0.3), rgba(190, 216, 242, 0.05)); }
+${on} .proteusWelcome button[type=submit] { background: var(--lens-first); }
 ${on} #loginPage :is(.raised, .button-submit) + .raised, ${on} #loginPage .btnQuick { margin-top: 14px; }
-/* The pages to connect to a server, see find-webclient.html, and to sign in */
 ${on} body:has(> #container > .logo) { background: radial-gradient(70vmax 52vmax at 50% 42%, #0c1218, #090d12 58%, #070a0e) fixed; }
-${on} :is(#container > .logo, .proteusLogo)::before, ${on} :is(#container > .logo, .proteusLogo)::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 39%;
-    width: 66%;
-    aspect-ratio: 1;
-    translate: -50% -50%;
-    padding: 1.5px;
-    border-radius: 50%;
-    pointer-events: none;
-    background: radial-gradient(62% 32% at 50% 0, rgba(248, 251, 254, 0.9), rgba(248, 251, 254, 0)), radial-gradient(54% 24% at 50% 100%, rgba(228, 239, 249, 0.3), rgba(228, 239, 249, 0));
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    animation: proteusSeen 0.7s ease-out both;
-}
-/* (its lower half would run through the name) */
-${on} :is(#container > .logo, .proteusLogo)::after { width: 100%; background: radial-gradient(54% 26% at 50% 0, rgba(228, 239, 249, 0.36), rgba(228, 239, 249, 0)); }
 ${on} #connect-form > #title { font-weight: 400; }
 ${on} #connect-form > #address {
     margin-bottom: 1.6em;
@@ -1223,8 +855,7 @@ ${on} #connect-form > #status { margin-bottom: 1.4em; }
 ${on} #connect-form > button:focus-visible { outline: 1px solid rgba(214, 226, 238, 0.36); }
 ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); background: var(--lens-light); opacity: 0.8; }
 @media (prefers-reduced-motion: reduce) {
-    ${on} .proteusWelcome > span::before, ${on} .proteusWelcome > span::after { animation: none; }
-    ${on} :is(.proteusStage, .proteusStage *, .proteusVeil *, .proteusHere, .proteusAim i) { animation: none !important; transition: none !important; }
+    ${on} :is(.proteusStage, .proteusStage *) { animation: none !important; transition: none !important; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     ${on} { --proteus-soft: #d5e0ea; }
@@ -1239,34 +870,12 @@ ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); backgro
         return sheet;
     };
 
-    // The logo stands in the middle of the bar, if there is room for it
-    const centre = () => {
-        for (const bar of document.querySelectorAll('.MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root')) {
-            const stack = bar.querySelector(':scope > .MuiStack-root'), first = stack?.querySelector(':scope > a');
-            if (!first) continue;
-            const last = [...stack.querySelectorAll(':scope > :is(a, button)')].at(-1), box = bar.getBoundingClientRect(), middle = box.left + box.width / 2;
-            const free = e => {
-                const { left, right, width } = e.getBoundingClientRect();
-                return !width || right < middle - 44 || left > middle + 44;
-            };
-            bar.toggleAttribute('data-proteus-centre', free(last) && [...bar.querySelectorAll('button, a')].every(e => stack.contains(e) || free(e)));
-        }
-    };
-
     const enter = page => {
         if (!isOn()) return;
         place();
-        if (page?.id === 'videoOsdPage') {
-            dressPlayer(page);
-            watchMenus.observe(document.body, { childList: true });
-            return;
-        }
-        watchMenus.disconnect();
         if (page?.matches('.homePage')) lookHome(page);
         else clearInterval(looking);
         follow();
-        setTimeout(centre, 60);
-        setTimeout(centre, 900);
     };
     const pictures = new MutationObserver(follow);
     const watch = () => {
@@ -1295,7 +904,6 @@ ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); backgro
                 hero.choose(card);
             }
             follow();
-            centre();
         }, 180);
     });
 
@@ -1311,7 +919,6 @@ ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); backgro
         } else {
             dropHero();
             show('');
-            for (const e of document.querySelectorAll('.proteusVeil, .proteusNow, .proteusVolume')) e.remove();
         }
     };
     const start = () => {

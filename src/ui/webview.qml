@@ -147,12 +147,7 @@ Window
     ShaderEffect {
       anchors.fill: parent
       visible: mainWindow.lens
-      property real power: 1
       property vector2d area: Qt.vector2d(width, height)
-      property vector2d middle: Qt.vector2d(sign.x + light.x + light.width / 2, sign.y + light.y + light.height / 2 + rise.y)
-      property real wide: 238
-      property real fine: 1 / Screen.devicePixelRatio
-      property real below: splash.greeting ? 1 : 0        // otherwise it would run through the name
       fragmentShader: "qrc:/shaders/lensground.frag.qsb"
     }
 
@@ -181,7 +176,7 @@ Window
       color: "#f1f4f8"
       font { family: "Geist"; weight: mainWindow.lens ? Font.Light : Font.Medium; letterSpacing: -0.022 * font.pixelSize }
       font.pixelSize: Math.max(30, Math.min(54, parent.width * 0.031))
-      y: parent.height / 2 + (mainWindow.lens ? 124 : 74)
+      y: parent.height / 2 + 74
       opacity: shown ? 1 : 0
       transform: Translate {
         y: splash.done ? -34 : message.shown ? 0 : 22
@@ -200,7 +195,6 @@ Window
       height: 206
       // Moved like this, it doesn't run after a window that changes its size
       transform: Translate {
-        id: rise
         y: splash.done && splash.greeting ? -34 : 0
         Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.InQuad } }
       }
