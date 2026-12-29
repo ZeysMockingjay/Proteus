@@ -43,6 +43,8 @@ ROWS = (
     ('film_page_ms', 'Click on a poster until its page is there', SECONDS),
     ('film_controls_ms', 'Play until the player can be used', SECONDS),
     ('start_ms', 'Start until the connect form, without a server', SECONDS),
+    ('player_cpu_percent', 'A film of the server in the player, H.264', PERCENT),
+    ('player_memory_mb', 'Memory of that', MEGABYTES),
     ('h264_memory_mb', 'Memory during a film, H.264', MEGABYTES),
     ('hevc10_memory_mb', 'Memory during a film, HEVC with 10 bit', MEGABYTES),
     ('finger_uneven_percent', 'Touchpad: how uneven the steps are', SHARE),

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Compares Jellyfin Desktop and Proteus: how long they take to start, and what they use while
 // the home page is open and nobody touches it, or while a film plays. See README.md.
-//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|reopen|back|library|posters|scroll|films|watch] > proteus/benchmark/results.jsonl
+//   node proteus/benchmark/run.mjs <folder with the profiles> [rounds] [home|open|start|reopen|back|library|posters|scroll|films|player|watch] > proteus/benchmark/results.jsonl
 // The films are the ones that clips.sh of proteus-libmpv makes, in the folder "films" next to the profiles.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -47,7 +47,8 @@ const cpu = pids => pids.reduce((sum, pid) => {
     } catch { return sum; }
 }, 0);
 // The parts of program files that are in memory count once, and in full, even if another app uses
-// the same files at the moment. Everything else is divided between the ones that share it.
+// the same files at the moment. Everything else is divided between the ones that share it. Memory
+// of the graphics driver looks like a deleted file, but is already part of what is shared.
 const memory = pids => {
     let sum = 0;
     const files = new Map();
@@ -56,7 +57,7 @@ const memory = pids => {
         for (const [, size] of all.matchAll(/^Pss_(?:Anon|Shmem):\s+(\d+)/gm)) sum += +size;
         const own = new Map();
         for (const part of fs.readFileSync(`/proc/${pid}/smaps`, 'utf8').split(/^(?=[0-9a-f]+-[0-9a-f]+ )/m)) {
-            const [, place, inode] = /^\S+ \S+ (\S+ \S+) (\d+) +\/(?!memfd|dev|SYSV)/.exec(part) || [];
+            const [, place, inode] = /^\S+ \S+ (\S+ \S+) (\d+) +\/(?!memfd|dev|SYSV|[^/\n]+ \(deleted\)$)/m.exec(part) || [];
             if (!inode || inode === '0') continue;
             const size = +/^Rss:\s+(\d+)/m.exec(part)[1] - +/^Anonymous:\s+(\d+)/m.exec(part)[1];
             own.set(`${inode} ${place}`, (own.get(`${inode} ${place}`) || 0) + size);
@@ -427,13 +428,9 @@ const scroll = async (name, round) => {
     await close(app);
 };
 
-// Opens films of the server like a person: the pointer goes to a poster on the home page, rests
-// for a moment, clicks, and presses Play two seconds later. The server never hears of it: every
-// message about playing is answered here.
-const watch = async (name, round) => {
-    const app = open(name, name);
-    for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
-    await wait(5000);
+// A connection to the page, in which the server never hears of a film: every message about playing
+// is answered here.
+const quietly = async () => {
     const page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find(t => t.type === 'page');
     const socket = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise(r => { socket.onopen = r; });
@@ -457,12 +454,26 @@ const watch = async (name, round) => {
         XMLHttpRequest.prototype.open = function (method, u, ...more) { return open.call(this, method, about(u) ? 'data:,' : u, ...more); };
         navigator.sendBeacon = function (u, ...more) { return about(u) || beacon.call(this, u, ...more); };
     })()`);
+    return { send, js, socket };
+};
+
+// Opens films of the server like a person: the pointer goes to a poster on the home page, rests
+// for a moment, clicks, and presses Play two seconds later. The server never hears of it.
+const watch = async (name, round) => {
+    const app = open(name, name);
+    for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
+    await wait(5000);
+    const { send, js, socket } = await quietly();
     await js(`window.shown = selector => [...document.querySelectorAll(selector)].find(e => e.getClientRects().length && +getComputedStyle(e).opacity > 0.5);
         window.moment = null;
         window.until = test => new Promise(r => { const end = performance.now() + 20000; const look = () => test() || performance.now() > end ? r(performance.timeOrigin + performance.now()) : requestAnimationFrame(look); look(); });
         api.player.setMuted(true); api.player.playing.connect(() => { moment ??= performance.timeOrigin + performance.now(); }); 1`);
+    const PLAY = "shown('.itemDetailPage:not(.hide) .btnPlay, .itemDetailPage:not(.hide) .btnReplay')";
+    const details = [], controls = [], film = [];
     const point = async (selector, type, x = 0) => {
-        const at = JSON.parse(await js(`(() => { const e = ${selector}; ${type === 'click' ? '' : "e.scrollIntoView({ block: 'center', behavior: 'instant' });"} const b = e.getBoundingClientRect(); return JSON.stringify([b.x + b.width / 2, b.y + b.height / 3]); })()`));
+        const place = await js(`(() => { const e = ${selector}; if (!e) return null; ${type === 'click' ? '' : "e.scrollIntoView({ block: 'center', behavior: 'instant' });"} const b = e.getBoundingClientRect(); return JSON.stringify([b.x + b.width / 2, b.y + b.height / 3]); })()`);
+        if (!place) throw new Error(`film ${details.length + 1}: ${selector === PLAY ? 'no button to play it' : 'no poster'}, on ${await js("location.hash.split('?')[0] + ', ' + document.querySelectorAll('.page:not(.hide) .card').length + ' posters'")}`);
+        const at = JSON.parse(place);
         const event = more => send('Input.dispatchMouseEvent', { x: at[0] + x, y: at[1], button: 'none', ...more });
         await event({ type: 'mouseMoved' });
         if (type !== 'click') return 0;
@@ -471,8 +482,6 @@ const watch = async (name, round) => {
         event({ type: 'mouseReleased', button: 'left', clickCount: 1 });
         return start;
     };
-    const PLAY = "shown('.itemDetailPage:not(.hide) .btnPlay, .itemDetailPage:not(.hide) .btnReplay')";
-    const details = [], controls = [], film = [];
     for (let i = 0; i < 5; i++) {
         const poster = `[...document.querySelectorAll('.page:not(.hide) .overflowPortraitCard[data-type="Movie"] .cardScalable')].filter(e => e.getClientRects().length)[${(round - 1) * 5 + i}]`;
         await js(`until(() => location.hash.includes('/home') && ${poster})`);
@@ -497,6 +506,48 @@ const watch = async (name, round) => {
     }
     const middle = list => Math.round(list.sort((a, b) => a - b)[list.length >> 1]);
     console.log(JSON.stringify({ app: name, round, film_page_ms: middle(details), film_controls_ms: middle(controls), film_first_picture_ms: middle(film) }));
+    socket.close();
+    await close(app);
+};
+
+// The page of the player while a film runs and nobody touches anything, so its controls are hidden.
+// Both apps show the page of the same film of the server, but play film-long.mkv.
+const player = async (name, round) => {
+    const app = open(name, name);
+    for (let i = 0; i < 600 && !await evaluate('!!document.querySelector(".homePage .cardBox, #indexPage .cardBox")'); i++) await wait(50);
+    await wait(5000);
+    const { js, socket } = await quietly();
+    const opened = await js(`(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const there = async look => { for (let i = 0; i < 400 && !look(); i++) await wait(50); return look(); };
+        const card = await there(() => [...document.querySelectorAll('.page:not(.hide) .overflowPortraitCard[data-type="Movie"]')].find(e => e.getClientRects().length));
+        const item = await ApiClient.getItem(ApiClient.getCurrentUserId(), card.dataset.id);
+        const info = JSON.stringify({ PlaySessionId: 'test', MediaSources: [{ ...item.MediaSources[0], SupportsDirectPlay: true, SupportsDirectStream: true, SupportsTranscoding: false, RequiredHttpHeaders: {} }] });
+        const { fetch } = window, { open } = XMLHttpRequest.prototype, { player } = window.api, { load } = player;
+        const about = u => /[/]PlaybackInfo/i.test(String(u?.url ?? u)), unneeded = u => /[/]BitrateTest|[/]ActiveEncodings/i.test(String(u?.url ?? u));
+        window.fetch = function (u, ...more) { return about(u) ? Promise.resolve(new Response(info, { headers: { 'Content-Type': 'application/json' } })) : unneeded(u) ? Promise.resolve(new Response(null, { status: 204 })) : fetch.call(this, u, ...more); };
+        XMLHttpRequest.prototype.open = function (method, u, ...more) { return about(u) ? open.call(this, 'GET', 'data:application/json,' + encodeURIComponent(info), ...more) : open.call(this, method, unneeded(u) ? 'data:,' : u, ...more); };
+        if (player.prepare) player.prepare = () => {};
+        player.load = function (u, ...more) { return load.call(this, 'file://${profiles}/films/film-long.mkv', ...more); };
+        player.setMuted(true);
+        window.playing = false;
+        player.playing.connect(() => { window.playing = true; });
+        location.hash = '#/details?id=' + item.Id + '&serverId=' + ApiClient.serverId();
+        const play = await there(() => [...document.querySelectorAll('.itemDetailPage:not(.hide) .btnPlay, .itemDetailPage:not(.hide) .btnReplay')].find(e => e.getClientRects().length));
+        await wait(2000);
+        play.click();
+        return !!await there(() => window.playing && location.hash.includes('/video'));
+    })()`);
+    // Mouse and keyboard rest, so the controls go away
+    await wait(9000);
+    const hidden = await js("!!document.querySelector('.videoOsdBottom-maincontrols')?.matches('.hide, .videoOsdBottom-hidden')");
+    if (!opened || !hidden) throw new Error(`${name}: ${opened ? 'the controls are still there' : 'no film'}`);
+    const pids = family(app.pid, name), before = cpu(pids), at = performance.now();
+    await wait(12000);
+    const used = (cpu(pids) - before) / ((performance.now() - at) / 1000) * 100;
+    if (round) console.log(JSON.stringify({ app: name, round, player_cpu_percent: +used.toFixed(1), player_memory_mb: Math.round(memory(family(app.pid, name))) }));
+    await js("history.back(); 1");
+    await wait(1500);
     socket.close();
     await close(app);
 };
@@ -563,6 +614,9 @@ if (!part || part === 'scroll') {
 }
 if (!part || part === 'films') {
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await films(name, round);
+}
+if (!part || part === 'player') {
+    for (let round = 1; round <= +rounds; round++) for (const name of order(round)) await player(name, round);
 }
 if (!part || part === 'watch') {
     for (let round = 1; round <= +rounds; round++) for (const name of order(round)) {
