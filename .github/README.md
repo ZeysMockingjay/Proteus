@@ -38,7 +38,7 @@ Every feature of the original, in silver and glass.
 - **Films open sooner:** Proteus gets the page of a film while your pointer rests on its poster, and while you read that page, the first seconds of the film and the server's answer on how to play it. If you left it halfway, it gets them from there
 - **Finds your language:** the audio button is there for every film, with the language you prefer right next to it
 - **Says hello:** a short greeting that fits the time of day, while the first posters load. Your name and the switch are in Client Settings. *Welcome Screen* in the menu of your user brings back the light and the logo whenever you like
-- **Two themes:** *Proteus*, and *Legacy Jellyfin* for the plain original look
+- **Three themes:** *Proteus Lens*, *Proteus Glass* with more glass, and *Legacy Jellyfin* for the plain original look
 - **Keeps itself up to date** in the background: new versions are built and tested on GitHub, and load while you use the app
 - Installs next to Jellyfin Desktop, and can take over its login
 
@@ -114,7 +114,7 @@ git clone https://github.com/ZeysMockingjay/Proteus.git
 Proteus/proteus/build.sh
 ```
 
-- [`native/proteusTheme.js`](../native/proteusTheme.js) is the look, [`native/proteusIcons.js`](../native/proteusIcons.js) the symbols, [`native/proteusGlass.js`](../native/proteusGlass.js) the glass of the logo, [`native/proteusLists.js`](../native/proteusLists.js) the lists, and [`native/proteusFog.js`](../native/proteusFog.js) the light on the login screens.
+- [`native/proteusLens.js`](../native/proteusLens.js) is the look *Proteus Lens*, on top of [`native/proteusTheme.js`](../native/proteusTheme.js), which is *Proteus Glass*, [`native/proteusIcons.js`](../native/proteusIcons.js) the symbols, [`native/proteusGlass.js`](../native/proteusGlass.js) the glass of the logo, [`native/proteusLists.js`](../native/proteusLists.js) the lists, and [`native/proteusFog.js`](../native/proteusFog.js) the light on the login screens.
 - [`src/ui/WindowBar.qml`](../src/ui/WindowBar.qml) and [`src/ui/WindowFrame.cpp`](../src/ui/WindowFrame.cpp) are the window bar, the round corners and the shadow, and [`src/ui/Scrolling.cpp`](../src/ui/Scrolling.cpp) is the way the page scrolls. `PROTEUS_SYSTEM_FRAME=1` brings back the bar that Qt draws.
 - [`native/proteusSpeed.js`](../native/proteusSpeed.js) rewrites slow style rules of themes and add-ons and spares them needless work, and [`native/proteusMemory.js`](../native/proteusMemory.js) cleans up while nobody uses the page. Both can be turned off in Client Settings.
 - [`native/proteusHome.js`](../native/proteusHome.js) keeps a copy of the home page and shows it until the real one is ready, and [`src/system/DesktopActivation.cpp`](../src/system/DesktopActivation.cpp) lets the desktop wake Proteus up.

@@ -14,6 +14,10 @@
   <url type="bugtracker">https://github.com/ZeysMockingjay/Proteus/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.7.0" date="2026-12-29">
+      <description><p>A new, simpler look that puts the film first. The look from before stays as a theme. 4K films need less of the graphics chip.</p></description>
+      <url>https://github.com/ZeysMockingjay/Proteus/releases/tag/v1.7.0</url>
+    </release>
     <release version="1.6.0" date="2026-12-29">
       <description><p>Films decoded by the processor need less of it, the page is quiet while a film plays, and the time ticks evenly.</p></description>
       <url>https://github.com/ZeysMockingjay/Proteus/releases/tag/v1.6.0</url>
