@@ -165,6 +165,7 @@
         shown = key;
         const mine = ++job;
         place();
+        document.documentElement.toggleAttribute('data-proteus-top', !!key && kind !== 'page');
         if (!key) {
             for (const old of stage.children) old.classList.add('leaves');
             setTimeout(() => { if (mine === job) clear(); }, 420);
@@ -480,15 +481,11 @@ html.transparentDocument .proteusStage { display: none !important; }
 }
 .proteusStage > canvas.leaves { opacity: 0; }
 @keyframes proteusSeen { from { opacity: 0; } }
-/* It gives way to what comes up from below. The graphics chip does that by itself. */
-@supports (animation-timeline: scroll()) {
-    ${on} .proteusStage {
-        animation: proteusSinks linear both;
-        animation-timeline: scroll(root block);
-        animation-range: 0 62vh;
-    }
-    @keyframes proteusSinks { to { opacity: 0.1; } }
-}
+/* The picture of a film belongs to the top of the page and scrolls away with it. Below it the ground
+   has the same dark everywhere, so it has no lower edge. (An effect that follows the scrolling would
+   keep the graphics chip busy even while nothing moves.) */
+${on}[data-proteus-top] .proteusStage { position: absolute; inset: 0 0 auto; height: 100vh; }
+${on}[data-proteus-top]:not(.transparentDocument) .backgroundContainer.backgroundContainer { background: var(--lens-grain), #070a0e !important; }
 
 /* The bar */
 ${desk} .MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root {
@@ -922,6 +919,7 @@ ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); backgro
         } else {
             dropHero();
             show('');
+            document.documentElement.removeAttribute('data-proteus-top');
         }
     };
     const start = () => {
