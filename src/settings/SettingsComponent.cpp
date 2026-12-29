@@ -311,6 +311,16 @@ void SettingsComponent::loadConf(const QString& path, bool storage)
     saveSettings();
   }
 
+  // There were only two themes, and glassLook told them apart. It still says whether the look is
+  // one of Proteus' own, and follows the theme from now on.
+  if (SettingsSection* look = storage ? nullptr : getSection(SETTINGS_SECTION_MAIN))
+  {
+    const QJsonObject before = jsonSections[SETTINGS_SECTION_MAIN].toObject();
+    if (!before.contains("theme") && !before["glassLook"].toBool(true))
+      look->setValue("theme", "legacy");
+    look->setValue("glassLook", look->value("theme").toString() != "legacy");
+  }
+
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -392,6 +402,8 @@ void SettingsComponent::setValue(const QString& sectionID, const QString &key, c
     return;
   }
   section->setValue(key, value);
+  if (sectionID == SETTINGS_SECTION_MAIN && key == "theme")
+    section->setValue("glassLook", value.toString() != "legacy");
   saveSection(section);
 }
 

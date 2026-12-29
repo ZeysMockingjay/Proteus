@@ -187,14 +187,20 @@
         "default": true
       },
       {
-        "value": "glassLook",
+        "value": "theme",
         "display_name": "Theme",
-        "help": "\"Proteus\" is the silver glass look. \"Legacy Jellyfin\" is the plain dark look that Jellyfin has without any theme. The window bar follows after a restart.",
+        "help": "\"Proteus Lens\" shows films through a lens, and its controls are only light. \"Proteus Glass\" is the silver glass look that Proteus had before. \"Legacy Jellyfin\" is the plain dark look that Jellyfin has without any theme. The window bar follows after a restart.",
         "possible_values": [
-          [ true, "Proteus" ],
-          [ false, "Legacy Jellyfin" ]
+          [ "lens", "Proteus Lens" ],
+          [ "glass", "Proteus Glass" ],
+          [ "legacy", "Legacy Jellyfin" ]
         ],
-        "default": true
+        "default": "lens"
+      },
+      {
+        "value": "glassLook",
+        "default": true,
+        "hidden": true
       },
       {
         "value": "welcome",

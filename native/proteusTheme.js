@@ -1357,9 +1357,12 @@ ${on} #jellyfin-enhanced-panel .preset-box[style*="164, 220"] {
     // The choice in the display settings of Jellyfin
     const field = '#mui-component-select-theme';
     const chooser = new CSSStyleSheet();
+    // The theme "Proteus Lens" lies on top of this one, see proteusLens.js
+    const THEMES = { lens: 'Proteus Lens', glass: 'Proteus Glass', legacy: 'Legacy Jellyfin' };
+    const themeOf = () => !isOn() ? 'legacy' : window.jmpInfo.settings.main.theme === 'glass' ? 'glass' : 'lens';
     const nameChooser = () => chooser.replaceSync(`
 ${field} { font-size: 0 !important; }
-${field}::after { content: "${isOn() ? 'Proteus' : 'Legacy Jellyfin'}"; font-size: 1rem; }
+${field}::after { content: "${THEMES[themeOf()]}"; font-size: 1rem; }
 ${isOn() ? '' : `.MuiFormControl-root:has(> label input[name="disableCustomCss"]) { display: none !important; }`}
 `);
     // A page that started without the theme of the server has to load it first
@@ -1378,9 +1381,12 @@ ${isOn() ? '' : `.MuiFormControl-root:has(> label input[name="disableCustomCss"]
         e.preventDefault();
         e.stopImmediatePropagation();
         const { row, show } = window.proteusMenu;
-        show([[true, 'Proteus'], [false, 'Legacy Jellyfin']].map(([on, name]) => {
-            const button = row(String(on), name, '', isOn() === on ? 'check' : 'proteusNothing');
-            button.addEventListener('click', () => { window.jmpInfo.settings.main.glassLook = on; });
+        show(Object.entries(THEMES).map(([theme, name]) => {
+            const button = row(theme, name, '', themeOf() === theme ? 'check' : 'proteusNothing');
+            button.addEventListener('click', () => {
+                window.jmpInfo.settings.main.glassLook = theme !== 'legacy';
+                window.jmpInfo.settings.main.theme = theme;
+            });
             return button;
         }), box);
     };
