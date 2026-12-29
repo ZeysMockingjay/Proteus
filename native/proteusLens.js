@@ -40,7 +40,7 @@
     const FADES = {
         home: { wide: 0.76, side: [0, 0.5], foot: [1, 0.42], head: [-0.2, 0.12], dim: 0.06, up: 0.25 },
         film: { wide: 0.8, side: [0.02, 0.56], foot: [1, 0.46], head: [-0.2, 0.12], dim: 0.06, up: 0.25 },
-        page: { wide: 1, foot: [0.95, 0.1], dim: 0.7, up: 0.3 }
+        page: { wide: 1, foot: [0.95, 0.1], dim: 0.85, up: 0.3 }
     };
     const MAP = [384, 216];
     const canvasOf = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
@@ -682,6 +682,7 @@ ${desk} .itemDetailPage[data-proteus-seen="poster"] .detailImageContainer .card 
     transform: none !important;
 }
 ${desk} .itemDetailPage[data-proteus-seen="poster"] .detailImageContainer :is(.cardScalable, .cardPadder, .cardImageContainer, .cardContent):not([style*="url("]) { background-color: rgba(178, 204, 232, 0.05) !important; }
+${desk} .itemDetailPage[data-proteus-seen] .detailImageContainer:has([data-src=""]) { display: none !important; }
 ${desk} .itemDetailPage[data-proteus-seen] .detailPageWrapperContainer { margin-top: 0 !important; }
 ${desk} .itemDetailPage[data-proteus-seen] .detailPagePrimaryContainer {
     display: flex !important;
