@@ -22,6 +22,21 @@ b { left: -1.5px; top: calc(50% - 7px); width: 3px; height: 14px; border-radius:
 :host(.held) b, :host(.over) b { top: calc(50% - 9px); height: 18px; }
 output { bottom: calc(50% + 17px); left: 0; font: 400 14px/1 Geist, "Noto Sans", sans-serif; font-variant-numeric: tabular-nums; color: #f4f8fb; text-shadow: 0 0 6px rgba(0, 0, 0, 0.7), 0 1px 2px rgba(0, 0, 0, 0.6); white-space: nowrap; opacity: 0; will-change: transform; }
 :host(:is(.held, .over)) output { opacity: 1; }
+u { display: none; }
+/* "Proteus Lens": a fine line that is clear from its first to its last point, round dots for the chapters, and
+   a small round pill. Only here, where the light breaks, there is a trace of teal and orange. */
+:host-context(html[data-proteus="lens"]) { --light: 224, 230, 236; }
+:host-context(html[data-proteus="lens"]) i { top: calc(50% - 0.75px); height: 1.5px; border-radius: 1px; }
+:host-context(html[data-proteus="lens"]) .way { background: rgba(var(--light), 0.32); }
+:host-context(html[data-proteus="lens"]) .loaded { background: rgba(var(--light), 0.14); }
+:host-context(html[data-proteus="lens"]) .seen { background: rgba(var(--light), 0.92); }
+:host-context(html[data-proteus="lens"]) .mark { top: calc(50% - 2.5px); width: 5px; height: 5px; margin-left: -2.5px; border-radius: 9px; background: #f4f8fb; box-shadow: none; opacity: 1; }
+:host-context(html[data-proteus="lens"]) b { left: -3px; top: calc(50% - 5.5px - var(--grow, 0px)); width: 6px; height: calc(11px + 2 * var(--grow, 0px)); border-radius: 9px; box-shadow: 0 0 3.5px rgba(var(--light), 0.28), -1px 0 1.2px rgba(34, 214, 204, 0.64), 1px 0 1.2px rgba(255, 146, 52, 0.64); }
+:host(:is(.held, .over)) { --grow: 1px; }
+:host-context(html[data-proteus="lens"]) u { position: absolute; display: block; inset: calc(50% - 5px) 0; height: 10px; background:
+    radial-gradient(90px 1.6px at var(--x, 50%) 50%, rgba(255, 255, 255, calc(var(--near, 0) * 0.7)), transparent),
+    radial-gradient(50px 1.5px at var(--x, 50%) calc(50% - 1px), rgba(34, 214, 204, calc(var(--near, 0) * 0.32)), transparent),
+    radial-gradient(50px 1.5px at var(--x, 50%) calc(50% + 1px), rgba(255, 146, 52, calc(var(--near, 0) * 0.32)), transparent); }
 `;
     const clock = seconds => {
         const s = Math.max(0, Math.floor(seconds)), two = n => String(n).padStart(2, '0');
@@ -35,7 +50,7 @@ output { bottom: calc(50% + 17px); left: 0; font: 400 14px/1 Geist, "Noto Sans",
         host.className = 'proteusLine';
         host.setAttribute('aria-hidden', 'true');
         const root = host.attachShadow({ mode: 'open' });
-        root.innerHTML = `<style>${look}</style><i class="way"></i><span class="ranges"></span><i class="seen"></i><span class="marks"></span><b></b><output></output>`;
+        root.innerHTML = `<style>${look}</style><i class="way"></i><span class="ranges"></span><i class="seen"></i><u></u><span class="marks"></span><b></b><output></output>`;
         const [ranges, seen, marks, pill, label] = ['.ranges', '.seen', '.marks', 'b', 'output'].map(s => root.querySelector(s));
         for (const layer of [ranges, marks]) layer.style.cssText = 'inset:0';
         box.append(host);
