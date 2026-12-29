@@ -198,8 +198,16 @@ void UpdateComponent::restart()
       ::flock(lock, LOCK_EX | LOCK_NB);
     // With the same options as this time
     QList<QByteArray> command = { text("sh"), text("-c"), text("flock -w 8 \"$0\" true || sleep 2; exec jellyfin-desktop \"$@\""), text(lockFile) };
-    for (const QString& argument : QCoreApplication::arguments().mid(1))
-      command << text(argument.toLocal8Bit());
+    // Not QCoreApplication::arguments(): that also has the options for the browser engine, which
+    // Proteus adds itself and doesn't accept from outside
+    QFile started(QStringLiteral("/proc/self/cmdline"));
+    if (started.open(QIODevice::ReadOnly))
+    {
+      QList<QByteArray> arguments = started.readAll().split('\0');
+      arguments.removeLast(); // after the last end
+      for (const QByteArray& argument : arguments.mid(1))
+        command << text(argument);
+    }
     const uint LATEST_VERSION = 2;
     QDBusMessage call = QDBusMessage::createMethodCall(PORTAL, PORTAL_PATH, PORTAL, QStringLiteral("Spawn"));
     call << text("/")
