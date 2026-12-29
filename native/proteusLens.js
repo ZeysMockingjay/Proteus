@@ -1153,6 +1153,41 @@ ${on} .proteusWelcome button {
 }
 ${on} .proteusWelcome button[type=submit] { background: radial-gradient(58% 2.8px at 42% 0, #fff, rgba(255, 255, 255, 0)), radial-gradient(54% 2.4px at 60% 100%, rgba(236, 244, 251, 0.9), rgba(236, 244, 251, 0)), radial-gradient(70% 110% at 50% 118%, rgba(190, 216, 242, 0.3), rgba(190, 216, 242, 0.05)); }
 ${on} .proteusLogo { margin-bottom: 26px; }
+/* The page to connect to a server, see find-webclient.html */
+${on} body:has(> #container > .logo) { background: radial-gradient(70vmax 52vmax at 50% 42%, #0c1218, #090d12 58%, #070a0e) fixed; }
+${on} #container > .logo::before, ${on} #container > .logo::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 36.5%;
+    width: 65%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    padding: 1.5px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(62% 32% at 50% 0, rgba(248, 251, 254, 0.9), rgba(248, 251, 254, 0)), radial-gradient(54% 24% at 50% 100%, rgba(228, 239, 249, 0.3), rgba(228, 239, 249, 0));
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: proteusSeen 0.7s ease-out both;
+}
+/* (its lower half would run through the name) */
+${on} #container > .logo::after { width: 96%; background: radial-gradient(54% 26% at 50% 0, rgba(228, 239, 249, 0.36), rgba(228, 239, 249, 0)); }
+${on} #connect-form > #title { font-weight: 400; }
+${on} #connect-form > #address {
+    margin-bottom: 1.6em;
+    border-radius: 6px;
+    background: radial-gradient(50% 1.8px at 50% 100%, rgba(208, 224, 240, 0.66), rgba(208, 224, 240, 0)), radial-gradient(50% 90% at 50% 122%, rgba(178, 206, 236, 0.1), rgba(178, 206, 236, 0));
+    box-shadow: none;
+}
+${on} #connect-form > #address:focus { background: radial-gradient(56% 2.4px at 50% 100%, #fff, rgba(255, 255, 255, 0)), radial-gradient(56% 100% at 50% 122%, rgba(178, 206, 236, 0.17), rgba(178, 206, 236, 0)); }
+${on} #connect-form > button {
+    border-radius: 99px;
+    font-weight: 400;
+    color: #fff;
+    background: radial-gradient(48% 2.8px at 42% 0, #fff, rgba(255, 255, 255, 0)), radial-gradient(46% 2.4px at 60% 100%, rgba(236, 244, 251, 0.9), rgba(236, 244, 251, 0)), radial-gradient(60% 110% at 50% 118%, rgba(190, 216, 242, 0.28), rgba(190, 216, 242, 0.03));
+    box-shadow: none;
+}
+${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); background: var(--lens-light); opacity: 0.8; }
 @media (prefers-reduced-motion: reduce) {
     ${on} .proteusWelcome > span::before, ${on} .proteusWelcome > span::after { animation: none; }
     ${on} :is(.proteusStage, .proteusStage *, .proteusVeil *, .proteusHere, .proteusAim i) { animation: none !important; transition: none !important; }
