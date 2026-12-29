@@ -1105,13 +1105,14 @@ ${desk} .proteusVolume {
     height: 100%;
     clip-path: inset(22% 0 28%);
     cursor: pointer;
+    pointer-events: none;
     opacity: 0;
     transition: opacity 0.3s linear;
 }
 ${desk} .proteusVolume > svg { position: absolute; left: 0; top: 0; width: 170px; height: 100%; fill: #e2ecf5; }
 ${desk} .proteusVolume path { fill: none; }
-${desk} #videoOsdPage:has(> .videoOsdBottom-maincontrols:not(.hide):not(.videoOsdBottom-hidden)) > .proteusVolume { opacity: 0.8; }
-${desk} #videoOsdPage > .proteusVolume:hover { opacity: 1; }
+${desk} #videoOsdPage:has(> .videoOsdBottom-maincontrols:not(.hide):not(.videoOsdBottom-hidden)) > .proteusVolume { opacity: 0.8; pointer-events: auto; }
+${desk} #videoOsdPage:has(> .videoOsdBottom-maincontrols:not(.hide):not(.videoOsdBottom-hidden)) > .proteusVolume:hover { opacity: 1; }
 
 /* The logo between the two rings of the lens */
 ${on} :is(.proteusLogo, .proteusWelcome > span)::before, ${on} :is(.proteusLogo, .proteusWelcome > span)::after {
