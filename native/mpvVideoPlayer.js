@@ -594,8 +594,11 @@
                 if (options.backdropUrl) {
                     // The picture that is already behind the page. A bigger one would only take
                     // away from the film, which is loaded at the same time.
-                    const there = document.querySelector('.backdropContainer .displayingBackdropImage, .backdropContainer .backdropImage')?.style.backgroundImage;
-                    dlg.style.backgroundImage = there || `url('${options.backdropUrl}')`;
+                    // The one that is already on the screen needs no loading, but it can belong to another
+                    // film. The look of Proteus fades to black instead, right into the film.
+                    const there = document.querySelector('.backdropContainer .displayingBackdropImage')?.style.backgroundImage ?? '';
+                    const id = /Items[/]([0-9a-f-]+)/i.exec(options.backdropUrl)?.[1];
+                    if (window.jmpInfo.settings.main.glassLook === false) dlg.style.backgroundImage = id && there.includes(id) ? there : `url('${options.backdropUrl}')`;
                     dlg.style.backgroundSize = 'cover';
                     dlg.style.backgroundPosition = 'center';
                 }
@@ -704,7 +707,11 @@
     // Save this for when playback stops, because querying the time at that point might return 0
     currentTime(val) {
         if (val != null) {
-            window.api.player.seekTo(val);
+            // The end of dragging the timeline, see proteusTimeline.js
+            if (window.proteusScrubs) {
+                window.proteusScrubs = false;
+                window.api.player.endScrub(val);
+            } else window.api.player.seekTo(val);
             return;
         }
 

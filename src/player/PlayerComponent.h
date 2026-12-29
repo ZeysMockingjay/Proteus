@@ -67,6 +67,13 @@ public:
 
   Q_INVOKABLE virtual void seekTo(qint64 ms);
 
+  // While somebody drags the timeline: the film rests and shows the full picture closest to the
+  // pointer. One jump at a time, always to the newest place. The web app hears nothing of it.
+  // With -1, the film goes back to where it was.
+  Q_INVOKABLE void startScrub();
+  Q_INVOKABLE void scrubTo(qint64 ms);
+  Q_INVOKABLE void endScrub(qint64 ms);
+
   // Stop playback and clear all queued items.
   Q_INVOKABLE virtual void stop();
 
@@ -280,6 +287,18 @@ private:
   void reselectStream(const QVariant &streamSelection, MediaType target);
 
   MpvController* m_mpv = nullptr;
+
+  // The timeline is being dragged, see startScrub()
+  void showScrub();
+  void scrubEnded();
+  bool m_scrubs = false;
+  bool m_scrubWasPaused = false;
+  bool m_scrubSeesPause = false;
+  qint64 m_scrubFrom = 0;
+  qint64 m_scrubWanted = -1;
+  qint64 m_scrubShown = -1;
+  QElapsedTimer m_scrubAsked;
+  QTimer m_scrubEnd;
 
   // What was asked for before the player was there
   bool isLater(std::function<void()> work);

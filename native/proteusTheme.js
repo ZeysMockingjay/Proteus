@@ -978,6 +978,10 @@ ${on} .videoOsdBottom .volumeButtons:hover .mdl-slider.mdl-slider.mdl-slider::-w
     opacity: 1;
 }
 /* Chapters are fine gaps in the line */
+/* The page before leaves as soon as the player is there, not when its controls are */
+/* After a film, the top bar comes a quarter of a second later than the page. Its place is kept. */
+${on}[data-proteus-bar] #reactRoot main:first-child { margin-top: 56px; }
+${on}.transparentDocument .page:not(#videoOsdPage) { opacity: 0 !important; visibility: hidden; transition: opacity 0.12s linear, visibility 0s 0.12s; pointer-events: none; }
 ${on} .videoOsdBottom .sliderMarkerContainer {
     z-index: 1;
     top: 50%;
@@ -1591,7 +1595,20 @@ ${isOn() ? '' : `.MuiFormControl-root:has(> label input[name="disableCustomCss"]
         document.documentElement.classList.add('proteusLogin');
         removeFog = window.proteusFog(logo);
     };
-    document.addEventListener('viewshow', () => window.apiPromise.then(api => api.system.reportPage('shown')), { once: true });
+    document.addEventListener('viewbeforeshow', e => {
+        if (e.target.matches?.('.page')) document.documentElement.toggleAttribute('data-proteus-bar', !e.target.matches('#videoOsdPage, #loginPage, .standalonePage'));
+    });
+
+    // Until then the window shows its start picture. The home page first has to have something to show.
+    document.addEventListener('viewshow', () => window.apiPromise.then(api => {
+        const since = performance.now();
+        const look = () => {
+            const isEmpty = /^#?\/?(home|$)/.test(location.hash.replace(/^#\//, '')) && !document.querySelector('.proteusHome, .page:not(.hide) .verticalSection .card');
+            if (isEmpty && performance.now() - since < 3000) setTimeout(look, 40);
+            else api.system.reportPage('shown');
+        };
+        look();
+    }), { once: true });
     document.addEventListener('viewshow', e => {
         if (e.target.id === 'loginPage') enterLogin(e.target);
         else leaveLogin();

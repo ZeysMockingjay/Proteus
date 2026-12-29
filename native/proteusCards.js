@@ -712,10 +712,77 @@
         const { top, bottom } = row.getBoundingClientRect();
         return bottom > -innerHeight && top < 2.2 * innerHeight;
     });
+    // Even then, all posters of a row at once take up to 90 ms, several pictures of the window. So the
+    // ones that can be seen come first. The others follow a few at a time as soon as the page rests, or
+    // a window of them when somebody turns to the row. The add-on makes them in a loop over what the server has
+    // sent, into a fragment that it puts in place afterwards. The loop is the only thing that changes.
+    const FEW = 3;
+    const unfinished = new Map();     // row -> makes its next posters, and tells whether there are more
+    const inParts = work => {
+        const { forEach } = Array.prototype, { createDocumentFragment } = document;
+        let fragment = null;
+        document.createDocumentFragment = function () { return fragment = createDocumentFragment.call(this); };
+        // eslint-disable-next-line no-extend-native
+        Array.prototype.forEach = function (make, self) {
+            const into = fragment, all = this;
+            if (all.length < 12 || !into || into.childNodes.length || make.length !== 2 || !Function.prototype.toString.call(make).includes('fragment.appendChild(card)')) return forEach.call(all, make, self);
+            make(all[0], 0, all);
+            const first = into.firstElementChild;
+            if (!first) return forEach.call(all.slice(1), (item, i) => make(item, i + 1, all));
+            // 120 pixels is less than any poster is wide, but wide ones are known by their class
+            const seen = Math.ceil(innerWidth / (/backdrop|thumb|banner/i.test(first.className) ? 240 : 150)) + 1;
+            let at = 1;
+            const go = count => { for (const end = Math.min(all.length, at + count); at < end; at++) make(all[at], at, all); return at < all.length; };
+            if (!go(seen - 1)) return;
+            queueMicrotask(() => {
+                const row = first.parentElement, section = row?.closest('.verticalSection');
+                if (!section) return;       // the add-on has thrown it away already
+                unfinished.set(row, count => {
+                    if (!row.isConnected || first.parentElement !== row) return false;
+                    const more = go(count);
+                    row.append(into);
+                    window.cardBuilder.registerLazyImagesIn(row);
+                    if (!more) {
+                        window.cardBuilder.ensureCardBorders(section);
+                        window.cardBuilder.invalidateScrollerMetrics(row.closest('.emby-scroller'));
+                    }
+                    return more;
+                });
+                makeRest();
+            });
+        };
+        try {
+            work();
+        } finally {
+            // eslint-disable-next-line no-extend-native
+            Array.prototype.forEach = forEach;
+            delete document.createDocumentFragment;
+        }
+    };
+    const makeRest = whenQuiet(() => {
+        const [row, make] = unfinished.entries().next().value ?? [];
+        if (!row) return;
+        const start = performance.now();
+        while (performance.now() - start < SLICE / 2) if (!make(FEW)) { unfinished.delete(row); break; }
+        if (unfinished.size) makeRest();
+    });
+    const makeMore = e => {
+        if (!unfinished.size) return;
+        const section = e.target.closest?.('.verticalSection');
+        for (const [row, make] of unfinished) {
+            if (!section?.contains(row)) continue;
+            if (!make(14)) unfinished.delete(row);
+        }
+    };
+    // Its arrows, a finger that moves it sideways, and the keys
+    document.addEventListener('pointerdown', makeMore, { capture: true, passive: true });
+    document.addEventListener('focusin', makeMore, { capture: true, passive: true });
+    document.addEventListener('scroll', e => e.target !== document && makeMore(e), { capture: true, passive: true });
+
     const nativeFrame = window.requestAnimationFrame;
     const buildRow = callback => {
         if (performance.now() - movedAt < 1000 && !isEmptyNear()) setTimeout(buildRow, 100, callback);
-        else nativeFrame.call(window, time => { callback(time); setTimeout(findLongRows); });
+        else nativeFrame.call(window, time => { inParts(() => callback(time)); setTimeout(findLongRows); });
     };
     window.requestAnimationFrame = function requestAnimationFrame(callback) {
         if (callback?.name !== 'drain' || !Function.prototype.toString.call(callback).includes('enhanceFifoQueue')) return nativeFrame.call(window, callback);

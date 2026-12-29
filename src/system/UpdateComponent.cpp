@@ -143,7 +143,9 @@ void UpdateComponent::check()
     m_releases->check();
   }
 #ifdef LINUX_DBUS
-  else if (m_portalOffers)
+  // Flatpak tells by itself when there is something new, but only looks every half hour. Asked for
+  // an update, it looks at once, and answers if there is nothing to do.
+  else if (!m_monitor.isEmpty() && m_state != "checking")
   {
     installFromPortal();
   }
@@ -271,7 +273,7 @@ void UpdateComponent::portalOffers(const QVariantMap& info)
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void UpdateComponent::installFromPortal()
 {
-  setState("loading");
+  setState(m_portalOffers ? "loading" : "checking");
   QDBusMessage call = QDBusMessage::createMethodCall(PORTAL, m_monitor, MONITOR, QStringLiteral("Update"));
   call << QString() << QVariantMap();
   auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
@@ -293,7 +295,8 @@ void UpdateComponent::portalWorks(const QVariantMap& info)
   switch (info["status"].toUInt())
   {
     case Running:
-      setState("loading", {}, int(info["progress"].toUInt()));
+      if (m_portalOffers || info["progress"].toUInt() > 0)
+        setState("loading", {}, int(info["progress"].toUInt()));
       break;
     case Nothing:
       m_portalOffers = false;

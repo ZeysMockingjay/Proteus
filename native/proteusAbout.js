@@ -19,16 +19,19 @@
         + gradient('proteusHeartInside', 13.6, [[0, '#c2043b'], [0.45, '#ad0230'], [1, '#7a0021']]) + '</defs>'
         + `<path d="${HEART}" stroke="url(#proteusHeartLight)" stroke-width="2.18" fill="url(#proteusHeartInside)"/>`);
 
+    const turn = () => icon('<path d="M15.9 8.4A6.2 6.2 0 1 0 16.2 10.9M16.4 4.7V8.5H12.6" stroke="currentColor" stroke-width="1.4"/>');
+
     const css = `
 .proteusAbout.proteusAbout { display: flex; flex-flow: row wrap; align-items: center; gap: 14px; margin: 0 auto 2.2em; padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.028); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.075); }
 .proteusAbout > .proteusGlass { flex: none; width: 44px; height: 44px; margin: -2px -6px; cursor: pointer; }
 .proteusAbout > div { flex: 1 1 130px; display: flex; flex-direction: column; gap: 3px; }
 .proteusAbout strong { color: #f1f4f8; font-size: 112%; font-weight: 600; letter-spacing: -0.01em; }
 .proteusAbout span.version { font-size: 86%; opacity: 0.6; }
-.proteusAbout span.version button { all: unset; cursor: pointer; }
-.proteusAbout span.version button:is(:hover, :focus-visible) { text-decoration: underline; }
+.proteusAbout .turns svg { animation: proteusTurn 0.9s linear infinite; }
+.proteusAbout button[hidden] { display: none; }
+@keyframes proteusTurn { to { transform: rotate(1turn); } }
 .proteusAbout > .restart { flex: 1 1 100%; margin: 0 !important; justify-content: center; text-align: center; }
-.proteusAbout nav { flex: 0 1 330px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.proteusAbout nav { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 10px; }
 .proteusAbout nav button { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0 !important; white-space: nowrap; }
 .proteusAbout svg { flex: none; }
 `;
@@ -38,7 +41,7 @@
         element.className = 'raised emby-button';
         element.innerHTML = picture;
         element.append(label);
-        element.addEventListener('click', () => window.api.system.openExternalUrl(address));
+        element.addEventListener('click', () => typeof address === 'string' ? window.api.system.openExternalUrl(address) : address());
         return element;
     };
 
@@ -47,6 +50,10 @@
         const { update } = await window.apiPromise;
         if (!update) return;
         const plain = line.textContent;
+        const NAME = 'Check for Updates';
+        const look = button(turn(), NAME, () => { isAsked = true; update.check(); });
+        let isAsked = false, calms = 0;
+        card.querySelector('nav').prepend(look);
         const show = ({ state, version, percent }) => {
             const name = version.replace(/^v/, '');
             const says = {
@@ -56,10 +63,16 @@
                 failed: 'The update did not work'
             }[state];
             line.textContent = says ? `${plain} · ${says}` : plain;
-            if (state === 'current' || state === 'failed') {
-                const again = Object.assign(document.createElement('button'), { type: 'button', textContent: state === 'failed' ? 'Try again' : 'Look for updates' });
-                again.addEventListener('click', () => update.check());
-                line.append(' · ', again);
+            // The button tells how it went, for a moment
+            clearTimeout(calms);
+            const isBusy = state === 'checking' || state === 'loading';
+            look.hidden = state === 'off' || state === 'ready';
+            look.disabled = isBusy;
+            look.classList.toggle('turns', isBusy);
+            look.lastChild.data = isBusy ? 'Checking' : state === 'failed' ? 'Try Again' : isAsked ? 'Up to Date' : NAME;
+            if (isAsked && !isBusy) {
+                isAsked = false;
+                if (state === 'current') calms = setTimeout(() => { look.lastChild.data = NAME; }, 4000);
             }
             card.querySelector('.restart')?.remove();
             if (state === 'ready') {
@@ -98,10 +111,10 @@
         const text = document.createElement('div');
         text.append(Object.assign(document.createElement('strong'), { textContent: 'Proteus' }),
             Object.assign(document.createElement('span'), { className: 'version', textContent: `Version ${window.jmpInfo.proteusVersion}` }));
-        showUpdates(card, text.lastElementChild);
         const buttons = document.createElement('nav');
         buttons.append(button(bug(), 'Report a Bug', ISSUES), button(heart(), 'Buy Me a Coffee', SUPPORT));
         card.append(style, logo, text, buttons);
+        showUpdates(card, text.lastElementChild);
 
         // From far away the light stays at the edge of the icon, the inside moves less
         let next = null;
@@ -114,6 +127,7 @@
                 const far = Math.max(1, Math.abs(x), Math.abs(y)), length = Math.hypot(x, y) || 1;
                 const inside = 5.4 * Math.min(1, Math.max(Math.abs(x), Math.abs(y)));
                 const [edge, middle] = svg.querySelectorAll('radialGradient');
+                if (!edge) continue;
                 edge.setAttribute('cx', 10 + 10 * x / far);
                 edge.setAttribute('cy', 10 + 10 * y / far);
                 middle.setAttribute('cx', 10 + x / length * inside);

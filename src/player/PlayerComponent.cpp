@@ -80,6 +80,9 @@ PlayerComponent::PlayerComponent(QObject* parent)
       emit playbackStopped(false);
   });
 
+  m_scrubEnd.setSingleShot(true);
+  connect(&m_scrubEnd, &QTimer::timeout, this, &PlayerComponent::scrubEnded);
+
   m_reloadAudioTimer.setSingleShot(true);
   connect(&m_reloadAudioTimer, &QTimer::timeout, this, &PlayerComponent::updateAudioDevice);
 }
@@ -527,6 +530,10 @@ void PlayerComponent::onRefreshRateChange()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::updatePlaybackState()
 {
+  // The pause while the timeline is dragged is none for the web app
+  if (m_scrubs)
+    return;
+
   State newState = m_state;
 
   if (m_inPlayback) {
@@ -624,6 +631,8 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
     {
       auto *endFile = static_cast<mpv_event_end_file*>(event->data);
 
+      m_scrubEnd.stop();
+      m_scrubs = false;
       m_inPlayback = false;
       m_playbackCanceled = false;
       m_playbackError = "";
@@ -656,7 +665,8 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
       auto *prop = static_cast<mpv_event_property*>(event->data);
       if (strcmp(prop->name, "pause") == 0 && prop->format == MPV_FORMAT_FLAG)
       {
-        m_paused = !!*static_cast<int*>(prop->data);
+        const bool isPaused = !!*static_cast<int*>(prop->data);
+        (m_scrubs ? m_scrubSeesPause : m_paused) = isPaused;
         askForPosition();
       }
       else if (strcmp(prop->name, "core-idle") == 0 && prop->format == MPV_FORMAT_FLAG)
@@ -730,6 +740,11 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
     }
     case MPV_EVENT_SEEK:
     case MPV_EVENT_PLAYBACK_RESTART:
+      if (m_scrubs && event->event_id == MPV_EVENT_PLAYBACK_RESTART && !m_scrubEnd.isActive())
+      {
+        m_scrubAsked.invalidate();
+        showScrub();
+      }
       askForPosition();
       break;
     case MPV_EVENT_GET_PROPERTY_REPLY:
@@ -1005,6 +1020,79 @@ void PlayerComponent::seekTo(qint64 ms)
   double timeSecs = ms / 1000.0;
   QStringList args = (QStringList() << "seek" << QString::number(timeSecs) << "absolute+exact");
   m_mpv->command( args);
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::startScrub()
+{
+  if (!m_mpv || !m_inPlayback)
+    return;
+  // (the next one may begin while the one before still comes to its end)
+  if (!m_scrubs)
+  {
+    m_scrubWasPaused = m_scrubSeesPause = m_paused;
+    m_scrubFrom = m_positionMs;
+  }
+  else if (!m_scrubEnd.isActive())
+    return;
+  m_scrubEnd.stop();
+  m_scrubs = true;
+  m_scrubWanted = m_scrubShown = -1;
+  m_scrubAsked.invalidate();
+  if (!m_scrubWasPaused)
+    m_mpv->commandAsync(QStringList() << "set" << "pause" << "yes");
+  m_sound.wake(10 * 60 * 1000);
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::scrubTo(qint64 ms)
+{
+  if (!m_scrubs || m_scrubEnd.isActive())
+    return;
+  m_scrubWanted = qMax<qint64>(ms, 0);
+  showScrub();
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::showScrub()
+{
+  // A jump that is on its way is only given up for a newer one if the server takes too long
+  if (m_scrubWanted < 0 || m_scrubWanted == m_scrubShown || (m_scrubAsked.isValid() && m_scrubAsked.elapsed() < 700))
+    return;
+  m_scrubShown = m_scrubWanted;
+  m_scrubAsked.start();
+  m_mpv->commandAsync(QStringList() << "seek" << QString::number(m_scrubShown / 1000.0) << "absolute+keyframes");
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::endScrub(qint64 ms)
+{
+  if (!m_scrubs)
+  {
+    if (ms >= 0)
+      seekTo(ms);
+    return;
+  }
+  // One pixel of the timeline is several seconds, so nobody asks for an exact place there. An exact
+  // one would first need everything from the full picture before it on, up to ten seconds of film.
+  if (ms < 0)
+    m_mpv->commandAsync(QStringList() << "seek" << QString::number(m_scrubFrom / 1000.0) << "absolute+exact");
+  else if (m_scrubShown < 0 || qAbs(ms - m_scrubShown) > 500)
+    m_mpv->commandAsync(QStringList() << "seek" << QString::number(ms / 1000.0) << "absolute+keyframes");
+  if (!m_scrubWasPaused)
+    m_mpv->commandAsync(QStringList() << "set" << "pause" << "no");
+  m_scrubEnd.start(200);
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::scrubEnded()
+{
+  m_scrubEnd.stop();
+  m_scrubs = false;
+  m_paused = m_scrubSeesPause;
+  updatePlaybackState();
+  if (m_mpv && m_inPlayback)
+    askForPosition();
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1329,7 +1417,7 @@ void PlayerComponent::positionArrived(double seconds)
   {
     m_positionMs = qMax<qint64>(qRound64(seconds * 1000.0), 0);
     m_positionClock.start();
-    if (m_positionMs != m_lastPositionUpdateMs)
+    if (m_positionMs != m_lastPositionUpdateMs && !m_scrubs)
     {
       m_lastPositionUpdateMs = m_positionMs;
       emit positionUpdate(static_cast<quint64>(m_positionMs));
@@ -1737,6 +1825,9 @@ void PlayerComponent::setVideoConfiguration()
 
   QVariant cache = SettingsComponent::Get().value(SETTINGS_SECTION_VIDEO, "cache");
   m_mpv->setProperty( "demuxer-max-bytes", cache.toInt() * 1024 * 1024);
+  // What was played stays for a while, so going back a few minutes doesn't ask the server again.
+  // (mpv keeps 50 MB, which is less than a minute of a film in good quality)
+  m_mpv->setProperty( "demuxer-max-back-bytes", qMax(150, cache.toInt()) * 1024 * 1024);
 
   updateVideoAspectSettings();
   setOtherConfiguration();

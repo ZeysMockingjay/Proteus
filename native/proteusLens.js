@@ -159,7 +159,9 @@
     const clear = keep => {
         for (const old of [...stage.children]) if (old !== keep) old.remove();
     };
+    const isHome = () => /^#?[/]?(home)?([?]|$)/.test(location.hash);
     const show = async (address, kind) => {
+        if (kind === 'home' && !isHome()) return;   // (the next page is on its way)
         const key = address ? `${kind}|${address}` : '';
         if (key === shown && (!key || stage.childElementCount)) return;
         shown = key;
@@ -185,7 +187,11 @@
         }
         if (kind === 'home') home = canvas;
         canvas.classList.remove('leaves');
+        // Two films must not be seen through each other. Only the home page changes from one to the next.
+        const isNext = kind === 'home' && stage.dataset.kind === 'home';
         stage.dataset.kind = kind;
+        if (!isNext) for (const old of stage.children) if (old !== canvas) old.classList.add('leaves', 'soon');
+        canvas.classList.remove('soon');
         stage.append(canvas);
         // The one before stays below it until it has fully appeared
         setTimeout(() => { if (mine === job) clear(canvas); }, 480);
@@ -204,6 +210,7 @@
         return ApiClient.getUrl(`Items/${id}/Images/Backdrop/0?tag=${tag}&maxWidth=${WIDTHS.reduce((a, b) => Math.abs(b - wide) < Math.abs(a - wide) ? b : a)}&quality=80`);
     };
     const known = new Map();        // id of a film to the address of its picture
+    const unknown = new Set();      // that the server doesn't tell about
     const prepare = async id => {
         if (known.has(id)) return known.get(id) && load(known.get(id));
         const item = await ApiClient.getItem(ApiClient.getCurrentUserId(), id);
@@ -220,28 +227,60 @@
         if (card && isOn() && isDesk() && FILMS.has(card.dataset.type)) rests = setTimeout(() => prepare(card.dataset.id).catch(() => null), e.type === 'pointerover' ? 130 : 0);
     };
     for (const name of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(name, soon, { capture: true, passive: true });
+    // The next page has another picture or none, and it takes a moment to come. The one of the page
+    // before leaves at once, not when the next page is there.
+    let isBetween = 0;
+    const leave = () => {
+        if (!shown || isHome() || /^#?[/]?video/.test(location.hash)) return;
+        clearTimeout(isBetween);
+        isBetween = setTimeout(() => { isBetween = 0; follow(); }, 1500);
+        shown = '';
+        const mine = ++job;
+        for (const old of stage.children) old.classList.add('leaves', 'soon');
+        setTimeout(() => { if (mine === job) clear(); }, 200);
+    };
     window.addEventListener('hashchange', () => {
+        if (!isOn() || !isDesk()) return;
+        leave();
         const id = idOfPage();
-        if (id && isOn() && isDesk()) prepare(id).catch(() => null).then(follow);
-    });
+        if (!id) return;
+        prepare(id).catch(() => known.has(id) || unknown.add(id)).then(() => {
+            // (the page itself may still be on its way)
+            if (idOfPage() === id && known.get(id) && pageOf()?.id !== 'videoOsdPage') show(known.get(id), 'film');
+            else follow();
+        });
+    }, true);
+    // A long title is set smaller, from the moment on that it is there
+    const fit = page => {
+        const box = page.querySelector('.nameContainer');
+        const measure = () => {
+            const name = box.querySelector('h1');
+            if (name) page.style.setProperty('--long', Math.max(1, name.textContent.trim().length / 17).toFixed(2));
+        };
+        if (!box) return;
+        if (!box.proteusFits) new MutationObserver(measure).observe(box, { childList: true, subtree: true, characterData: true });
+        box.proteusFits = true;
+        measure();
+    };
     // What the web app would show behind the page
     const follow = () => {
         if (!isOn()) return;
         const page = pageOf();
-        if (!page || page.id === 'videoOsdPage') return;
+        if (!page || page.id === 'videoOsdPage' || isBetween) return;
         if (page.matches('.homePage') && page.querySelector('.proteusHero')) return;
         const own = page.matches('.itemDetailPage');
         let address = addressOf(document.querySelector('.displayingBackdropImage'));
         if (own) {
             // (it may still be the one of the page before, and later the next one of the same film)
             const mine = known.get(idOfPage()), whose = mine && /Items[/][0-9a-f-]+/i.exec(mine)[0];
-            if (mine === undefined) address ||= addressOf(page.querySelector('.itemBackdrop'));
+            // Until it is known, the web app shows one of any other film
+            if (mine === undefined) address = unknown.has(idOfPage()) ? address || addressOf(page.querySelector('.itemBackdrop')) : '';
             else if (!mine || !address.includes(whose)) address = mine;
         }
         if (own) {
-            page.dataset.proteusSeen = address ? 'picture' : 'poster';
-            const name = page.querySelector('.nameContainer h1');
-            if (name) page.style.setProperty('--long', Math.max(1, name.textContent.trim().length / 17).toFixed(2));
+            // (most films have one, so the page doesn't have to change once it is known)
+            page.dataset.proteusSeen = address || !known.has(idOfPage()) && !unknown.has(idOfPage()) ? 'picture' : 'poster';
+            fit(page);
         }
         show(address, own ? 'film' : 'page');
     };
@@ -470,16 +509,17 @@ ${on} .proteusStage {
     overflow: hidden;
     pointer-events: none;
 }
-html.transparentDocument .proteusStage { display: none !important; }
+html.transparentDocument .proteusStage { opacity: 0; visibility: hidden; transition: opacity 0.16s linear, visibility 0s 0.16s; }
 .proteusStage > canvas {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    animation: proteusSeen 0.42s linear;
+    animation: proteusSeen 0.28s linear;
     transition: opacity 0.4s linear;
 }
 .proteusStage > canvas.leaves { opacity: 0; }
+.proteusStage > canvas.soon { transition-duration: 0.12s !important; }
 @keyframes proteusSeen { from { opacity: 0; } }
 /* The picture of a film belongs to the top of the page and scrolls away with it. Below it the ground
    has the same dark everywhere, so it has no lower edge. (An effect that follows the scrolling would
@@ -557,6 +597,7 @@ ${desk} .homePage[data-proteus-hero] .homeSectionsContainer.homeSectionsContaine
     padding: 0 24px 0 20px;
     border-radius: 99px;
     font-size: 15.5px;
+    line-height: 1;
 }
 /* How much of it was seen: a fine line with a small bar where it goes on */
 .proteusPart { position: relative; width: 116px; height: 1.5px; border-radius: 1px; background: rgba(206, 222, 238, 0.24); }
@@ -893,7 +934,10 @@ ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); backgro
             pictures.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
         }
     };
+    document.addEventListener('viewbeforeshow', e => { if (isOn() && e.target.matches?.('.itemDetailPage')) fit(e.target); });
     document.addEventListener('viewshow', e => {
+        clearTimeout(isBetween);
+        isBetween = 0;
         watch();
         enter(e.target);
     });

@@ -142,7 +142,7 @@ Window
     visible: opacity > 0
     onVisibleChanged: if (!visible) web.runJavaScript("performance.mark('proteusStart')")     // for the benchmark
     opacity: done ? 0 : 1
-    Behavior on opacity { NumberAnimation { duration: splash.greeting ? 260 : 200; easing.type: splash.greeting ? Easing.InQuad : Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: splash.greeting ? 220 : 200; easing.type: splash.greeting ? Easing.InQuad : Easing.OutCubic } }
 
     ShaderEffect {
       anchors.fill: parent
@@ -157,7 +157,7 @@ Window
       function onFrameSwapped() { message.shown = true }
     }
     Timer {
-      interval: 750
+      interval: 550
       running: message.shown
       onTriggered: {
         splash.isRead = true
@@ -180,9 +180,37 @@ Window
       opacity: shown ? 1 : 0
       transform: Translate {
         y: splash.done ? -34 : message.shown ? 0 : 22
-        Behavior on y { NumberAnimation { duration: splash.done ? 260 : 400; easing.type: splash.done ? Easing.InQuad : Easing.OutExpo } }
+        Behavior on y { NumberAnimation { duration: splash.done ? 220 : 400; easing.type: splash.done ? Easing.InQuad : Easing.OutExpo } }
       }
       Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+    }
+    // If the page needs longer than the message, a light runs along a thin line
+    Item {
+      id: waiting
+      anchors.horizontalCenter: parent.horizontalCenter
+      y: message.y + message.height + 26
+      width: 220
+      height: 1
+      clip: true
+      opacity: message.shown && splash.isRead && !splash.isPageThere ? 1 : 0
+      visible: splash.greeting !== "" && opacity > 0
+      Behavior on opacity { NumberAnimation { duration: 320 } }
+      Rectangle {
+        width: 110
+        height: 1
+        gradient: Gradient {
+          orientation: Gradient.Horizontal
+          GradientStop { position: 0; color: "#00d6e2ee" }
+          GradientStop { position: 0.5; color: "#d0d6e2ee" }
+          GradientStop { position: 1; color: "#00d6e2ee" }
+        }
+        SequentialAnimation on x {
+          running: waiting.visible
+          loops: Animation.Infinite
+          NumberAnimation { from: -110; to: 220; duration: 1300; easing.type: Easing.InOutSine }
+          NumberAnimation { from: 220; to: -110; duration: 1300; easing.type: Easing.InOutSine }
+        }
+      }
     }
 
     // The logo is drawn at once. As soon as the light is loaded, it takes the place of the blade.
