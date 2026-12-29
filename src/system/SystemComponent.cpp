@@ -731,8 +731,13 @@ QString SystemComponent::getNativeShellScript()
                     "'), c => c.charCodeAt(0)).buffer, { weight: '100 900' }));\n";
 #endif
 
+  // All of them are one script for the browser. An error in one part of Proteus must not take the
+  // rest with it. (The others share names with each other, so they can not have a block of their own.)
   for (const QString& scriptPath : scriptPaths) {
-    cachedScript += loadScript(scriptPath) + "\n";
+    const bool isPart = scriptPath.contains("/proteus") && !scriptPath.endsWith("/proteusGreeting.js");
+    cachedScript += (isPart ? "try {\n" : "") + loadScript(scriptPath) + "\n";
+    if (isPart)
+      cachedScript += "} catch (e) { console.error('" + scriptPath.section('/', -1) + "', e); }\n";
   }
 
   return cachedScript;

@@ -158,7 +158,8 @@
     // The size says for certain whether the window fills the screen
     const look = () => {
         const full = window.innerHeight >= screen.height - 1 && window.innerWidth >= screen.width - 1;
-        if (full === wasFull) return;
+        // This runs before the page has any element
+        if (full === wasFull || !document.documentElement) return;
         wasFull = full;
         document.documentElement.toggleAttribute('data-proteus-full', full);
         const player = window.proteusPlayback?._currentPlayer;
@@ -166,6 +167,7 @@
     };
     let wasFull = false;
     window.addEventListener('resize', look);
+    document.addEventListener('DOMContentLoaded', look);
     look();
 
     const sheet = new CSSStyleSheet();
