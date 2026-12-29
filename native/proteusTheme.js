@@ -312,6 +312,33 @@ ${on} .dialog :is(.formDialogHeader, .formDialogFooter):not(.formDialogHeader-cl
 ${on} .dialog .formDialogFooter:not(.formDialogFooter-clear) {
     box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.06);
 }
+/* The next episode, and the button that skips an intro. The film is behind the page, so nothing here can blur it. */
+${on} .upNextContainer.upNextContainer {
+    width: 25em;
+    max-width: calc(100vw - 6em);
+    box-sizing: border-box;
+    padding: 1.15em 1.35em 1.25em;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 12px;
+    background: rgba(13, 16, 21, 0.86);
+    color: #eef1f5;
+}
+${on} .upNextContainer .upNextDialog-nextVideoText { margin: 0 !important; font-size: 0.86em; font-weight: 400; color: rgba(226, 232, 240, 0.66); }
+${on} .upNextContainer .upNextDialog-countdownText { font-weight: 500; color: #fff; font-variant-numeric: tabular-nums; }
+${on} .upNextContainer .upNextDialog-title { width: auto; margin: 0.3em 0 0.35em !important; font-size: 1.16em; font-weight: 500; }
+${on} .upNextContainer .upNextDialog-mediainfo { font-size: 0.86em; color: rgba(226, 232, 240, 0.66); }
+${on} .upNextContainer .upNextDialog-buttons { width: auto; margin-top: 1.05em !important; gap: 8px; justify-content: flex-end; }
+${on} .upNextContainer .upNextDialog-button { margin: 0 !important; padding: 0.55em 1.25em; font-size: 0.93em; }
+${on} .upNextContainer .btnStartNow { order: 1; }
+${on} .skip-button.skip-button {
+    font-weight: 400;
+    padding: 0.6em 1.25em;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 99px;
+    background: rgba(13, 16, 21, 0.82);
+    color: #eef1f5;
+}
+${on} .skip-button.skip-button:is(:hover, :focus-visible) { border-color: rgba(255, 255, 255, 0.42); background: rgba(30, 35, 43, 0.9); color: #fff; }
 ${on} .actionSheet .actionSheetScroller {
     padding: 6px;
 }

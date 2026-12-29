@@ -818,6 +818,13 @@ ${desk} .videoOsdBottom .btnPause.btnPause:hover { background: var(--lens-first)
 ${desk} .videoOsdBottom .sliderBubble.sliderBubble.sliderBubble.sliderBubble { background: var(--lens-light), rgba(9, 13, 18, 0.88) !important; box-shadow: none; }
 ${desk} .videoOsdBottom .sliderBubble.sliderBubble.sliderBubble.sliderBubble:not(:has(.chapterThumbWrapper)) { border-radius: 99px !important; padding: 4px 13px; }
 
+/* The next episode, and the button that skips an intro: dark enough to be read on any film, and light only at the edges */
+${on} .upNextContainer.upNextContainer { border: 0; border-radius: 8px; background: var(--lens-light), radial-gradient(90% 120% at 100% 100%, rgba(12, 17, 24, 0.94), rgba(9, 13, 18, 0.8)); }
+${on} .upNextContainer .upNextDialog-title { font-weight: 400; }
+${on} .upNextContainer .btnStartNow.btnStartNow.btnStartNow.btnStartNow { background: var(--lens-first) !important; color: #fff !important; }
+${on} .skip-button.skip-button { border: 0; background: var(--lens-light), rgba(9, 13, 18, 0.82); }
+${on} .skip-button.skip-button:is(:hover, :focus-visible) { background: var(--lens-over), rgba(9, 13, 18, 0.88); }
+
 /* The start, the greeting, and signing in */
 ${on} .proteusWelcome { background: var(--lens-grain), radial-gradient(60vmax 44vmax at 50% 46%, #121b25, #0b1016 56%, #070a0e); }
 ${on} .proteusWelcome > p { font-weight: 300; }
