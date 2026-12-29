@@ -178,6 +178,17 @@ static void useFewMemoryPools()
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
+// Qt collects small pictures in large textures, whose size depends on the window. This window
+// only has a logo and a few icons, so small ones are enough. This saves about 25 MB of graphics
+// memory (measured with Intel graphics).
+static void useSmallAtlas()
+{
+  for (const char* side : { "QSG_ATLAS_WIDTH", "QSG_ATLAS_HEIGHT" })
+    if (!qEnvironmentVariableIsSet(side))
+      qputenv(side, "512");
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////
 // After the start and after a film, a lot of memory is free but still belongs to the app.
 // This gives it back to the system a few seconds later, from a thread in the background.
 static void giveBackFreeMemory(QObject* parent)
@@ -611,6 +622,7 @@ int main(int argc, char *argv[])
     // Disable QtWebEngine's automatic MPRIS registration - we handle it ourselves
     chromiumFlags << "--disable-features=MediaSessionService,HardwareMediaKeyHandling";
 #endif
+    useSmallAtlas();
     if (readMemorySaver())
     {
       // Lets proteusMemory.js clean up the memory of the scripts while nobody uses the page

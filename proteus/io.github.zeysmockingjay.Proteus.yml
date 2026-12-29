@@ -97,7 +97,7 @@ modules:
               # mpv 0.42 with changes for Proteus. The page of that project lists them.
               - type: git
                 url: https://github.com/ZeysMockingjay/proteus-libmpv.git
-                commit: 64b541828072057ff741826c95005dec84453fb6
+                commit: 4ce6d974d568a21a136a514198aee210fed6b161
 
             modules:
               # A faster version of ffmpeg, made for Deckard Player. It is only used for
