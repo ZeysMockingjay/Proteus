@@ -762,6 +762,13 @@
         return Boolean(this._duration);
     }
 
+    playPause() {
+        // The window may have done it already, see proteusPlayer.js
+        if (window.proteusPressed) window.api.player.pressed();
+        else if (this.paused()) this.unpause();
+        else this.pause();
+    }
+
     pause() {
         window.api.player.pause();
     }

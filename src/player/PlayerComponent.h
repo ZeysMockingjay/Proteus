@@ -8,6 +8,7 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QElapsedTimer>
+#include <QRectF>
 #include <QTextStream>
 
 #include <atomic>
@@ -83,6 +84,14 @@ public:
 
   Q_INVOKABLE virtual void pause();
   Q_INVOKABLE virtual void play();
+
+  // A click that starts or stops the film. While the page is busy, it only hears of a click after up
+  // to 0.4 seconds. So it tells beforehand where such a click would count: what is under the pointer
+  // now, in its own pixels, or nothing. Then the window stops the film by itself, as soon as the
+  // button goes down (pressedAt), and nothing more happens when the page asks for it later (pressed).
+  Q_INVOKABLE void setPressPlace(double x, double y, double width, double height);
+  Q_INVOKABLE void pressed();
+  Q_INVOKABLE void pressedAt(double x, double y);
 
   // OS media integration notifications (called from JavaScript)
   Q_INVOKABLE void notifyShuffleChange(bool enabled);
@@ -288,8 +297,16 @@ private:
 
   MpvController* m_mpv = nullptr;
 
+  // Clicks that the window has already answered, see pressedAt()
+  void togglePause();
+  QRectF m_pressPlace;
+  int m_answered = 0;
+  bool m_toggledTo = false;
+  QElapsedTimer m_toggled;
+
   // The timeline is being dragged, see startScrub()
   void showScrub();
+  void keepAhead(int pictures);
   void scrubEnded();
   bool m_scrubs = false;
   bool m_scrubWasPaused = false;

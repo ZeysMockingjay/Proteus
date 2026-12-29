@@ -401,6 +401,99 @@
         return (part.startsWith(',') ? ', ' : '') + write(steps);
     }).join('') ?? selector;
 
+    // ---- Rules that are tried on every element ----
+
+    const LIST = /:(is|where)\([^)]*,/;
+
+    // The browser files a rule under the class, id, tag or attribute at its end, and only tries it on
+    // elements that have it. It can not do that for "x :is(.a, .b)", and tries that on all of them. So this
+    // becomes "x :is(.a), x :is(.b)", which means the same. A list counts as much as its heaviest entry,
+    // so a lighter one gets the difference as conditions that are always true.
+    const weigh = selector => {
+        const sum = [0, 0, 0];
+        let i = 0;
+        while (i < selector.length) {
+            const rest = selector.slice(i);
+            let found;
+            if (rest[0] === '\\') i += 2;
+            else if (rest[0] === '[') {
+                sum[1]++;
+                i = after(selector, i);
+            } else if ((found = /^::?([\w-]+)(\()?/.exec(rest))) {
+                const end = found[2] ? after(selector, i + found[0].length - 1) : i + found[0].length;
+                if (end < 0) return null;
+                if (/^::/.test(rest) || /^(before|after|first-line|first-letter)$/.test(found[1])) sum[2]++;
+                else if (/^(is|not|has)$/.test(found[1])) {
+                    const all = cut(selector.slice(i + found[0].length, end - 1), ',').map(s => weigh(s.replace(/^,/, '')));
+                    if (all.includes(null)) return null;
+                    const most = all.reduce((a, b) => heavier(b, a) ? b : a);
+                    most.forEach((n, k) => { sum[k] += n; });
+                } else if (/^nth-(last-)?child$/.test(found[1]) && / of /.test(selector.slice(i, end))) return null;
+                else if (found[1] !== 'where') sum[1]++;
+                i = end;
+            } else if ((found = /^([.#])(?:[\w-]|\\.|[^\0-\x7f])+/.exec(rest))) {
+                sum[found[1] === '#' ? 0 : 1]++;
+                i += found[0].length;
+            } else if ((found = /^(?:[a-z_]|[^\0-\x7f])(?:[\w-]|\\.|[^\0-\x7f])*/i.exec(rest))) {
+                sum[2]++;
+                i += found[0].length;
+            } else i++;
+        }
+        return sum;
+    };
+    const heavier = (a, b) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] > b[2];
+    const ALWAYS = [':not(#proteus-none)', ':not(.proteus-none)', ':not(proteus-none)'];
+    const fill = (from, to) => {
+        // More of a lower kind can not be taken away, so only the simple cases
+        const more = to.map((n, k) => n - from[k]);
+        return more.every(n => n >= 0) ? more.map((n, k) => ALWAYS[k].repeat(n)).join('') : null;
+    };
+    const spread = selector => {
+        const parts = cut(selector, ',');
+        if (!parts) return selector;
+        let changed = false;
+        const all = parts.map(part => {
+            part = part.replace(/^,/, '').trim();
+            const steps = cut(part, ' >+~');
+            const last = steps?.at(-1);
+            const found = last && /:(is|where)\(/.exec(last);
+            if (!found || part.includes('&')) return part;
+            const open = found.index + found[0].length - 1, end = after(last, open);
+            if (end < 0) return part;
+            const rest = last.slice(0, found.index) + last.slice(end);
+            // It can already be filed under something else, or belongs to a part of an element
+            if (/[.#[\w*|]/.test(rest.replace(/^[ >+~]+/, '').replace(/::?[\w-]+(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?/g, ''))) return part;
+            const entries = cut(last.slice(open + 1, end - 1), ',')?.map(s => s.replace(/^,/, '').trim());
+            if (!entries || entries.length < 2) return part;
+            const weights = found[1] === 'where' ? null : entries.map(weigh);
+            if (weights?.includes(null)) return part;
+            const most = weights?.reduce((a, b) => heavier(b, a) ? b : a);
+            const lead = part.slice(0, part.length - last.length);
+            const out = entries.map((entry, i) => {
+                const more = weights ? fill(weights[i], most) : '';
+                return more === null ? null : `${lead}${last.slice(0, open + 1)}${entry})${more}${last.slice(end)}`;
+            });
+            if (out.includes(null)) return part;
+            changed = true;
+            return out.join(', ');
+        });
+        return changed ? all.join(', ') : selector;
+    };
+
+    // The style sheets of Proteus itself, which are not in the list of the page
+    window.proteusSpread = sheet => {
+        const go = rules => {
+            for (const rule of rules) {
+                if (rule.selectorText && LIST.test(rule.selectorText)) {
+                    const text = spread(rule.selectorText);
+                    if (text !== rule.selectorText) rule.selectorText = text;
+                }
+                if (rule.cssRules?.length) go(rule.cssRules);
+            }
+        };
+        go(sheet.cssRules);
+    };
+
     // ---- Style sheets ----
 
     // Jellyfin marks the body when the pointer rests. Only TVs have rules for every link and
@@ -422,8 +515,14 @@
                 const old = rule.selectorText;
                 let text = old.includes(':has(') && rewrite(old) || old;
                 if (/:(nth|first|last|only)-|[+~]/.test(text)) text = markPlaces(text);
+                if (LIST.test(text)) text = spread(text);
                 if (text !== old) rule.selectorText = text;
-                if (rule.selectorText.includes('.mouseIdle')) leaveOutTv(rule);
+                if (rule.selectorText.includes('.mouseIdle')) {
+                    // The window hides the pointer itself, see nativeshell.js. As a style, it is handed down to
+                    // everything: the whole page was worked out again each time the pointer moved or came to rest.
+                    if (rule.style?.length === 1 && rule.style.cursor === 'none') rule.selectorText = 'proteus-none';
+                    else leaveOutTv(rule);
+                }
             }
             if (rule.cssRules?.length) readRules(rule.cssRules);
         }
@@ -431,7 +530,7 @@
 
     // Themes and add-ons often come from other sites, where scripts may not read them. A copy
     // of the same file takes their place. Without an answer, everything stays as it is.
-    const SLOW = /:has\(|:(nth|first|last|only)-|[+~]\s*[*:]/;
+    const SLOW = /:has\(|:(nth|first|last|only)-|[+~]\s*[*:]|:(is|where)\([^)]*,/;
     const copies = new Map();
     const removeCopies = owner => {
         copies.get(owner)?.forEach(copy => copy.remove());

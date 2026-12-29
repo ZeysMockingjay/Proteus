@@ -10,7 +10,7 @@ OUT=$(dirname "$ROOT")
 APP=io.github.zeysmockingjay.Proteus
 BRANCH=${BRANCH:-master}
 # FLATPAK_USER_DIR: the Flatpak version of the builder otherwise looks in its own folder.
-nice -n 10 flatpak run --env=FLATPAK_USER_DIR="$HOME/.local/share/flatpak" \
+nice -n 10 flatpak run --no-documents-portal --env=FLATPAK_USER_DIR="$HOME/.local/share/flatpak" \
     --command=flatpak-builder org.flatpak.Builder --user --force-clean --ccache \
     --disable-rofiles-fuse --state-dir="$OUT/build-state" --default-branch="$BRANCH" \
     --repo="$OUT/build-repo" "$@" "$OUT/build-app" "$ROOT/proteus/$APP.yml"

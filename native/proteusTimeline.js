@@ -9,7 +9,7 @@
 // film shows the full pictures closest to it (PlayerComponent::scrubTo). The slider below stays in
 // charge of everything else: keys, screen readers, live TV, and the jump itself.
 (() => {
-    const isOn = () => window.jmpInfo.settings?.main?.glassLook !== false && document.documentElement.dataset.theme !== 'light';
+    const isOn = () => window.jmpInfo.settings?.main?.glassLook !== false && document.documentElement?.dataset.theme !== 'light';
     const look = `
 :host { position: absolute; inset: 0; pointer-events: none; contain: layout style; --light: 230, 238, 245; }
 i, b, span, output { position: absolute; display: block; }

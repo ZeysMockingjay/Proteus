@@ -36,6 +36,7 @@
 #endif
 
 // How often the page learns where the film is, in time of the film. Videos in browsers do the same.
+static constexpr int PICTURES_AHEAD = 12;
 static constexpr qint64 POSITION_INTERVAL_MS = 250;
 // A bit more than the time of one picture, because mpv only knows the time of the last one
 static constexpr qint64 POSITION_DELAY_MS = 45;
@@ -158,6 +159,16 @@ void PlayerComponent::initializeMpv()
   // Looks for the index of a film and for new places in it over a second connection, while
   // the first one goes on. Only proteus-libmpv knows this option.
   m_mpv->setProperty( "curl-second-connection", true);
+
+  // Half a second of finished pictures, if the processor has to decode the film. So nobody sees it when
+  // it was busy with something else for a moment. Hardware decoders are in time without this, and the
+  // engine leaves them alone.
+  m_mpv->setProperty( "vd-queue-enable", true);
+  m_mpv->setProperty( "vd-queue-max-samples", PICTURES_AHEAD);
+  m_mpv->setProperty( "vd-queue-max-bytes", 100 * 1024 * 1024); // about four of a 4K film
+  // If it is far behind all the same, it leaves out pictures before they are decoded, not after that.
+  // With the queue, the engine only does so from 0.2 seconds on, and only as many as are missing.
+  m_mpv->setProperty( "framedrop", "decoder+vo");
 
   // By default libmpv asks for a redraw ahead of each frame and then blocks
   // mpv_render_context_render() until the frame is due (see render.h). The
@@ -632,7 +643,10 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
       auto *endFile = static_cast<mpv_event_end_file*>(event->data);
 
       m_scrubEnd.stop();
+      if (m_scrubs)
+        keepAhead(PICTURES_AHEAD);
       m_scrubs = false;
+      m_pressPlace = QRectF();
       m_inPlayback = false;
       m_playbackCanceled = false;
       m_playbackError = "";
@@ -745,6 +759,7 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
         m_scrubAsked.invalidate();
         showScrub();
       }
+      if (event->event_id == MPV_EVENT_PLAYBACK_RESTART)
       askForPosition();
       break;
     case MPV_EVENT_GET_PROPERTY_REPLY:
@@ -911,6 +926,54 @@ void PlayerComponent::play()
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::togglePause()
+{
+  // The answer to the last one may still be on its way
+  const bool isNew = m_toggled.isValid() && m_toggled.elapsed() < 300;
+  m_toggledTo = !(isNew ? m_toggledTo : m_paused);
+  m_toggled.start();
+  if (m_toggledTo)
+    pause();
+  else
+    play();
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::setPressPlace(double x, double y, double width, double height)
+{
+  m_pressPlace = QRectF(x, y, width, height);
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::pressedAt(double x, double y)
+{
+  if (!m_mpv || !m_inPlayback || m_scrubs || (m_state != State::playing && m_state != State::paused))
+    return;
+  if (!m_pressPlace.contains(x, y))
+  {
+    // It can open or close something. The page tells again what is there.
+    m_pressPlace = QRectF();
+    return;
+  }
+  if (!m_toggled.isValid() || m_toggled.elapsed() > 3000)
+    m_answered = 0;
+  m_answered++;
+  togglePause();
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::pressed()
+{
+  if (m_answered > 0 && m_toggled.isValid() && m_toggled.elapsed() < 3000)
+  {
+    m_answered--;
+    return;
+  }
+  m_answered = 0;
+  togglePause();
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::notifyShuffleChange(bool enabled)
 {
   emit shuffleChanged(enabled);
@@ -1023,6 +1086,12 @@ void PlayerComponent::seekTo(qint64 ms)
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
+void PlayerComponent::keepAhead(int pictures)
+{
+  m_mpv->commandAsync(QStringList() << "set" << "vd-queue-max-samples" << QString::number(pictures));
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
 void PlayerComponent::startScrub()
 {
   if (!m_mpv || !m_inPlayback)
@@ -1032,6 +1101,8 @@ void PlayerComponent::startScrub()
   {
     m_scrubWasPaused = m_scrubSeesPause = m_paused;
     m_scrubFrom = m_positionMs;
+    // Each place shows one picture, the ones after it would only take time
+    keepAhead(1);
   }
   else if (!m_scrubEnd.isActive())
     return;
@@ -1088,6 +1159,8 @@ void PlayerComponent::endScrub(qint64 ms)
 void PlayerComponent::scrubEnded()
 {
   m_scrubEnd.stop();
+  if (m_scrubs && m_mpv)
+    keepAhead(PICTURES_AHEAD);
   m_scrubs = false;
   m_paused = m_scrubSeesPause;
   updatePlaybackState();

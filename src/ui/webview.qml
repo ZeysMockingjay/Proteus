@@ -52,6 +52,7 @@ Window
   }
 
   Component.onCompleted: {
+    arrange()
     if (components && components.settings) {
       savedServer = components.settings.getSavedServerUrl()
       lens = components.settings.value("main", "theme") === "lens"
@@ -534,20 +535,90 @@ Window
   {
     id: frame
     anchors.fill: parent
-    anchors.margins: windowFrame.shadow
+    anchors.margins: mainWindow.edge
   }
 
-  // Everything below the window bar
-  Item
+  // Everything below the window bar. When the window goes full screen or back, it knows its new state
+  // at once, but gets its new size a moment later. The bar, the shadow and the page wait for that, so
+  // they change in one step. Otherwise the page is laid out twice, and jumps.
+  Item { id: page }
+  property int edge: 0          // the space for the shadow
+  property bool showsBar: false
+  property int knownState: Window.Hidden
+  property double changedAt: 0
+  property bool waitsForSize: false
+  property double sizedAt: 0
+  property bool pageFits: true
+
+  function arrange()
   {
-    id: page
-    anchors.fill: frame
-    anchors.topMargin: windowBar.visible ? windowBar.height : 0
+    if (waitsForSize)
+      return
+    edge = windowFrame.shadow
+    showsBar = windowFrame.active && visibility !== Window.FullScreen
+    // The page needs a moment to fit its controls into the new size. The film does not, so it is shown
+    // alone until then.
+    const height = mainWindow.height - 2 * edge - (showsBar ? windowFrame.barHeight : 0)
+    if (showsFilm && height !== page.height && Date.now() - changedAt < 700)
+    {
+      pageFits = false
+      fitTimer.interval = 400
+      fitTimer.restart()
+    }
+    page.x = edge
+    page.y = edge + (showsBar ? windowFrame.barHeight : 0)
+    page.width = Math.max(0, width - 2 * edge)
+    page.height = Math.max(0, height)
+  }
+  function noteState()
+  {
+    const fills = state => state === Window.Windowed || state === Window.Maximized || state === Window.FullScreen
+    if (visibility === knownState)
+      return
+    if (fills(visibility) && fills(knownState))
+    {
+      changedAt = Date.now()
+      waitsForSize = windowFrame.active && changedAt - sizedAt > 40
+    }
+    knownState = visibility
+  }
+  function hasNewSize()
+  {
+    sizedAt = Date.now()
+    waitsForSize = false
+    arrange()
+  }
+  onWidthChanged: hasNewSize()
+  onHeightChanged: hasNewSize()
+  Connections
+  {
+    target: windowFrame
+    function onShadowChanged() { mainWindow.noteState(); mainWindow.arrange() }
+  }
+  Timer
+  {
+    // If the new size is the old one
+    interval: 300
+    running: mainWindow.waitsForSize
+    onTriggered: { mainWindow.waitsForSize = false; mainWindow.arrange() }
+  }
+
+  Timer
+  {
+    id: fitTimer
+    onTriggered: mainWindow.pageFits = true
   }
 
   // The window is back, or the computer woke up: the page has to draw itself again (see "web")
   onActiveChanged: redrawTimer.restart()
-  onVisibilityChanged: redrawTimer.restart()
+  onVisibilityChanged:
+  {
+    noteState()
+    // (not in the middle of a film that goes full screen, the page would flash)
+    if (Date.now() - changedAt > 100)
+      redrawTimer.restart()
+    arrange()
+  }
   onSceneGraphInitialized: redrawTimer.restart()
   Connections
   {
@@ -590,7 +661,7 @@ Window
 
   Rectangle
   {
-    visible: windowFrame.shadow > 0 && mainWindow.showsFilm
+    visible: mainWindow.edge > 0 && mainWindow.showsFilm
     anchors.fill: frame
     color: "#000000"
   }
@@ -599,20 +670,20 @@ Window
   {
     id: windowBar
     z: 102
-    visible: windowFrame.active && mainWindow.visibility !== Window.FullScreen
+    visible: mainWindow.showsBar
     anchors { left: frame.left; right: frame.right; top: frame.top }
     height: windowFrame.barHeight
     window: mainWindow
     page: web
     ready: splash.done
-    corner: windowFrame.shadow > 0 ? windowFrame.radius : 0
+    corner: mainWindow.edge > 0 ? windowFrame.radius : 0
   }
 
   // Round corners, a thin line of light around the window, and its shadow
   CornerCut
   {
     z: 103
-    visible: windowFrame.shadow > 0
+    visible: mainWindow.edge > 0
     anchors.fill: frame
     radius: windowFrame.radius
   }
@@ -620,7 +691,7 @@ Window
   Rectangle
   {
     z: 104
-    visible: windowFrame.shadow > 0
+    visible: mainWindow.edge > 0
     anchors.fill: frame
     radius: windowFrame.radius
     color: "transparent"
@@ -631,7 +702,7 @@ Window
   BorderImage
   {
     z: 105
-    visible: windowFrame.shadow > 0
+    visible: mainWindow.edge > 0
     anchors.fill: parent
     source: visible ? "qrc:/images/window-shadow.png" : ""
     border { left: 72; right: 72; top: 72; bottom: 72 }
@@ -721,6 +792,25 @@ Window
     }
   }
 
+  // Sees each click before the page does, and leaves it to the page. A click on the film stops it from
+  // here (see PlayerComponent::pressedAt).
+  Item
+  {
+    anchors.fill: web
+    z: 101
+    visible: mainWindow.showsFilm
+    PointHandler
+    {
+      acceptedButtons: Qt.LeftButton
+      acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+      onActiveChanged:
+      {
+        if (active)
+          components.player.pressedAt(point.pressPosition.x / web.zoomFactor, point.pressPosition.y / web.zoomFactor)
+      }
+    }
+  }
+
   WebEngineView
   {
     id: web
@@ -730,6 +820,20 @@ Window
     width: page.width
     height: page.height
     z: 100
+    // (not quite 0, so that it keeps drawing)
+    opacity: mainWindow.pageFits ? 1 : 0.002
+    Behavior on opacity
+    {
+      enabled: mainWindow.pageFits
+      NumberAnimation { duration: 130; easing.type: Easing.OutQuad }
+    }
+    onContentsSizeChanged:
+    {
+      if (mainWindow.pageFits)
+        return
+      fitTimer.interval = 34
+      fitTimer.restart()
+    }
     // Only a film needs a page that can be looked through. For everything else, the graphics
     // chip has half as much to do if the page simply covers what is behind it.
     backgroundColor: mainWindow.showsFilm ? "transparent" : mainWindow.ground

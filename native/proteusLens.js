@@ -197,7 +197,12 @@
         setTimeout(() => { if (mine === job) clear(canvas); }, 480);
     };
 
-    const pageOf = () => [...document.querySelectorAll('.page')].find(p => !p.classList.contains('hide') && p.isConnected && p.getClientRects().length);
+    // The page that is shown. Measuring would make the browser lay out everything, in the middle of the change
+    // to another page. The class nearly always tells it, so this is only done if there is more than one.
+    const pageOf = () => {
+        const all = [...document.querySelectorAll('.page:not(.hide)')].filter(p => !p.parentElement?.closest('.hide'));
+        return all.length > 1 ? all.find(p => p.getClientRects().length) : all[0]?.checkVisibility() ? all[0] : undefined;
+    };
     const addressOf = element => /url\("?([^")]+)/.exec(element?.style.backgroundImage ?? '')?.[1] ?? '';
     // The web app passes the picture of a film on once it has loaded, and most of that time the
     // server needs to make it. Here it is asked for as soon as the film is known, which may be while
@@ -915,6 +920,7 @@ ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); backgro
     const makeSheet = () => {
         sheet = new CSSStyleSheet();
         sheet.replaceSync(css());
+        window.proteusSpread?.(sheet);
         return sheet;
     };
 

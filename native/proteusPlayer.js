@@ -174,6 +174,10 @@
     // After a click on the film, Jellyfin waits 0.3 seconds for a second one, which would mean full
     // screen. Without the wait, the film stops at once. A double click stops and starts it, and
     // then switches to full screen.
+    const press = action => {
+        window.proteusPressed = true;
+        try { action(); } finally { window.proteusPressed = false; }
+    };
     const WAIT = 300;
     window.addEventListener('pointerdown', e => {
         if (e.pointerType !== 'mouse' || e.button || !e.target.closest?.('#videoOsdPage')) return;
@@ -182,13 +186,71 @@
         function atOnce(action, time, ...more) {
             if (time !== WAIT || typeof action !== 'function') return own.call(window, action, time, ...more);
             reset();
-            action();
+            turn();
+            press(action);
             return 0;
         }
         window.setTimeout = atOnce;
         window.addEventListener('pointerdown', reset, { once: true });
         own.call(window, reset, 0);     // If someone keeps the event from getting there
     }, true);
+
+    // A button acts when it is let go, about a tenth of a second after it was pressed. This one acts
+    // when it is pressed, and shows its new picture at once instead of after the answer of the player.
+    let isDone = false;
+    const turn = () => {
+        const icon = document.querySelector('#videoOsdPage:not(.hide) .btnPause .material-icons');
+        const [now, next] = icon?.classList.contains('pause') ? ['pause', 'play_arrow'] : ['play_arrow', 'pause'];
+        icon?.classList.replace(now, next);
+    };
+    window.addEventListener('pointerdown', e => {
+        const playback = window.proteusPlayback;
+        isDone = e.pointerType === 'mouse' && !e.button && !!e.target.closest?.('#videoOsdPage .btnPause') && !!playback?._currentPlayer;
+        if (!isDone) return;
+        turn();
+        press(() => playback.playPause(playback._currentPlayer));
+    }, true);
+    window.addEventListener('click', e => {
+        if (isDone && e.isTrusted && e.detail && e.target.closest?.('.btnPause')) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
+        isDone = false;
+    }, true);
+
+    // While the page is busy, it hears of a click up to 0.4 seconds late. So the window gets to know
+    // what is under the pointer, and stops the film itself (see PlayerComponent::pressedAt).
+    const NEAR = 60;
+    let under = '', at = null;
+    const tell = () => {
+        const [x, y, target] = at;
+        at = null;
+        const page = target.closest?.('#videoOsdPage'), playback = window.proteusPlayback;
+        let box = [0, 0, 0, 0];
+        // (watching together, the server decides when everybody stops)
+        const isOurs = page && playback?._currentPlayer?.playPause && !(playback._localPlayPause && playback.playPause !== playback._localPlayPause);
+        const button = isOurs && target.closest('.btnPause');
+        if (button) {
+            const r = button.getBoundingClientRect();
+            box = [r.left, r.top, r.width, r.height];
+        } else if (isOurs && !target.closest('.videoOsdBottom, .upNextContainer, button, a, input')) {
+            // Moving on for a bit tells nothing new
+            const [left, top, width] = under.split(' ').map(Number);
+            if (width === 2 * NEAR && Math.max(Math.abs(x - left - NEAR), Math.abs(y - top - NEAR)) < NEAR / 2) return;
+            box = [x - NEAR, y - NEAR, 2 * NEAR, 2 * NEAR];
+        }
+        if (box.join(' ') !== under) window.api.player.setPressPlace(...box);
+        under = box.join(' ');
+    };
+    const note = e => {
+        if (e.pointerType !== 'mouse' || !document.querySelector('#videoOsdPage:not(.hide)')) return;
+        if (!at) requestAnimationFrame(tell);
+        at = [e.clientX, e.clientY, e.target];
+    };
+    window.addEventListener('pointermove', note, { passive: true });
+    // Also when something opens or closes under a pointer that rests
+    window.addEventListener('pointerover', note, { passive: true });
+    window.addEventListener('pointerup', e => { under = ''; note(e); }, { passive: true });
 
     // ---- The rows in Jellyfin's own menus ----
 

@@ -981,7 +981,11 @@ ${on} .videoOsdBottom .volumeButtons:hover .mdl-slider.mdl-slider.mdl-slider::-w
 /* The page before leaves as soon as the player is there, not when its controls are */
 /* After a film, the top bar comes a quarter of a second later than the page. Its place is kept. */
 ${on}[data-proteus-bar] #reactRoot main:first-child { margin-top: 56px; }
-${on}.transparentDocument .page:not(#videoOsdPage) { opacity: 0 !important; visibility: hidden; transition: opacity 0.12s linear, visibility 0s 0.12s; pointer-events: none; }
+/* The page before a film. "visibility" would be handed down to each of its elements, this stops the browser
+   from working on them at all. It keeps its height, so nothing jumps. */
+${on}.transparentDocument .page:not(#videoOsdPage) { opacity: 0 !important; content-visibility: hidden; contain-intrinsic-block-size: auto 9000px; transition: opacity 0.12s linear, content-visibility 0.12s allow-discrete; }
+/* The window draws the ground. If this one changed with each film, the whole page would be worked out again. */
+${on} { background: none 0 0 transparent !important; }
 ${on} .videoOsdBottom .sliderMarkerContainer {
     z-index: 1;
     top: 50%;
@@ -1361,6 +1365,7 @@ ${on} #jellyfin-enhanced-panel .preset-box[style*="164, 220"] {
         (all, before, choice, after, end) => choice.split(', ').map(part => before + part + after).join(',\n') + end);
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(sorted);
+    window.proteusSpread?.(sheet);
 
     const isOn = () => window.jmpInfo.settings?.main?.glassLook !== false;
 

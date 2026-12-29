@@ -1,0 +1,133 @@
+diff --git a/src/mpvabstractitem.cpp b/src/mpvabstractitem.cpp
+index 29bcd66..c8346e9 100644
+--- a/src/mpvabstractitem.cpp
++++ b/src/mpvabstractitem.cpp
+@@ -9,6 +9,7 @@
+ 
+ #include <QLoggingCategory>
+ #include <QQuickWindow>
++#include <QSGSimpleTextureNode>
+ #include <QThread>
+ 
+ #include "mpvcontroller.h"
+@@ -33,6 +34,9 @@ MpvAbstractItem::MpvAbstractItem(QQuickItem *parent)
+                                              "the first QQuickWindow in the application.";
+     }
+ 
++    // One framebuffer as large as the screen, see MpvRenderer::synchronize()
++    setTextureFollowsItemSize(false);
++
+     d_ptr->m_workerThread = new QThread(this);
+     d_ptr->m_mpvController = new MpvController;
+ 
+@@ -61,6 +65,16 @@ QQuickFramebufferObject::Renderer *MpvAbstractItem::createRenderer() const
+     return new MpvRenderer();
+ }
+ 
++QSGNode *MpvAbstractItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *data)
++{
++    node = QQuickFramebufferObject::updatePaintNode(node, data);
++    // Only the part that mpv has drawn into
++    if (auto picture = static_cast<QSGSimpleTextureNode *>(node); picture && picture->texture()) {
++        picture->setSourceRect(QRectF(QPointF(0, 0), MpvRenderer::pixels(this)));
++    }
++    return node;
++}
++
+ MpvController *MpvAbstractItem::mpvController()
+ {
+     return d_ptr->m_mpvController;
+diff --git a/src/mpvabstractitem.h b/src/mpvabstractitem.h
+index 8b3a011..cfab1f6 100644
+--- a/src/mpvabstractitem.h
++++ b/src/mpvabstractitem.h
+@@ -89,6 +89,7 @@ Q_SIGNALS:
+ 
+ protected:
+     MpvController *mpvController();
++    QSGNode *updatePaintNode(QSGNode *node, UpdatePaintNodeData *data) override;
+ 
+     std::unique_ptr<MpvAbstractItemPrivate> d_ptr;
+ };
+diff --git a/src/mpvrenderer.cpp b/src/mpvrenderer.cpp
+index 30c47c9..3f17cc7 100644
+--- a/src/mpvrenderer.cpp
++++ b/src/mpvrenderer.cpp
+@@ -10,7 +10,9 @@
+ #include <QLoggingCategory>
+ #include <QOpenGLContext>
+ #include <QOpenGLFramebufferObject>
++#include <QtMath>
+ #include <QQuickWindow>
++#include <QScreen>
+ 
+ #include "mpvabstractitem.h"
+ #include "mpvabstractitem_p.h"
+@@ -48,8 +50,27 @@ MpvRenderer::~MpvRenderer()
+     }
+ }
+ 
++QSize MpvRenderer::pixels(const QQuickItem *item)
++{
++    const qreal ratio = item->window() ? item->window()->effectiveDevicePixelRatio() : 1;
++    return (QSize(int(item->width()), int(item->height())) * ratio).expandedTo(QSize(1, 1));
++}
++
++// The framebuffer is as large as the screen from the start, and mpv draws into a part of it.
++// Getting a new one takes long on a slow computer, and it would be needed exactly when the
++// window goes full screen or back, and everything else has to be done as well.
+ void MpvRenderer::synchronize(QQuickFramebufferObject *item)
+ {
++    m_size = pixels(item);
++    if (const QQuickWindow *window = item->window(); window && window->screen()) {
++        const QSizeF screen = QSizeF(window->screen()->size()) * window->effectiveDevicePixelRatio();
++        m_screen = QSize(qCeil(screen.width()), qCeil(screen.height()));
++    }
++    if (const QOpenGLFramebufferObject *fbo = framebufferObject();
++        fbo && (fbo->width() < m_size.width() || fbo->height() < m_size.height())) {
++        invalidateFramebufferObject();
++    }
++
+     MpvAbstractItem *mpvAItem = static_cast<MpvAbstractItem *>(item);
+     m_mpvAItem = mpvAItem;
+ 
+@@ -69,8 +90,8 @@ void MpvRenderer::render()
+     QOpenGLFramebufferObject *fbo = framebufferObject();
+     mpv_opengl_fbo mpfbo;
+     mpfbo.fbo = static_cast<int>(fbo->handle());
+-    mpfbo.w = fbo->width();
+-    mpfbo.h = fbo->height();
++    mpfbo.w = qMin(fbo->width(), m_size.width());
++    mpfbo.h = qMin(fbo->height(), m_size.height());
+     mpfbo.internal_format = 0;
+ 
+     int flip_y{0};
+@@ -98,7 +119,7 @@ QOpenGLFramebufferObject *MpvRenderer::createFramebufferObject(const QSize &size
+         m_isFramebufferReady = true;
+     }
+ 
+-    return QQuickFramebufferObject::Renderer::createFramebufferObject(size);
++    return QQuickFramebufferObject::Renderer::createFramebufferObject(size.expandedTo(m_size).expandedTo(m_screen));
+ }
+ 
+ mpv_render_context *MpvRenderer::createMpvRenderContext()
+diff --git a/src/mpvrenderer.h b/src/mpvrenderer.h
+index fc53c9f..f4c240f 100644
+--- a/src/mpvrenderer.h
++++ b/src/mpvrenderer.h
+@@ -29,10 +29,15 @@ public:
+     void synchronize(QQuickFramebufferObject *item) override;
+     void requestUpdate();
+ 
++    // The size of the item in pixels
++    static QSize pixels(const QQuickItem *item);
++
+ private:
+     mpv_render_context *createMpvRenderContext();
+     QPointer<MpvAbstractItem> m_mpvAItem{nullptr};
+     bool m_isFramebufferReady{false};
++    QSize m_size;
++    QSize m_screen;
+     std::shared_ptr<MpvResourceManager> m_mpvResourceManager;
+ };
+ 
