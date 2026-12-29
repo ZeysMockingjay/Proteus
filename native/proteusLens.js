@@ -419,6 +419,7 @@
     const css = () => `
 /* A highlight is a very flat ellipse on an edge: widest in its middle, and thinner to both sides. */
 ${on} {
+    --lens-grain: url("${drawGrain().toDataURL()}");
     --proteus-ink: #eef3f8;
     --proteus-soft: rgba(196, 211, 226, 0.68);
     --proteus-glass: rgba(178, 204, 232, 0.045);
@@ -454,7 +455,7 @@ ${on} {
 ${on}:not(.transparentDocument) .backgroundContainer.backgroundContainer {
     display: block !important;
     z-index: -2;
-    background: url("${drawGrain().toDataURL()}"), radial-gradient(80vw 90vh at 50% 12vh, #10171f, #0a0f14 58%, #070a0e) !important;
+    background: var(--lens-grain), radial-gradient(80vw 90vh at 50% 12vh, #10171f, #0a0f14 58%, #070a0e) !important;
 }
 ${on}:not(.transparentDocument) .backgroundContainer.backgroundContainer::after { display: none; }
 ${on} .backdropContainer { display: none !important; }
@@ -820,7 +821,7 @@ ${desk} .videoOsdBottom .sliderBubble.sliderBubble.sliderBubble.sliderBubble { b
 ${desk} .videoOsdBottom .sliderBubble.sliderBubble.sliderBubble.sliderBubble:not(:has(.chapterThumbWrapper)) { border-radius: 99px !important; padding: 4px 13px; }
 
 /* The start, the greeting, and signing in */
-${on} .proteusWelcome { background: radial-gradient(60vmax 44vmax at 50% 46%, #121b25, #0b1016 56%, #070a0e); }
+${on} .proteusWelcome { background: var(--lens-grain), radial-gradient(60vmax 44vmax at 50% 46%, #121b25, #0b1016 56%, #070a0e); }
 ${on} .proteusWelcome > p { font-weight: 300; }
 ${on} .proteusWelcome input {
     border-radius: 6px;
@@ -836,7 +837,7 @@ ${on} .proteusWelcome button {
 }
 ${on} .proteusWelcome button[type=submit] { background: var(--lens-first); }
 ${on} #loginPage :is(.raised, .button-submit) + .raised, ${on} #loginPage .btnQuick { margin-top: 14px; }
-${on} body:has(> #container > .logo) { background: radial-gradient(70vmax 52vmax at 50% 42%, #0c1218, #090d12 58%, #070a0e) fixed; }
+${on} body:has(> #container > .logo) { background: var(--lens-grain), radial-gradient(70vmax 52vmax at 50% 42%, #0c1218, #090d12 58%, #070a0e) fixed; }
 ${on} #connect-form > #title { font-weight: 400; }
 ${on} #connect-form > #address {
     margin-bottom: 1.6em;
