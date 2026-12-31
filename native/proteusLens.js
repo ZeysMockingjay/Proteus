@@ -252,13 +252,24 @@
         for (const old of stage.children) old.classList.add('leaves', 'soon');
         setTimeout(() => { if (mine === job) clear(); }, 200);
     };
+    let isThere = true, late = 0;
+    const arrive = () => {
+        clearTimeout(late);
+        if (isThere) return;
+        isThere = true;
+        follow();
+    };
     window.addEventListener('proteusway', e => {
         if (!e.detail.isNew || !isOn() || !isDesk()) return;
         leave();
+        isThere = false;
+        clearTimeout(late);
+        late = setTimeout(arrive, 1500);
         const id = idOfPage();
         if (!id) return;
         prepare(id).catch(() => known.has(id) || unknown.add(id)).then(() => {
-            // (the page itself may still be on its way)
+            // Drawing takes about 100 ms, and the page would have to wait for it. So the page comes first
+            if (!isThere) return;
             if (idOfPage() === id && known.get(id) && pageOf()?.id !== 'videoOsdPage') show(known.get(id), 'film');
             else follow();
         });
@@ -1277,6 +1288,7 @@ ${on} #jellyfin-enhanced-panel textarea { border-radius: 14px !important; paddin
         isBetween = 0;
         watch();
         enter(e.target);
+        arrive();
     });
     let sized = 0;
     window.addEventListener('resize', () => {
