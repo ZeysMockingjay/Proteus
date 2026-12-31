@@ -6,22 +6,25 @@ What was made faster after version 1.11.0, why it was slow, and what the change 
 
 ## Results
 
-| | 1.11.0 | new | |
+| | 1.11.0 | 1.12.0 | |
 |---|---|---|---|
-| Click on a library until all visible posters are there | 741 ms (622 to 776) | 190 ms (164 to 206) | −74 % |
-| … with a quick click, 60 ms after pointing at it | 737 ms (657 to 1355) | 215 ms (211 to 235) | −71 % |
-| First visit in a day, first posters | 1477 ms (1411 to 1644) | 782 ms (737 to 964) | −47 % |
-| First visit in a day, all visible posters | 1847 ms (1640 to 2212) | 1131 ms (1098 to 1386) | −39 % |
-| … with a server 250 ms further away | 2045 ms (1756 to 2166) | 1325 ms (1118 to 1458) | −35 % |
-| Back from a film to the same place in the library | 432 ms (299 to 522) | 274 ms (251 to 356) | −37 % |
+| Click on a library until all visible posters are there | 618 ms (526 to 726) | 185 ms (172 to 196) | −70 % |
+| … with a quick click, 60 ms after pointing at it | 728 ms (623 to 794) | 199 ms (187 to 218) | −73 % |
+| First visit in a day, first posters | 1395 ms (1352 to 1471) | 666 ms (617 to 728) | −52 % |
+| First visit in a day, all visible posters | 1747 ms (1633 to 1948) | 1017 ms (889 to 1090) | −42 % |
+| … with a server 250 ms further away | 1898 ms (1711 to 2143) | 1173 ms (1044 to 1289) | −38 % |
+| Back from a film to the same place in the library | 405 ms (276 to 441) | 269 ms (244 to 378) | −34 % |
 | … how far the page is off then | 56 px, 9 of 9 times | 0 px, 9 of 9 times | fixed |
+| Click on a poster until the page of the film is there | 489 ms (460 to 524) | 339 ms (316 to 356) | −31 % |
+| Play until the player can be used | 630 ms (617 to 742) | 448 ms (435 to 485) | −29 % |
+| Play until the film runs | 723 ms (643 to 867) | 609 ms (478 to 763) | −16 %, within the spread |
+| Installing on Windows, two computers of GitHub | 12.3 and 14.6 s (1.10.0) | 6.7 and 7.5 s | −45 and −49 % |
+| Size of the Windows setup | 150.9 MB (1.10.0) | 135.2 MB | −10 % |
 | Home page, search, five libraries in a second | | | about the same |
 | Memory of the page's scripts after 5 rounds through all libraries | 32 to 33 MB | 32 to 33 MB | the same |
-| Space on the disk, Linux | 264.4 MB | 263.9 MB | about the same |
-| Space on the disk, Windows (German, per user) | 489 MB, 478 files | 423 MB, 350 files | −13 %, calculated |
+| Space on the disk, Linux | 264.4 MB | 264.1 MB | the same |
 
-Each number is from 9 clicks in 3 starts. About the same means a difference below the usual spread: home page 64 and 58 ms, search 880 and 861 ms.
-The scenarios ran before the last small change (P7 only for lists of more than 200 films). After it, clicks, the way back, the first visit and the posters of the home page were measured again, with the same results.
+Libraries: 9 clicks in 3 starts each. Films: 20 films in 2 starts each, the middle one of every five counts. Installing: 5 times each. The laptop was in its balanced power mode. Libraries were measured before the last change (P12), which only concerns the page of a film. Memory, search and rapid clicks were measured with the first changes, not again.
 
 ## Changes
 
@@ -87,8 +90,7 @@ The scenarios ran before the last small change (P7 only for lists of more than 2
 - **Problem:** installing takes long.
 - **Cause:** 489 MB are unpacked with LZMA2, which Inno Setup reads with one thread. Another 25 MB are Microsoft's own installer for its runtime.
 - **Change:** Zstandard instead of LZMA2, if Inno Setup is version 7.2 or newer; otherwise as before. The runtime lies next to the program. Only the languages of the user are installed. Fewer pages to click through, and Windows is asked about two files in use instead of all of them.
-- **Measured so far:** unpacking the same files on this laptop took 1.5 to 2.6 s with Zstandard and 7.6 to 9.5 s with LZMA2 on one thread.
-- **Not measured yet:** a real installation. It needs Windows, and the workflow now compares it with the last release by itself.
+- **Benchmark:** medians of 5 installations in turns, on two computers of GitHub: 12.3 s before and 6.7 now, and 14.6 and 7.5 s. An update takes just as long as the first installation.
 - **Risk:** Inno Setup 7.2 is still a preview. The workflow loads exactly one version of it and checks it, and falls back to the stable one.
 
 ### P10: Files nobody opens
@@ -96,6 +98,21 @@ The scenarios ran before the last small change (P7 only for lists of more than 2
 - **Windows:** the shader compiler for Direct3D 12 (15.8 MB, the window uses OpenGL), 52 of 54 languages of the browser engine, texts of Qt's own dialogs, descriptions for editors, and libraries that nothing links to. Every remaining library was checked for what it needs.
 - **Linux:** sounds, test films, an old start picture, descriptions for editors: 0.5 MB. 80 % of the 264 MB is the browser engine, and nothing in it can be left out without building it anew.
 - **Risk:** a Windows language added later is missing in the browser engine's own texts until the next update; they are English then. The portable version has all of them.
+
+### P11: A rule for each button
+- **Files:** `proteusLens.js`, `proteusTheme.js`
+- **Problem:** the new look of 1.12.0 made the page of a film 35 ms slower than in 1.11.0. The benchmark before the release found it.
+- **Cause:** rules for all buttons at once, as one `:is(…)` with a long list. The browser can't look those up by class and tries each of them on every element: 14,000 tries in the test, most without a hit.
+- **Change:** one rule for each kind of button, equally strong as before.
+- **Before and after:** working out the styles of a film's page 239 ms, now 192 (1.11.0: 189 to 218).
+- **Risk:** low. The pages look the same.
+
+### P12: The title of a film before its picture
+- **Files:** `proteusLens.js`
+- **Problem:** the large picture behind a film was drawn before its page. Since P1 reports the change at once, even before the web app could begin.
+- **Change:** the picture waits for the page, and then until the title is there, 0.5 s at most.
+- **Before and after:** from the click to the title and the play button 466 ms, 438 once the page came first, and now 305 (medians of 6 films).
+- **Risk:** the picture comes a moment after the text.
 
 ## Regression report
 
@@ -108,10 +125,12 @@ The scenarios ran before the last small change (P7 only for lists of more than 2
 | Search | same speed, older questions are cancelled |
 | 1,000, 5,000 and 10,000 films in one page | about the same: first posters after 1.4, 4.3 and 10.5 s (before: 1.9, 4.7 and 10.8 s) |
 | Start, memory, scrolling, films with H.264 and HEVC | the same as 1.11.0 |
+| Windows, on GitHub: tests, installing, starting, playing a film, updating itself | works |
+| *Keep Proteus Ready* | back after 55 ms (25 to 59) |
 
-**Not tested:** Windows, *Keep Proteus Ready* (not changed), a real touchpad, resuming after the laptop slept, and other servers.
+**Not tested:** Windows on a real computer, a real touchpad, resuming after the laptop slept, and other servers.
 
-**Worth knowing:** on the day of the test, Jellyfin Desktop and both versions of Proteus needed more processor time than two days before, for films and for scrolling. The old version was hit just as much as the new one, so it is not a change in Proteus. The kernel was updated in between, which may be the reason, but that was not tested.
+**Worth knowing:** on the day of the test, Jellyfin Desktop and both versions of Proteus needed more processor time than two days before, for films and for scrolling. The old version was hit just as much as the new one, so it is not a change in Proteus. The laptop was in its balanced power mode, and the kernel was updated in between. Either may be the reason, but that was not tested.
 
 ## What is next
 

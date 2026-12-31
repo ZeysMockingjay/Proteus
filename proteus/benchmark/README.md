@@ -4,44 +4,44 @@ Compares [Jellyfin Desktop](https://github.com/jellyfin/jellyfin-desktop) with P
 
 ## Results
 
-Jellyfin Desktop 2.0.0 and Proteus 1.6.0, on Ubuntu 26.10 and an Intel Core i7-6500U with HD Graphics 520. Measured on 29 December 2026 in 4 rounds, 8 for the starts, and with five films in each of 2 rounds for opening films. The apps took turns, so both had the same conditions. How fast the server answers differs between days, so compare the numbers within this table, not with older versions.
+Jellyfin Desktop 2.0.0 and Proteus 1.12.0, on Ubuntu 26.10 and an Intel Core i7-6500U with HD Graphics 520, in the balanced power mode. Measured on 31 December 2026 in 3 rounds, 6 for the starts, and with five films in each round for opening films (only 2 rounds count for Proteus: in the third, the benchmark did not find the 13th poster). The apps took turns, so both had the same conditions. How fast the server answers differs between days, so compare the numbers within this table, not with older versions. In the balanced mode, the processor runs slower, and both apps need a larger part of it than in the results of 1.6.0. Opening films was measured again after its last change, the rest a few hours earlier.
 
 | Median (range) | Jellyfin Desktop | Proteus |
 |---|---|---|
-| Start until you see your home page | 8.1 s (7.2 s to 14.2 s) | 3.1 s (3.1 s to 3.1 s) |
-| Opening it again, kept ready | 3.1 s (3.0 s to 3.6 s) | 29 ms (16 ms to 58 ms) |
-| Back to the home page | 1.1 s (1.0 s to 1.2 s) | 15 ms (14 ms to 15 ms) |
-| Opening a library, with its posters | 1.3 s (1.2 s to 1.5 s) | 0.3 s (0.3 s to 0.3 s) |
-| Posters still empty while you scroll | 31 % (24 % to 48 %) | 3 % (3 % to 4 %) |
-| Play until the film runs | 2.0 s (1.9 s to 2.0 s) | 0.3 s (0.3 s to 0.3 s) |
-| An open home page | 43 % (39 % to 49 %) | 5 % (3 % to 5 %) |
-| Playing a film, H.264 | 32 % (31 % to 32 %) | 9 % (9 % to 10 %) |
-| Playing a film, HEVC with 10 bit | 78 % (78 % to 79 %) | 58 % (57 % to 58 %) |
-| Memory with the home page open | 618 MB (608 MB to 630 MB) | 512 MB (509 MB to 515 MB) |
-| Touchpad: page behind your finger | 33 ms (30 ms to 35 ms) | 17 ms (14 ms to 26 ms) |
-| Mouse wheel: pictures a second | 19 (19 to 20) | 59 (59 to 59) |
-| Start until your server shows up | 3.1 s (3.0 s to 3.6 s) | 1.5 s (1.4 s to 1.5 s) |
-| Start until the first real posters | 6.5 s (5.2 s to 13.1 s) | 4.5 s (4.1 s to 5.1 s) |
-| Home page, wait for a poster while scrolling | 279 ms (131 ms to 452 ms) | 22 ms (20 ms to 26 ms) |
-| Library, posters still empty while scrolling | 25 % (17 % to 31 %) | 0 % (0 % to 0 %) |
-| Opening a library for the first time after a start | 1.7 s (1.5 s to 2.3 s) | 0.6 s (0.6 s to 1.2 s) |
-| Opening a library, first posters in place | 0.4 s (0.4 s to 0.4 s) | 0.1 s (0.1 s to 0.1 s) |
-| Click on a poster until its page is there | 0.8 s (0.7 s to 0.8 s) | 0.3 s (0.2 s to 0.3 s) |
-| Play until the player can be used | 2.2 s (2.2 s to 2.2 s) | 0.3 s (0.3 s to 0.3 s) |
-| Start until the connect form, without a server | 1.2 s (1.1 s to 1.2 s) | 0.9 s (0.9 s to 1.1 s) |
-| A film of the server in the player, H.264 | 42 % (41 % to 42 %) | 12 % (12 % to 13 %) |
-| Memory of that | 666 MB (652 MB to 689 MB) | 565 MB (559 MB to 568 MB) |
-| Memory during a film, H.264 | 422 MB (421 MB to 422 MB) | 375 MB (375 MB to 377 MB) |
-| Memory during a film, HEVC with 10 bit | 500 MB (498 MB to 503 MB) | 468 MB (466 MB to 471 MB) |
-| Touchpad: how uneven the steps are | 47 % (44 % to 47 %) | 18 % (17 % to 19 %) |
-| Mouse wheel, first movement after | 53 ms (48 ms to 57 ms) | 54 ms (47 ms to 61 ms) |
-| Touchpad, pictures a second | 58 (58 to 58) | 59 (58 to 59) |
-| Touchpad, longest pause | 111 ms (104 ms to 119 ms) | 63 ms (60 ms to 64 ms) |
-| Longest pause while scrolling and loading | 169 ms (167 ms to 174 ms) | 37 ms (33 ms to 40 ms) |
-| Pictures a second while scrolling and loading | 47 (47 to 47) | 60 (60 to 60) |
-| Back to the home page, first real posters | 174 ms (158 ms to 233 ms) | 115 ms (110 ms to 117 ms) |
-| Back to the home page, all real posters | 1.1 s (1.0 s to 1.2 s) | 0.5 s (0.5 s to 0.6 s) |
-| An open home page, without snow | 10 % (6 % to 13 %) | 5 % (5 % to 6 %) |
+| Start until you see your home page | 6.3 s (6.2 s to 7.6 s) | 3.3 s (3.3 s to 3.4 s) |
+| Opening it again, kept ready | 2.9 s (2.8 s to 3.1 s) | 55 ms (25 ms to 59 ms) |
+| Back to the home page | 1.5 s (1.4 s to 1.5 s) | 8 ms (8 ms to 9 ms) |
+| Opening a library, with its posters | 1.5 s (1.5 s to 1.5 s) | 0.2 s (0.2 s to 0.2 s) |
+| Posters still empty while you scroll | 58 % (47 % to 79 %) | 2 % (2 % to 2 %) |
+| Play until the film runs | 1.9 s (1.9 s to 1.9 s) | 0.5 s (0.4 s to 0.6 s) |
+| An open home page | 116 % (82 % to 126 %) | 6 % (6 % to 9 %) |
+| Playing a film, H.264 | 58 % (48 % to 60 %) | 29 % (29 % to 29 %) |
+| Playing a film, HEVC with 10 bit | 82 % (82 % to 86 %) | 64 % (63 % to 64 %) |
+| Memory with the home page open | 626 MB (623 MB to 629 MB) | 519 MB (517 MB to 524 MB) |
+| Touchpad: page behind your finger | 41 ms (39 ms to 44 ms) | 23 ms (22 ms to 25 ms) |
+| Mouse wheel: pictures a second | 19 (18 to 19) | 59 (59 to 59) |
+| Start until your server shows up | 2.9 s (2.8 s to 3.1 s) | 1.6 s (1.6 s to 1.8 s) |
+| Start until the first real posters | 4.9 s (4.8 s to 5.7 s) | 4.4 s (4.2 s to 4.6 s) |
+| Home page, wait for a poster while scrolling | 662 ms (453 ms to 669 ms) | 12 ms (12 ms to 14 ms) |
+| Library, posters still empty while scrolling | 30 % (18 % to 33 %) | 0 % (0 % to 0 %) |
+| Opening a library for the first time after a start | 1.9 s (1.7 s to 2.6 s) | 0.9 s (0.8 s to 1.0 s) |
+| Opening a library, first posters in place | 0.5 s (0.4 s to 0.5 s) | 0.2 s (0.2 s to 0.2 s) |
+| Click on a poster until its page is there | 0.9 s (0.9 s to 1.0 s) | 0.3 s (0.3 s to 0.3 s) |
+| Play until the player can be used | 2.2 s (2.1 s to 2.5 s) | 0.4 s (0.4 s to 0.4 s) |
+| Start until the connect form, without a server | 1.2 s (1.2 s to 1.5 s) | 1.0 s (1.0 s to 1.1 s) |
+| A film of the server in the player, H.264 | 80 % (79 % to 80 %) | 33 % (32 % to 34 %) |
+| Memory of that | 667 MB (662 MB to 671 MB) | 570 MB (564 MB to 571 MB) |
+| Memory during a film, H.264 | 417 MB (417 MB to 418 MB) | 379 MB (378 MB to 379 MB) |
+| Memory during a film, HEVC with 10 bit | 497 MB (493 MB to 499 MB) | 537 MB (535 MB to 538 MB) |
+| Touchpad: how uneven the steps are | 55 % (50 % to 61 %) | 20 % (15 % to 26 %) |
+| Mouse wheel, first movement after | 67 ms (65 ms to 75 ms) | 60 ms (57 ms to 60 ms) |
+| Touchpad, pictures a second | 56 (55 to 57) | 59 (58 to 60) |
+| Touchpad, longest pause | 65 ms (50 ms to 68 ms) | 40 ms (39 ms to 42 ms) |
+| Longest pause while scrolling and loading | 185 ms (185 ms to 189 ms) | 105 ms (105 ms to 115 ms) |
+| Pictures a second while scrolling and loading | 37 (37 to 38) | 53 (52 to 54) |
+| Back to the home page, first real posters | 201 ms (186 ms to 220 ms) | 190 ms (150 ms to 275 ms) |
+| Back to the home page, all real posters | 1.5 s (1.4 s to 1.5 s) | 0.6 s (0.6 s to 0.6 s) |
+| An open home page, without snow | 17 % (16 % to 18 %) | 10 % (8 % to 11 %) |
 
 Median, and the lowest and highest value in brackets.
 
@@ -59,9 +59,10 @@ Median, and the lowest and highest value in brackets.
 - **Posters while you scroll:** a finger scrolls the page quickly for 2.5 seconds, first on the home page, 4 seconds after its first posters, and then in the library of films. The page notes when a poster comes into the window and when its picture is really loaded. *Still empty* is the part of all that time without a picture: 100 % would mean that you see none at all. *Wait for a poster* is that time for an average poster. Proteus loads what comes next in the direction of the finger, and asks for posters of the home page in the quality that Jellyfin uses everywhere else (90 instead of 96), which are about 40 % smaller.
 - **Opening a library:** from the home page to the library of films, three times in each round after a first visit, which has its own line. The pointer rests on the link for 0.3 seconds, then clicks. Proteus asks the server for the list while it rests there. *First posters in place* is when at least five posters of the window have their place, still without pictures. *With its posters* is when every poster in the window has its picture. Proteus builds the posters you see first and the rest a moment later, and loads the next pictures while the page is quiet.
 - **Playing a film, H.264:** a 1080p film with 15 Mbit/s. The graphics chip decodes it in both apps. Jellyfin Desktop copies every picture back to the processor and then to the graphics chip again. Proteus shows it directly. In Jellyfin Desktop, you can choose that in the settings as well (Hardware Decoding: enabled). This is a comparison of the defaults.
-- **Playing a film, HEVC with 10 bit:** a 1080p film with 10 Mbit/s. This graphics chip can't decode it, so the processor does. The difference comes from [Deckard's ffmpeg](https://github.com/timsoret/deckard-ffmpeg) and [proteus-libmpv](https://github.com/ZeysMockingjay/proteus-libmpv). With a newer graphics chip, both films are like the first one. Both are measured without a sound output. With one, both apps need 4 points more for the first film: 35 % and 13 %.
+- **Playing a film, HEVC with 10 bit:** a 1080p film with 10 Mbit/s. This graphics chip can't decode it, so the processor does. The difference comes from [Deckard's ffmpeg](https://github.com/timsoret/deckard-ffmpeg) and [proteus-libmpv](https://github.com/ZeysMockingjay/proteus-libmpv). With a newer graphics chip, both films are like the first one. Both are measured without a sound output. With one, both apps needed 4 points more for the first film in version 1.6.0.
 - **A film of the server in the player:** the two lines above it play a film without a server, to compare only the players. Here, the app is signed in, a film of the server is opened from its page, and its controls are hidden after a few seconds without the mouse. So this is what a film really needs. Both apps get the same local film with 1080p instead of the one from the server, which doesn't hear about it. Most of the difference comes from the page: in Jellyfin Desktop, it writes the time and moves the timeline several times a second, even while nobody can see them. Since version 1.6.0, Proteus waits with that until the controls come back.
 - **An open home page:** on the test server, the add-on [KefinTweaks](https://github.com/ranaldsgift/KefinTweaks) lets it snow on that page in December. Proteus doesn't load the snow, and that is where most of the difference comes from. The line "without snow" shows both apps after the snow was stopped. What is left is the picture behind the page, which changes every ten seconds. Proteus needs less for it: the change is drawn in ten steps instead of about fifty, and a blur behind the progress bars that nobody can see is left out.
+- **Memory during a film, HEVC with 10 bit:** the one line where Proteus needs more, about 40 MB. Its decoder keeps more pictures in memory that the graphics chip reads directly.
 - **Start until the connect form:** the same without a server, with an empty profile.
 - **Memory:** of the app and everything it starts, including the pages, with shared memory counted once. Program files that are in memory count in full, even if another app uses the same ones at the moment. (Before version 1.0.0, they were divided between the apps, so those numbers were lower for both.) What the graphics driver keeps for itself is not included, because the system doesn't show it there. The one exception: since version 1.6.0, the decoder of Proteus writes its pictures right into that memory, so they do count. The home page is open and has been left alone for 14 seconds. Proteus cleans up after 5 seconds without a click or a key. During a film, it is measured without a server, so only the player counts.
 - **Back to the home page:** from the search, until at least five posters can be seen with their pictures. In Proteus, they are first those of the copy. The lines with *real posters* are about the page itself: until its first posters have their place, and until it has all posters it starts with. `back_posters` in the results is their number. Most of them are below the visible part.
@@ -162,4 +163,4 @@ node proteus/benchmark/navigation.mjs 9444 memory 5
 
 Nothing is played, and messages about playing never reach the server. The results are in [PERFORMANCE.md](../../PERFORMANCE.md).
 
-How long the Windows installer takes is measured by [`install-time.ps1`](../windows/install-time.ps1), in turns with the last release.
+How long the Windows installer takes is measured by [`install-time.ps1`](../windows/install-time.ps1), in turns with the last release. On the computers of GitHub, version 1.12.0 installs in 6.7 and 7.5 s, and 1.10.0 in 12.3 and 14.6 s (medians of 5, on two of them). An update takes just as long.
