@@ -4,15 +4,16 @@
 // the searching. So its add-ons keep working. While the one in the bar is there, that field is hidden.
 (() => {
     if (window.top !== window || !/^https?:$/.test(location.protocol)) return;
-    const isOn = () => window.jmpInfo.settings?.main?.glassLook !== false && document.documentElement.classList.contains('layout-desktop');
+    const isGlass = () => window.jmpInfo.settings?.main?.glassLook !== false;
+    const isOn = () => isGlass() && document.documentElement.classList.contains('layout-desktop');
     const WIDEST = 420, NARROWEST = 190, GAP = 26;
-    const isSearch = () => /^#?[/]?search([?]|$)/.test(location.hash.replace(/^#[/]/, ''));
+    const isSearch = () => /^#[/]?search([.]html)?([?]|$)/.test(location.hash);
 
     const sheet = new CSSStyleSheet();
     const on = 'html[data-proteus-search]';
     sheet.replaceSync(`
 .proteusSearch { position: absolute; top: 50%; z-index: 2; display: flex; align-items: center; height: 36px; margin-top: -18px; border-radius: 99px; color: #eef3f8; }
-.proteusSearch[hidden] { display: none; }
+.proteusSearch[hidden], .proteusLogin .proteusSearch { display: none; }
 .proteusSearch::before {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     background: rgba(9, 13, 18, 0.34); box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.17);
@@ -39,7 +40,7 @@
 .proteusSearch > button:is(:hover, :focus-visible) { opacity: 1; }
 .proteusSearch > button > svg { width: 16px; height: 16px; vertical-align: -3px; }
 .proteusSearch:not(.filled) > button { display: none; }
-${on} .MuiAppBar-root a[href="#/search"] { display: none !important; }
+${on} .MuiAppBar-root a[href^="#/search"] { display: none !important; }
 ${on} .searchFields :is(.input-wrapper, .searchFieldsInner > .searchfields-icon, .inputContainer:not(:has(.smart-search-buttons))) { display: none !important; }
 ${on} .searchFields { padding-top: 0.6em !important; }
 `);
@@ -118,7 +119,7 @@ ${on} .searchFields { padding-top: 0.6em !important; }
         }
         const box = bar.getBoundingClientRect();
         // What is shown at each side: the links, and the first symbol
-        const ends = [...bar.querySelectorAll('a, button')].filter(e => !field.contains(e) && e.getAttribute('href') !== '#/search').map(e => e.getBoundingClientRect()).filter(b => b.width);
+        const ends = [...bar.querySelectorAll('a, button')].filter(e => !field.contains(e) && !e.getAttribute('href')?.startsWith('#/search')).map(e => e.getBoundingClientRect()).filter(b => b.width);
         const middle = box.left + box.width / 2;
         const left = Math.max(box.left, ...ends.filter(b => b.left + b.width / 2 < middle).map(b => b.right)) + GAP;
         const right = Math.min(box.right, ...ends.filter(b => b.left + b.width / 2 >= middle).map(b => b.left)) - GAP;
@@ -156,10 +157,11 @@ ${on} .searchFields { padding-top: 0.6em !important; }
     });
     const apply = () => {
         const others = document.adoptedStyleSheets.filter(s => s !== sheet);
-        document.adoptedStyleSheets = isOn() || !document.body ? [...others, sheet] : others;
-        if (!isOn() && document.body) { field?.remove(); document.documentElement.removeAttribute('data-proteus-search'); } else later();
+        document.adoptedStyleSheets = isGlass() ? [...others, sheet] : others;
+        if (!document.body) return;
+        if (!isGlass()) field?.remove();
+        place();
     };
     apply();
-    document.addEventListener('DOMContentLoaded', apply);
     window.jmpInfo.settingsUpdate?.push(section => { if (section === 'main') apply(); });
 })();

@@ -15,7 +15,7 @@
     font-family: Geist, "Noto Sans", sans-serif; font-size: 15px; color: #dfe7ef;
 }
 @keyframes proteusDim { from { background: rgba(3, 5, 8, 0); } }
-.proteusSettings.proteusSettings > .dialog.dialog {
+.proteusSettings.proteusSettings:not(#a) > .dialog.dialog {
     position: relative; inset: auto; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
     width: min(860px, 92vw) !important; height: min(860px, 88vh) !important; max-width: none; max-height: none; margin: 0 !important;
     border: 0; border-radius: 18px !important; background: #0b1016 !important; backdrop-filter: none !important;
@@ -50,7 +50,7 @@
     font: 400 14.5px/1.3 Geist, "Noto Sans", sans-serif; color: #eef3f8; transition: box-shadow 0.18s ease;
 }
 .proteusSettings :is(select, input[type="text"]) { width: min(300px, 46%); height: 38px; padding: 0 16px !important; }
-.proteusSettings select {
+.proteusSettings.proteusSettings.proteusSettings label select {
     padding-right: 38px !important; text-overflow: ellipsis;
     background: rgba(9, 13, 18, 0.5) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23c6d2de" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>') right 12px center / 18px no-repeat !important;
 }
@@ -93,8 +93,8 @@
     border: 0 !important; border-radius: 99px !important; outline: 0; font: 400 14.5px/1 Geist, "Noto Sans", sans-serif !important; color: #eef3f8; cursor: pointer; text-transform: none; white-space: nowrap;
 }
 .proteusSettings fieldset > button { clear: both; margin: 6px 0 12px !important; max-width: none !important; }
-.proteusSettings .formDialogFooter.formDialogFooter {
-    position: sticky; inset: auto 0 0; z-index: 3; display: flex; justify-content: flex-end; width: auto; margin: 0 -30px; padding: 14px 30px !important; background: #0b1016 !important; box-shadow: inset 0 1px ${LINE} !important;
+.proteusSettings:not(#a) .formDialogFooter.formDialogFooter {
+    position: sticky; inset: auto 0 -1px; z-index: 3; display: flex; justify-content: flex-end; width: auto; margin: 0 -30px; padding: 14px 30px !important; background: #0b1016 !important; box-shadow: inset 0 1px ${LINE} !important;
 }
 .proteusSettings .formDialogFooter > button { min-width: 112px; margin: 0 !important; }
 

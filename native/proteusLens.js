@@ -553,14 +553,16 @@ ${on} [data-proteus-chosen][data-proteus-chosen] > .cardBox > .cardScalable::bef
 }
 
 /* Behind the page: the plain dark, and on it the picture with its lens */
-${on}:not(.transparentDocument) .backgroundContainer.backgroundContainer {
+/* (some add-ons make it transparent for pages of their own, with rules that name an id) */
+${on}:not(.transparentDocument) .backgroundContainer:not(#a):not(#b) {
     display: block !important;
     z-index: -2;
     background: var(--lens-grain), radial-gradient(80vw 90vh at 50% 12vh, #10171f, #0a0f14 58%, #070a0e) !important;
     /* (the theme of the server lets some of what is behind it through, and that can be white) */
     opacity: 1 !important;
 }
-${on}::-webkit-scrollbar, ${on}::-webkit-scrollbar-track { background: #070a0e; }
+/* (the scrollbar of the page is the one of body, and has nothing behind it but the white of the browser) */
+${on} body::-webkit-scrollbar, ${on} body::-webkit-scrollbar-track, ${on} body::-webkit-scrollbar-track-piece { background: #070a0e !important; box-shadow: none !important; }
 ${on}:not(.transparentDocument) .backgroundContainer.backgroundContainer::after { display: none; }
 ${on} .backdropContainer { display: none !important; }
 .proteusStage { display: none; }
@@ -588,7 +590,7 @@ html.transparentDocument .proteusStage { opacity: 0; visibility: hidden; transit
    has the same dark everywhere, so it has no lower edge. (An effect that follows the scrolling would
    keep the graphics chip busy even while nothing moves.) */
 ${on}[data-proteus-top] .proteusStage { position: absolute; inset: 0 0 auto; height: 100vh; }
-${on}[data-proteus-top]:not(.transparentDocument) .backgroundContainer.backgroundContainer { background: var(--lens-grain), #070a0e !important; }
+${on}[data-proteus-top]:not(.transparentDocument) .backgroundContainer:not(#a):not(#b) { background: var(--lens-grain), #070a0e !important; }
 
 /* The bar */
 ${desk} .MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root {
@@ -630,15 +632,17 @@ ${on} :is(${words}) {
 ${on} :is(${words})::after {
     content: "" !important;
     position: absolute;
-    inset: -15px max(-34px, -30%);
+    inset: -22px max(-52px, -46%);
     z-index: -1;
     border-radius: 0;
     pointer-events: none;
-    background: radial-gradient(farthest-side at var(--lens-gx, 50%) var(--lens-gy, 50%), rgba(236, 243, 250, 0.42), rgba(224, 235, 246, 0.17) 38%, rgba(214, 228, 242, 0.05) 68%, transparent);
+    /* (it moves by 7 %, and its edge must never reach the end of the box) */
+    background: radial-gradient(43% 43% at var(--lens-gx, 50%) var(--lens-gy, 50%), rgba(236, 243, 250, 0.4), rgba(230, 239, 248, 0.24) 26%, rgba(222, 233, 245, 0.1) 54%, rgba(214, 228, 242, 0.03) 78%, transparent);
     opacity: var(--lens-near, 0);
     scale: 0.82;
     transition: opacity 0.32s ease, scale 0.42s cubic-bezier(0.2, 0, 0, 1);
 }
+${on} :is(${words})::before { display: none !important; }
 ${on} :is(${words}):is(:hover, :focus-visible, [aria-expanded="true"], .is-active, [data-proteus-here]) { color: #fff !important; }
 ${on} :is(${words}):is(:hover, :focus-visible) { scale: 1.09; -webkit-text-stroke-color: currentColor; text-shadow: 0 0 16px rgba(236, 243, 250, 0.5); }
 ${on} :is(${words}):is(:hover, :focus-visible)::after { opacity: 1; scale: 1; }
@@ -647,8 +651,8 @@ ${on} :is(${words}).Mui-disabled { opacity: 0.36; }
 ${on} :is(${words}):is(.is-active, [data-proteus-here], [aria-expanded="true"]):not(:hover)::after { opacity: 0.5; }
 ${on} :is(${words}) > .MuiTouchRipple-root { display: none; }
 /* Symbols are laid over a surface as a mask, so their light is a shadow of that shape */
-${on} .MuiAppBar-root :is(.MuiIconButton-root, .headerButton) { width: 42px; height: 42px; margin: 0 1px !important; padding: 0 !important; }
-${on} .MuiAppBar-root :is(.MuiIconButton-root, .headerButton) :is(svg, .material-icons) { transition: filter 0.3s ease; }
+${on} .MuiAppBar-root :is(.MuiIconButton-root, .headerButton) { display: inline-flex; align-items: center; justify-content: center; align-self: center; box-sizing: border-box; width: 42px !important; min-width: 0; height: 42px !important; min-height: 0; margin: 0 1px !important; padding: 0 !important; line-height: 1; }
+${on} .MuiAppBar-root :is(.MuiIconButton-root, .headerButton) :is(svg, .material-icons, .je-dice-icon) { width: 23px; height: 23px; margin: 0; font-size: 23px; transition: filter 0.3s ease; }
 ${on} .MuiAppBar-root :is(.MuiIconButton-root, .headerButton):is(:hover, :focus-visible) :is(svg, .material-icons) { filter: drop-shadow(0 0 0.3px #fff) drop-shadow(0 0 6px rgba(236, 243, 250, 0.55)); }
 ${on} .MuiAppBar-root .MuiChip-root { background: none !important; box-shadow: none; color: rgba(206, 220, 234, 0.62); }
 /* The places are words, without a symbol each */
@@ -698,11 +702,11 @@ ${desk} .homePage[data-proteus-hero] .homeSectionsContainer.homeSectionsContaine
     font-size: 15px;
     line-height: 1;
 }
-/* How much of it was seen: a fine line with a small bar where it goes on */
+/* How much of it was seen: a fine line with a round point where it goes on */
 .proteusPart { position: relative; width: 116px; height: 1.5px; border-radius: 1px; background: rgba(206, 222, 238, 0.24); }
 .proteusPart[hidden] { display: none; }
 .proteusPart > i { position: absolute; inset: 0 auto 0 0; min-width: 2px; background: rgba(224, 230, 236, 0.86); }
-.proteusPart > i::after { content: ""; position: absolute; right: -2.5px; top: -3.75px; width: 5px; height: 9px; border-radius: 9px; background: #fff; }
+.proteusPart > i::after { content: ""; position: absolute; right: -3.5px; top: -2.75px; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
 .proteusLeft { margin-left: 14px !important; font-size: 14px; color: var(--proteus-soft); font-variant-numeric: tabular-nums; }
 .proteusHero:not(.told) > * { visibility: hidden; }
 
@@ -834,6 +838,10 @@ ${on} .MuiTooltip-tooltip { padding: 7px 12px; border-radius: 9px; background: r
 ${on} .MuiTooltip-arrow { display: none; }
 ${on} .toastVisible { padding: 12px 20px; border-radius: 99px !important; background: rgba(12, 17, 23, 0.97) !important; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), var(--lens-edge) !important; font-size: 14.5px; color: #eef3f8; }
 ${on} .toastContainer { padding: 26px; }
+${on} .jellyfin-enhanced-toast { bottom: 26px !important; right: 26px !important; padding: 12px 20px !important; border: 0 !important; border-radius: 99px !important; background: rgba(12, 17, 23, 0.97) !important; backdrop-filter: none !important; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), var(--lens-edge) !important; font-size: 14.5px !important; font-weight: 400 !important; text-shadow: none !important; }
+${on} .trackSelectionFieldContainer select.detailTrackSelect { padding-right: 36px !important; text-overflow: ellipsis; }
+${on} .trackSelectionFieldContainer .selectArrowContainer { top: 0 !important; bottom: 0; display: flex; align-items: center; height: auto; margin: 0; }
+${on} .itemDetailPage .overview-expand { margin-left: 0 !important; padding-left: 0 !important; }
 ${on} .dialogBackdropOpened { opacity: 0.62 !important; background: #030508 !important; }
 /* What is playing beside a page */
 ${on} .appfooter:has(.nowPlayingBar:not(.hide)) { background: rgba(10, 14, 19, 0.96) !important; box-shadow: inset 0 1px var(--lens-hair); backdrop-filter: none; }
@@ -844,7 +852,8 @@ ${on} .dialog :is(.formDialogHeader, .formDialogFooter):not(.formDialogHeader-cl
 ${on} .userPreferencesPage form > .MuiStack-root > .MuiStack-root:has(> h2),
 ${on} .userPreferencesPage .settingsContainer .verticalSection:not(.verticalSection .verticalSection):not(:empty),
 ${on} .userPreferencesPage .verticalSection:has(> .listItem-border),
-${on} #userProfilePage .content-primary > *:not(:empty),
+${on} .userPreferencesPage form > .verticalSection:not(:empty),
+${on} #userProfilePage .passwordSection > .detailSection,
 ${on} #quickConnectPreferencesPage form {
     margin-bottom: 18px !important;
     padding: 20px 26px 16px !important;
@@ -862,6 +871,13 @@ ${on} .userPreferencesPage .fieldDescription { color: rgba(206, 220, 234, 0.58);
 /* The switches of add-ons have the shape of all others */
 ${on} :is(.section-toggle-switch, .kefin-toggle-switch) { background: rgba(255, 255, 255, 0.05) !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.2) !important; }
 ${on} :is(.section-toggle-switch, .kefin-toggle-switch):is([data-enabled="true"], [aria-pressed="true"], [aria-checked="true"]) { background: #dfe7ef !important; box-shadow: none !important; }
+${on} .toggle-slider { width: 38px !important; height: 22px !important; }
+${on} .toggle-slider > .toggle-slider-thumb { left: 4px !important; width: 14px !important; height: 14px !important; background: rgba(224, 232, 240, 0.7) !important; box-shadow: none !important; }
+${on} .toggle-slider:is([data-enabled="true"], [aria-pressed="true"], [aria-checked="true"]) > .toggle-slider-thumb { left: 20px !important; background: #0f151c !important; }
+${on} .toggle-slider-thumb > * { display: none !important; }
+/* Without a picture, the web app shows a bright white figure */
+${on} #userProfilePage #image[style*="avatar.png"] { opacity: 0.3; }
+${on} .passwordSection .raised + .raised { margin-top: 10px !important; }
 ${on} .kefin-chip { padding: 7px 15px !important; border-radius: 99px !important; background: none !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.16) !important; }
 ${on} .kefin-chip:is(.hsae-active, .active, [aria-pressed="true"]) { background: rgba(224, 232, 240, 0.15) !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.3) !important; }
 ${on} .homeScreenSettingsContainer .paperList { border-radius: 14px; background: var(--lens-pane); box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.07); }
@@ -1026,7 +1042,13 @@ ${desk} .videoOsdBottom .sliderContainer.sliderContainer.sliderContainer .slider
 ${desk} .videoOsdBottom .paper-icon-button-light, ${desk} .osdHeader .headerButton { border-radius: 99px; }
 ${desk} .videoOsdBottom .paper-icon-button-light { width: 36px; height: 36px; margin-inline: 2px; border-radius: 50% !important; }
 ${desk} .videoOsdBottom .paper-icon-button-light > :is(.material-icons, svg) { width: 20px; height: 20px; font-size: 20px !important; }
+${desk} .videoOsdBottom .buttons > div { align-items: center; }
 ${desk} .videoOsdBottom .paper-icon-button-light:is(:hover, :focus-visible) { background: var(--lens-over) !important; outline: 0; }
+/* A ring around each would be too much for so many: only pause has one, the others get it under the pointer */
+${desk} .videoOsdBottom .paper-icon-button-light:not(#a, .btnPause, :hover, :focus-visible) { --lens-rest: 0; background: none; }
+${desk} .osdHeader button:not(#a) { background: none !important; }
+${desk} .osdHeader button :is(svg, .material-icons) { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1), filter 0.22s ease; }
+${desk} .osdHeader button:is(:hover, :focus-visible) :is(svg, .material-icons) { transform: scale(1.1); filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.7)) drop-shadow(0 0 14px rgba(255, 255, 255, 0.5)); }
 ${desk} .videoOsdBottom .btnPause.btnPause { width: 42px; height: 42px; margin-inline: 4px; --lens-rest: 0.62; }
 ${desk} .videoOsdBottom .btnPause.btnPause > .material-icons { width: 25px; height: 25px; font-size: 25px !important; }
 
@@ -1091,6 +1113,29 @@ ${on} #connect-form > button:focus-visible { outline: 1px solid rgba(214, 226, 2
 ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); background: var(--lens-light); --lens-rest: 0.4; }
 
 /* Add-ons. Their blue is gone already (proteusSpeed.js), this is about shapes and grounds. */
+${on} .je-page-title { font-size: 24px !important; font-weight: 400 !important; letter-spacing: -0.01em; }
+${on} .je-page-title .je-page-icon { font-size: 24px !important; }
+${on} :is(.je-requests-tab, .watchlist-tabs > button, .watchlist-header-stats) {
+    height: auto !important;
+    margin: 0 3px !important;
+    padding: 9px 17px !important;
+    border: 0 !important;
+    border-radius: 99px !important;
+    background: none !important;
+    box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.14) !important;
+    font: 400 14px/1.2 Geist, "Noto Sans", sans-serif !important;
+    color: rgba(214, 226, 238, 0.76) !important;
+    transition: color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+${on} .watchlist-header-stats { box-shadow: none !important; background: rgba(224, 232, 240, 0.06) !important; }
+${on} .watchlist-header-stats span { font: inherit !important; color: inherit !important; }
+${on} :is(.je-requests-tab, .watchlist-tabs > button):hover { color: #fff !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.36) !important; }
+${on} :is(.je-requests-tab, .watchlist-tabs > button).active { background: rgba(224, 232, 240, 0.15) !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.32) !important; color: #fff !important; }
+${on} .watchlist-tabs > button::after { display: none !important; }
+${on} .watchlist-tabs { border: 0 !important; background: none !important; }
+${on} .je-request-card { border-radius: 14px !important; background: var(--lens-pane) !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.07) !important; }
+${on} :is(.je-request-watch-btn, .je-request-remove-btn) { background: rgba(224, 232, 240, 0.09) !important; color: #dfe7ef !important; }
+${on} :is(.je-request-watch-btn, .je-request-remove-btn):hover { background: rgba(224, 232, 240, 0.2) !important; color: #fff !important; }
 ${on} .je-tie-backdrop { background: rgba(3, 5, 8, 0.62) !important; backdrop-filter: none !important; }
 ${on} .je-tie { border: 0 !important; border-radius: 18px !important; background: #0b1016 !important; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), var(--lens-edge) !important; color: #dfe7ef !important; font-family: inherit !important; }
 ${on} .je-tie :is(.je-tie-head, .je-tie-foot) { background: none !important; border-color: var(--lens-hair) !important; }
@@ -1100,6 +1145,9 @@ ${on} .je-tie button { border: 0 !important; border-radius: 99px !important; fon
 ${on} .je-tie button:hover { background: var(--lens-over) !important; }
 ${on} .je-tie button:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], .active, .is-active, .selected, .je-tie-done, [data-tie-done]) { background: rgba(224, 232, 240, 0.17) !important; --lens-even: 0.5; --lens-rest: 1; }
 ${on} .je-tie :is(.je-tie-close, .je-tie-jump) { background: none !important; }
+${on} .je-tie-pill { border-color: rgba(224, 232, 240, 0.16) !important; }
+${on} .je-tie-pill:has(input:checked) { border-color: rgba(224, 232, 240, 0.4) !important; background: rgba(224, 232, 240, 0.17) !important; color: #fff !important; }
+${on} .MuiBadge-colorInfo { background-color: #dfe7ef; }
 ${on} .je-tie select { min-height: 36px; padding-inline: 14px !important; border: 0 !important; border-radius: 99px !important; background-color: rgba(9, 13, 18, 0.5) !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.18) !important; color: #eef3f8 !important; font-family: inherit !important; }
 ${on} :is(.je-tie, #jellyfin-enhanced-panel) :is(input[type="range"], input[type="radio"], progress) { accent-color: #dfe7ef !important; }
 ${on} .je-tie input[type="checkbox"] { appearance: none; flex: none; position: relative; width: 36px !important; height: 20px !important; margin: 0 !important; border: 0 !important; border-radius: 99px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.2); cursor: pointer; transition: background-color 0.18s ease; }
@@ -1166,13 +1214,13 @@ ${on} #jellyfin-enhanced-panel textarea { border-radius: 14px !important; paddin
             if (!b.width) continue;
             const far = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) / rem;
             const near = far > 9 ? 0 : 0.34 * (1 - far / 9) ** 2;
-            const values = near ? `${near.toFixed(2)} ${Math.round(clamp((x - b.left) / b.width, -0.1, 1.1) * 50)} ${Math.round(clamp((y - b.top) / b.height) * 20)}` : '';
+            const values = near ? `${near.toFixed(2)} ${Math.round(clamp((x - b.left) / b.width) * 28)} ${Math.round(clamp((y - b.top) / b.height) * 14)}` : '';
             if ((given.get(e) ?? '') === values) continue;
             given.set(e, values);
             e.style.setProperty('--lens-near', near.toFixed(2));
             if (!near) continue;
-            e.style.setProperty('--lens-gx', `${Math.round(25 + clamp((x - b.left) / b.width, -0.1, 1.1) * 50)}%`);
-            e.style.setProperty('--lens-gy', `${Math.round(35 + clamp((y - b.top) / b.height) * 30)}%`);
+            e.style.setProperty('--lens-gx', `${(43 + clamp((x - b.left) / b.width) * 14).toFixed(1)}%`);
+            e.style.setProperty('--lens-gy', `${(43 + clamp((y - b.top) / b.height) * 14).toFixed(1)}%`);
         }
         for (const [e, b] of ways) {
             const d = Math.max(b.top - y, 0, y - b.bottom) / rem / 16;

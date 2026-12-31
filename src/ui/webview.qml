@@ -175,8 +175,8 @@ Window
       elide: Text.ElideRight
       text: splash.greeting
       color: "#f1f4f8"
-      font { family: "Geist"; weight: mainWindow.lens ? Font.Light : Font.Medium; letterSpacing: -0.022 * font.pixelSize }
-      font.pixelSize: Math.max(30, Math.min(54, parent.width * 0.031))
+      font { family: "Geist"; weight: mainWindow.lens ? Font.Light : Font.Medium; letterSpacing: -0.022 * size; pixelSize: size }
+      readonly property int size: Math.max(30, Math.min(54, parent.width * 0.031))
       y: parent.height / 2 + 74
       opacity: shown ? 1 : 0
       transform: Translate {

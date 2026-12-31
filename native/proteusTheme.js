@@ -181,6 +181,7 @@ html:not([data-theme="light"]) #loginPage > .proteusCard {
 }
 html:not([data-theme="light"]) #loginPage .btnForgotPassword.btnForgotPassword {
     background: none;
+    margin-inline-start: calc(100% - 150px) !important;   /* (a theme of the server lets it stick out) */
     box-shadow: none;
 }
 /* In front of the light */
@@ -897,7 +898,7 @@ ${on} ::-webkit-scrollbar {
     background: transparent;
 }
 /* The one of the page has the page behind it, and not whatever the browser has below that */
-${on}::-webkit-scrollbar, ${on}::-webkit-scrollbar-track { background: var(--proteus-back); }
+${on} body::-webkit-scrollbar, ${on} body::-webkit-scrollbar-track, ${on} body::-webkit-scrollbar-track-piece { background: var(--proteus-back) !important; box-shadow: none !important; }
 ${on} ::-webkit-scrollbar-track,
 ${on} ::-webkit-scrollbar-track-piece,
 ${on} ::-webkit-scrollbar-corner {
