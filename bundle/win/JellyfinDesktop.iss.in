@@ -248,8 +248,8 @@ begin
 
     if DirExists(DataDir) or DirExists(CacheDir) then
       RemoveUserData := SuppressibleTaskDialogMsgBox('Remove your settings too?',
-        'Proteus keeps your settings, and which server you are signed in to.', mbConfirmation, MB_YESNO,
-        ['Remove them', 'Keep them'], 0, IDNO) = IDYES;
+        'Proteus keeps your settings, and which server you are signed in to.', mbConfirmation,
+        MB_YESNO, ['Remove them', 'Keep them'], 0, IDNO) = IDYES;
   end
   else if CurUninstallStep = usPostUninstall then
   begin
