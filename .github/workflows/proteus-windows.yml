@@ -153,9 +153,16 @@ jobs:
       shell: pwsh
       timeout-minutes: 6
       run: ./proteus/windows/setup-pictures.ps1 -Setup (Get-ChildItem build/Proteus-*-setup.exe).FullName
+    - name: Keep the log
+      if: always()
+      shell: pwsh
+      run: |
+        mkdir -Force pictures | Out-Null
+        Copy-Item -Recurse "$env:LOCALAPPDATA\Proteus\logs" pictures/logs -ErrorAction Ignore
     - name: How long installing takes, compared with the last release
       if: github.ref_type != 'tag'
       continue-on-error: true
+      timeout-minutes: 10
       shell: pwsh
       env:
         GH_TOKEN: ${{ github.token }}
@@ -165,9 +172,7 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: test
-        path: |
-          pictures
-          ~/AppData/Local/Proteus/logs
+        path: pictures
         if-no-files-found: ignore
         retention-days: 7
     - name: Files

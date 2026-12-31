@@ -11,7 +11,11 @@ $files = [ordered]@{ old = (Get-ChildItem "$old/*-setup.exe").FullName; new = $N
 $folder = "$env:LOCALAPPDATA\Programs\Proteus"
 $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
 
+# Up to 1.11, the uninstaller asks about the settings even if it has to be quiet, and waits. It doesn't if there are none.
+# That is why this only runs on the computers of GitHub: it deletes the settings of Proteus.
+if (-not $env:CI) { throw 'This deletes the settings of Proteus, so it only runs in CI.' }
 function Remove-Proteus {
+    Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Proteus", "$env:LOCALAPPDATA\cache\Proteus" -ErrorAction Ignore
     if (Test-Path "$folder\unins000.exe") { Start-Process -Wait "$folder\unins000.exe" -ArgumentList $quiet }
     # The uninstaller goes on in a copy of itself
     for ($i = 0; $i -lt 60 -and (Test-Path "$folder\Proteus.exe"); $i++) { Start-Sleep -Milliseconds 500 }
