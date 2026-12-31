@@ -14,6 +14,10 @@ permissions:
 env:
   # From the build of Jellyfin Desktop. Newer versions of Qt lose memory: QTBUG-141377
   QT_VERSION: "6.9.3"
+  # The first Inno Setup that packs with Zstandard. If it can't be loaded, the stable one of Chocolatey
+  # builds an installer with LZMA, which works the same and takes longer.
+  INNO_SETUP: https://github.com/jrsoftware/issrc/releases/download/is-7_2_0_0/innosetup-7.2.0-preview-1-x64.exe
+  INNO_SETUP_SHA256: 41b5b3d89c5e03a35edcf5a576e5e7813ac63a584bf6ce4c34b0263972b6bdaa
 
 jobs:
   # proteus-libmpv with Deckard's FFmpeg, the same versions as in the Flatpak. Built once for each of
@@ -90,7 +94,19 @@ jobs:
     - name: Inno Setup
       shell: pwsh
       run: |
-        if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+        $iscc = "$env:RUNNER_TEMP\inno\ISCC.exe"
+        try {
+          $file = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest -Uri $env:INNO_SETUP -OutFile $file
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $env:INNO_SETUP_SHA256) { throw 'not the expected file' }
+          Start-Process -Wait $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOICONS', "/DIR=$env:RUNNER_TEMP\inno"
+          if (-not (Test-Path $iscc)) { throw 'not installed' }
+        } catch {
+          Write-Output "::warning::Inno Setup with Zstandard: $_. Taking the stable version."
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+        }
+        "ISCC=$($iscc.Replace('\', '/'))" >> $env:GITHUB_ENV
     - uses: actions/download-artifact@v8
       with:
         name: engine
@@ -105,17 +121,16 @@ jobs:
         $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
         $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" | Select-Object -First 1
         Copy-Item "$crt\*.dll" deps/vcruntime/
-        Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile deps/vc_redist.x64.exe
         "VS_PATH=$vs" >> $env:GITHUB_ENV
     - name: Build
       shell: cmd
       run: |
         call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat"
         cd build
-        set PATH=%PATH%;C:\Program Files (x86)\Inno Setup 6;%CD%\mpv
+        set PATH=%PATH%;%CD%\mpv
         set "QT_ROOT_DIR=%QT_ROOT_DIR:\=/%"
         lib /def:mpv\mpv.def /out:mpv\libmpv-2.dll.lib /MACHINE:X64 || exit /b 1
-        cmake -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=output -DQTROOT=%QT_ROOT_DIR% -DMPV_INCLUDE_DIR=mpv/include -DMPV_LIBRARY=mpv/libmpv-2.dll -DUSE_STATIC_MPVQT=ON -DBUILD_TESTING=ON .. || exit /b 1
+        cmake -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=output -DQTROOT=%QT_ROOT_DIR% -DMPV_INCLUDE_DIR=mpv/include -DMPV_LIBRARY=mpv/libmpv-2.dll -DUSE_STATIC_MPVQT=ON -DBUILD_TESTING=ON "-DISCC=%ISCC%" .. || exit /b 1
         ninja || exit /b 1
         ninja windows_all || exit /b 1
     - name: Tests of the project
@@ -133,6 +148,18 @@ jobs:
         $folder = "$env:LOCALAPPDATA\Programs\Proteus"
         (Get-ChildItem -Recurse $folder | Measure-Object Length -Sum).Sum / 1MB
         node proteus/windows/smoke.mjs $folder proteus/windows/test.mkv $setup
+    - name: Pictures of the setup
+      if: github.ref_type != 'tag'
+      shell: pwsh
+      timeout-minutes: 6
+      run: ./proteus/windows/setup-pictures.ps1 -Setup (Get-ChildItem build/Proteus-*-setup.exe).FullName
+    - name: How long installing takes, compared with the last release
+      if: github.ref_type != 'tag'
+      continue-on-error: true
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: ./proteus/windows/install-time.ps1 -New (Get-ChildItem build/Proteus-*-setup.exe).FullName
     - name: Pictures and log of the test
       if: always()
       uses: actions/upload-artifact@v7

@@ -37,16 +37,34 @@ OutputDir=.
 OutputBaseFilename=Proteus-setup
 SetupIconFile=@PROJECT_SOURCE_DIR@/bundle/win/proteus.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
+; What takes long is unpacking 400 MB, not copying them: LZMA is read by one thread, about 50 MB a second
+; on an older laptop. Zstandard is nearly as small and several times as fast. Inno Setup has it since 7.2.
+#if Ver >= 0x07020000
+Compression=zstd/20
+ZstdNumThreads=4
+#else
 Compression=lzma2/ultra64
+#endif
 SolidCompression=yes
+; Dark like the app, whatever Windows is set to
+#if Ver >= 0x06070000
+WizardStyle=modern dark hidebevels includetitlebar
+WizardBackColor=#0a0e13
+#elif Ver >= 0x06060000
+WizardStyle=modern dark
+#else
 WizardStyle=modern
+#endif
 WizardImageFile=@PROJECT_SOURCE_DIR@/bundle/win/proteus-large.png
 WizardSmallImageFile=@PROJECT_SOURCE_DIR@/bundle/win/proteus-small.png
-DisableWelcomePage=no
+; One page to choose from, then it starts. An update doesn't ask for the folder again.
+DisableWelcomePage=yes
 LicenseFile=
-DisableDirPage=no
-DisableReadyPage=no
+DisableDirPage=auto
+DisableReadyPage=yes
 CloseApplications=yes
+; Every other file is only ever open in one of these. Asking Windows about hundreds of them takes a while.
+CloseApplicationsFilter=Proteus.exe,QtWebEngineProcess.exe
 RestartApplications=no
 
 [Languages]
@@ -56,105 +74,164 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
+; The logo with its moving light, for the page that shows the progress. Drawn by proteus/windows/setup-light.py.
+Source: "@PROJECT_SOURCE_DIR@/bundle/win/light/*.png"; Flags: dontcopy
 ; Main application files (exclude redist folder - handled separately)
-Source: "{#DeployPath}/*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "redist,redist/*,vc_redist.x64.exe"
-; Bundled VC runtime DLLs - only copied if needed (see Code section)
-Source: "{#DeployPath}/redist/*.dll"; DestDir: "{app}"; Flags: ignoreversion; Check: NeedsBundledRuntime
-; Bundled VCRedist installer - extracted to temp for potential system-wide install
-Source: "{#DeployPath}/vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: ignoreversion deleteafterinstall; Check: ShouldExtractVCRedist
+Source: "{#DeployPath}/*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "redist,redist/*,vc_redist.x64.exe,\translations\qtwebengine_locales\*"
+; The runtime of Visual C++ lies next to the program, as in the portable version. The installer of Microsoft
+; for all programs was 25 MB more, and had to be unpacked by everybody.
+Source: "{#DeployPath}/redist/*.dll"; DestDir: "{app}"; Flags: ignoreversion
+; The browser engine speaks 54 languages, 39 MB of them. English is for everybody it has none for. The others
+; come last, so that nothing after them has to wait.
+Source: "{#DeployPath}/translations/qtwebengine_locales/en-US.pak"; DestDir: "{app}\translations\qtwebengine_locales"; Flags: ignoreversion
+Source: "{#DeployPath}/translations/qtwebengine_locales/*.pak"; DestDir: "{app}\translations\qtwebengine_locales"; Excludes: "en-US.pak"; Flags: ignoreversion; Check: SpeaksThis
+
+[InstallDelete]
+; What older versions brought along and this one doesn't need any more
+Type: files; Name: "{app}\dxcompiler.dll"
+Type: files; Name: "{app}\dxil.dll"
+Type: files; Name: "{app}\concrt140.dll"
+Type: files; Name: "{app}\vccorlib140.dll"
+Type: files; Name: "{app}\msvcp140_atomic_wait.dll"
+Type: files; Name: "{app}\msvcp140_codecvt_ids.dll"
+Type: files; Name: "{app}\translations\qt_*.qm"
+Type: files; Name: "{app}\translations\qtwebengine_locales\*.pak"
+Type: filesandordirs; Name: "{app}\qmltooling"
 
 [Icons]
 Name: "{autoprograms}\Proteus"; Filename: "{app}\{#MyAppExeName}"; Comment: "A glassy player for Jellyfin"; WorkingDir: "{app}"
 Name: "{autodesktop}\Proteus"; Filename: "{app}\{#MyAppExeName}"; Comment: "A glassy player for Jellyfin"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-; Install VCRedist if downloaded
-Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /passive /norestart"; StatusMsg: "Installing Visual C++ Redistributable..."; Flags: waituntilterminated; Check: ShouldInstallVCRedist
 ; Launch app after install
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch Proteus"; Flags: nowait postinstall skipifsilent
 ; An update from within Proteus, see UpdateComponent.cpp
 Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WantsToStartAgain
 
 [Code]
+#if Ver >= 0x07000000
+  #define Pointer "NativeUInt"
+#else
+  #define Pointer "LongWord"
+#endif
+const
+  Lights = 60;
 var
   RemoveUserData: Boolean;
-  VCRedistNeeded: Boolean;
-  InstallVCRedist: Boolean;
-  UseBundledRuntime: Boolean;
+  Spoken: String;
+  Light: array of TPngImage;
+  Logo: TBitmapImage;
+  LightTimer: {#Pointer};
+  LightTurn: Integer;
+
+function SetTimer(Window, Id: {#Pointer}; Milliseconds: LongWord; Action: {#Pointer}): {#Pointer};
+  external 'SetTimer@user32.dll stdcall';
+function KillTimer(Window, Id: {#Pointer}): Boolean;
+  external 'KillTimer@user32.dll stdcall';
+
+procedure MoveLight(Window: {#Pointer}; Message: LongWord; Id: {#Pointer}; Time: LongWord);
+begin
+  LightTurn := (LightTurn + 1) mod Lights;
+  Logo.PngImage := Light[LightTurn];
+end;
+
+// The logo of the start screen, with its light moving, where the page of the progress is empty.
+// It is only something to look at, so nothing that goes wrong with it may stop the installation.
+procedure ShowLight;
+var
+  I, Room, Size: Integer;
+begin
+  try
+    SetArrayLength(Light, Lights);
+    ExtractTemporaryFiles('*.png');
+    for I := 0 to Lights - 1 do
+    begin
+      Light[I] := TPngImage.Create;
+      Light[I].LoadFromFile(ExpandConstant('{tmp}\') + Format('%.2d.png', [I]));
+    end;
+    Logo := TBitmapImage.Create(WizardForm);
+    Logo.Parent := WizardForm.InstallingPage;
+    Room := WizardForm.ProgressGauge.Top + WizardForm.ProgressGauge.Height;
+    Size := WizardForm.InstallingPage.ClientHeight - Room;
+    if Size > ScaleY(260) then
+      Size := ScaleY(260);
+    Logo.BackColor := $130e0a;
+    Logo.Stretch := True;
+    Logo.PngImage := Light[0];
+    Logo.SetBounds((WizardForm.InstallingPage.ClientWidth - Size) div 2,
+                   Room + (WizardForm.InstallingPage.ClientHeight - Room - Size) div 2, Size, Size);
+    LightTimer := SetTimer(0, 0, 66, CreateCallback(@MoveLight));
+  except
+    Log('The logo: ' + GetExceptionMessage);
+  end;
+end;
+
+procedure HideLight;
+begin
+  if LightTimer <> 0 then
+    KillTimer(0, LightTimer);
+  LightTimer := 0;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if WizardSilent then
+    Exit;
+  if CurPageID = wpInstalling then
+    ShowLight
+  else
+    HideLight;
+end;
+
+procedure DeinitializeSetup;
+begin
+  HideLight;
+end;
 
 function WantsToStartAgain: Boolean;
 begin
   Result := WizardSilent and (ExpandConstant('{param:STARTAGAIN|0}') = '1');
 end;
 
-function HasSystemVCRuntime: Boolean;
+// The languages of this user, such as ",de-de,en-us,": of Windows, and the one for dates and numbers, which
+// is what the browser engine goes by
+function SpokenHere: String;
+var
+  Names: String;
 begin
-  Result := FileExists(ExpandConstant('{sys}\vcruntime140.dll'));
-end;
-
-function NeedsBundledRuntime: Boolean;
-begin
-  // Use bundled DLLs if: system doesn't have VCRedist AND (user install OR user declined VCRedist install)
-  Result := UseBundledRuntime;
-end;
-
-function ShouldExtractVCRedist: Boolean;
-begin
-  // Extract bundled VCRedist to temp if: admin install AND system missing VCRedist AND user wants to install it
-  Result := InstallVCRedist;
-end;
-
-function ShouldInstallVCRedist: Boolean;
-begin
-  // Run VCRedist installer if user chose to install it
-  Result := InstallVCRedist;
-end;
-
-function InitializeSetup(): Boolean;
-begin
-  Result := True;
-  VCRedistNeeded := not HasSystemVCRuntime;
-  InstallVCRedist := False;
-  UseBundledRuntime := False;
-end;
-
-function PrepareToInstall(var NeedsRestart: Boolean): String;
-begin
-  Result := '';
-  NeedsRestart := False;
-
-  if not VCRedistNeeded then
+  if Spoken = '' then
   begin
-    Log('VCRedist already installed on system');
+    Spoken := ',';
+    if RegQueryMultiStringValue(HKCU, 'Control Panel\International\User Profile', 'Languages', Names) then
+      Spoken := Spoken + Names + ',';
+    if RegQueryMultiStringValue(HKCU, 'Control Panel\Desktop', 'PreferredUILanguages', Names) then
+      Spoken := Spoken + Names + ',';
+    if RegQueryStringValue(HKCU, 'Control Panel\International', 'LocaleName', Names) then
+      Spoken := Spoken + Names + ',';
+    StringChangeEx(Spoken, #0, ',', True);
+    Spoken := Lowercase(Spoken);
+    // Norwegian has more than one name
+    if (Pos(',no', Spoken) > 0) or (Pos(',nn', Spoken) > 0) then
+      Spoken := Spoken + 'nb,';
+  end;
+  Result := Spoken;
+end;
+
+// Asked for each language file, such as "pt-BR.pak". All variants of a language count.
+function SpeaksThis: Boolean;
+var
+  Name: String;
+  Dash: Integer;
+begin
+  // Installed for all users: the others may speak something else
+  Result := IsAdminInstallMode;
+  if Result then
     Exit;
-  end;
-
-  // Check if running as admin
-  if IsAdmin then
-  begin
-    // Offer to install VCRedist system-wide
-    if MsgBox('Visual C++ Redistributable is not installed.' + #13#10 + #13#10 +
-              'Would you like to install it system-wide?' + #13#10 +
-              '(Recommended - receives security updates via Windows Update)' + #13#10 + #13#10 +
-              'If you choose No, bundled runtime libraries will be used instead.',
-              mbConfirmation, MB_YESNO) = IDYES then
-    begin
-      InstallVCRedist := True;
-      Log('Will install VCRedist system-wide');
-    end
-    else
-    begin
-      // User declined, use bundled
-      Log('User declined VCRedist install, using bundled runtime');
-      UseBundledRuntime := True;
-    end;
-  end
-  else
-  begin
-    // Non-admin install, use bundled
-    Log('Non-admin install, using bundled runtime');
-    UseBundledRuntime := True;
-  end;
+  Name := Lowercase(ChangeFileExt(ExtractFileName(CurrentFileName), ''));
+  Dash := Pos('-', Name);
+  if Dash > 0 then
+    Name := Copy(Name, 1, Dash - 1);
+  Result := (Pos(',' + Name + ',', SpokenHere) > 0) or (Pos(',' + Name + '-', SpokenHere) > 0);
 end;
 
 // Note: AVX2 detection for libmpv is now handled at app runtime via delay-load
@@ -170,8 +247,9 @@ begin
     CacheDir := ExpandConstant('{localappdata}\cache\Proteus');
 
     if DirExists(DataDir) or DirExists(CacheDir) then
-      RemoveUserData := MsgBox('Do you want to remove your Proteus user data?',
-                               mbConfirmation, MB_YESNO) = IDYES;
+      RemoveUserData := SuppressibleTaskDialogMsgBox('Remove your settings too?',
+        'Proteus keeps your settings, and which server you are signed in to.', mbConfirmation, MB_YESNO,
+        ['Remove them', 'Keep them'], 0, IDNO) = IDYES;
   end
   else if CurUninstallStep = usPostUninstall then
   begin

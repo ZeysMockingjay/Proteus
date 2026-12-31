@@ -1,6 +1,9 @@
 # Find Inno Setup Compiler
 find_program(ISCC iscc
   PATHS
+    # From 7.2 on, it can pack with Zstandard, which installs faster
+    "$ENV{LOCALAPPDATA}/Programs/Inno Setup 7"
+    "$ENV{ProgramFiles}/Inno Setup 7"
     "$ENV{LOCALAPPDATA}/Programs/Inno Setup 6"
     "$ENV{ProgramFiles\(x86\)}/Inno Setup 6"
     "$ENV{ProgramFiles}/Inno Setup 6"
