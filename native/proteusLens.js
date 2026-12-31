@@ -70,17 +70,25 @@
 
     // Fine grain. It also hides the steps that such dark colours would have.
     let grain = null;
-    const drawGrain = () => {
-        if (grain) return grain;
-        grain = canvasOf(256, 256);
-        const pen = grain.getContext('2d'), picture = pen.createImageData(256, 256), d = picture.data;
+    const drawGrain = (most = 6) => {
+        if (grain && most === 6) return grain;
+        const grained = canvasOf(256, 256);
+        if (most === 6) grain = grained;
+        const pen = grained.getContext('2d'), picture = pen.createImageData(256, 256), d = picture.data;
         for (let i = 0; i < d.length; i += 4) {
             const v = Math.random() + Math.random() - 1;
             d[i] = d[i + 1] = d[i + 2] = v > 0 ? 255 : 0;
-            d[i + 3] = Math.abs(v) * 6;
+            d[i + 3] = Math.abs(v) * most;
         }
         pen.putImageData(picture, 0, 0);
-        return grain;
+        return grained;
+    };
+
+    // A short address for a picture that styles use. As a "data:" address it would be 116,000 letters long, and the
+    // browser reads all of them again whenever the light on a button moves.
+    const linkTo = canvas => {
+        const letters = atob(canvas.toDataURL().split(',')[1]);
+        return URL.createObjectURL(new Blob([Uint8Array.from(letters, c => c.charCodeAt(0))], { type: 'image/png' }));
     };
 
     // Draws the picture of a film with its soft edges
@@ -493,21 +501,27 @@
     const words = '.MuiAppBar-root .MuiButton-root, .MuiAppBar-root .MuiIconButton-root, .MuiAppBar-root .headerButton, .kefin-home-category-item';
     const firsts = '.button-submit, .MuiButton-containedPrimary, .MuiButtonGroup-contained .MuiButton-contained, .smart-search-btn.active, .proteusGo, .btnPlay, .btnStartNow, .proteusWelcome button[type=submit]';
     // Everything whose edge catches the light of the pointer
-    const lit = `.raised, .fab, .btnPlay, .MuiButton-root:not(.MuiAppBar-root *), .smart-search-btn, .je-tie button:not(.je-tie-close, .je-tie-jump), .proteusSettings button, .proteusGo, .upNextContainer, .proteusWelcome button, #connect-form > button, ${icons}, ${skips}`;
+    const chips = '.kefin-chip, .je-requests-tab, .watchlist-tabs > button, .je-tie-pill';
+    const pills = `.raised:not(.btnShuffle, .fab), .btnPlay, .MuiButton-root:not(.MuiAppBar-root *), .smart-search-btn, .je-tie button:not(.je-tie-close, .je-tie-jump), .proteusSettings button, .proteusGo, .upNextContainer, .proteusWelcome button, #connect-form > button, ${chips}, ${skips}`;
+    const rounds = `.fab, .btnShuffle, .je-request-watch-btn, .je-request-remove-btn, ${icons}`;
+    const lit = `${pills}, ${rounds}`;
+    // Chosen, or the first thing to do: more light, but still no surface
+    const chosen = '.kefin-chip:is(.hsae-active, .active, [aria-pressed="true"]), .je-requests-tab.active, .watchlist-tabs > button.active, .je-tie-pill:has(input:checked), .je-tie button:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], .active, .is-active, .selected, .je-tie-done, [data-tie-done])';
     // A rule for each of them. With one ":is(all of them)", the browser can't look it up by class and tries it on
     // every element of the page. The "*" always fits, and the rest only keeps all of them equally strong.
     const parts = list => list.split(/,(?![^(]*[)])/).map(one => one.trim());
-    const eachOf = (list, more = '') => parts(list).map(one => `${on} :where(${one}):is(*, ${list})${more}`).join(',\n');
+    const eachOf = (list, more = '', strong = list) => parts(list).map(one => `${on} :where(${one}):is(*, ${strong})${more}`).join(',\n');
     // A shade over a film. It starts and ends without an edge, and gets bluer where it gets weaker.
     const shade = (to, most) => `linear-gradient(${to}, ${Array.from({ length: 13 }, (_, i) => {
         const u = i / 12, blue = [5 + 9 * u, 8 + 15 * u, 12 + 24 * u].map(Math.round);
         return `rgba(${blue}, ${(most * (1 - step(0, 1, u))).toFixed(3)}) ${(u * 100).toFixed(1)}%`;
     }).join(', ')})`;
     const css = () => `
-/* A button has no surface. Only its edge catches the light of the pointer: a main highlight on the side
-   that faces it, and a smaller, quieter one across. See "The light" below for where they are. */
+/* A button has no surface and no frame, only light: a very flat ellipse on its upper edge, widest in the middle
+   and thinner to both sides, a quieter one on its lower edge, and a trace of grained glow above that one.
+   They follow the pointer, see "The light" below. Round buttons have the same two lights as arcs. */
 ${on} {
-    --lens-grain: url("${drawGrain().toDataURL()}");
+    --lens-grain: url("${linkTo(drawGrain())}");
     --proteus-ink: #eef3f8;
     --proteus-soft: rgba(196, 211, 226, 0.68);
     --proteus-glass: rgba(178, 204, 232, 0.045);
@@ -532,9 +546,10 @@ ${on} {
     --tertiary-background-transparent: rgba(9, 13, 18, 0.9) !important;
     --rounded-cards: 4px !important;
     --jf-card-borderRadius: 4px;
-    --lens-light: linear-gradient(rgba(214, 228, 242, 0.035) 0 0);
-    --lens-first: linear-gradient(rgba(224, 232, 240, 0.13) 0 0);
-    --lens-over: linear-gradient(rgba(224, 232, 240, 0.1) 0 0);
+    --lens-light: none;
+    --lens-first: none;
+    --lens-over: none;
+    --lens-noise: url("${linkTo(drawGrain(20))}");
     --lens-gleam: none;
     --lens-hair: rgba(224, 232, 240, 0.09);
     --lens-pane: rgba(178, 204, 232, 0.034);
@@ -542,15 +557,16 @@ ${on} {
 }
 :where(html[data-proteus="lens"]) { background-color: #070a0e !important; }
 
-/* The ring is a whole and smooth line, and the light is a soft mask on it. (A ring that is cut out of a
-   filled shape has steps at its round corners.) All of it can always be seen a little, so that every
-   button has a shape. */
 ${parts(lit).map(one => `:where(${on} ${one})`).join(', ')} { position: relative; }
-${eachOf(lit)} { --lens-rest: 0.62; }
-${eachOf(icons)} { --lens-rest: 0; }
-${desk} .itemDetailPage .detailButton:not(.btnPlay) { --lens-rest: 0.5; }
-${eachOf(firsts)} { --lens-rest: 0.9; --lens-even: 0.4; }
-${eachOf(lit, ':is(:hover, :focus-visible)')} { --lens-rest: 1; }
+${eachOf(lit)} { --lens-rest: 1; --lens-even: 0.05; }
+${eachOf(icons, '', lit)} { --lens-rest: 0; }
+${desk} .itemDetailPage .detailButton:not(.btnPlay, #a) { --lens-rest: 0.9; }
+${eachOf(rounds, '', lit)} { --lens-r: 35px; --lens-hs: 0.75; --lens-os: 0.45; }
+${eachOf(lit, ':is(:hover, :focus-visible)')} { --lens-rest: 1; --lens-glow: 0.2; --lens-more: 1.24; --lens-thick: 2.6px; }
+${eachOf(firsts, '', lit)}, ${eachOf(chosen, '', lit)} { --lens-glow: 0.28; --lens-more: 1.3; --lens-thick: 2.8px; }
+${eachOf(firsts, ':is(:hover, :focus-visible)', lit)} { --lens-glow: 0.42; --lens-more: 1.6; --lens-thick: 3.1px; }
+/* The ring is a whole and smooth line, and the light is a soft mask on it. (A ring that is cut out of a
+   filled shape has steps at its round corners.) */
 ${eachOf(lit, '::before')},
 ${on} .cardBox.cardBox:not(.visualCardBox):hover > .cardScalable::before,
 ${on} .card.card:focus-within > .cardBox:not(.visualCardBox) > .cardScalable::before,
@@ -573,6 +589,20 @@ ${on} [data-proteus-chosen][data-proteus-chosen] > .cardBox > .cardScalable::bef
         radial-gradient(circle calc(var(--lens-r, 60px) * 0.72) at var(--lens-ox, 70%) var(--lens-oy, 100%), rgba(0, 0, 0, var(--lens-os, 0.24)), rgba(0, 0, 0, calc(var(--lens-os, 0.24) * 0.45)) 45%, transparent),
         linear-gradient(rgba(0, 0, 0, var(--lens-even, 0.3)) 0 0);
     transition: opacity 0.2s linear;
+}
+
+${eachOf(pills, '::before')} {
+    box-shadow: none;
+    background:
+        radial-gradient(48% var(--lens-thick, 2.2px) at var(--lens-tx, 41%) 0, rgba(244, 249, 253, calc(var(--lens-t, 0.8) * var(--lens-more, 1))), rgba(244, 249, 253, 0)),
+        radial-gradient(46% calc(var(--lens-thick, 2.2px) * 0.86) at var(--lens-bx, 61%) 100%, rgba(214, 228, 242, calc(var(--lens-u, 0.5) * var(--lens-more, 1))), rgba(214, 228, 242, 0)),
+        radial-gradient(62% 84% at 50% 116%, rgba(178, 206, 236, var(--lens-glow, 0.1)), rgba(178, 206, 236, 0)),
+        var(--lens-noise);
+    /* the edges as they are, and the grain only where the glow is */
+    mask:
+        radial-gradient(50% 3.4px at var(--lens-tx, 41%) 0, #000 72%, transparent),
+        radial-gradient(48% 3.2px at var(--lens-bx, 61%) 100%, #000 72%, transparent),
+        radial-gradient(64% 96% at 50% 116%, #000 30%, transparent);
 }
 
 /* Behind the page: the plain dark, and on it the picture with its lens */
@@ -774,9 +804,8 @@ ${on} :is(.button-submit, .MuiButton-containedPrimary, .MuiButtonGroup-contained
     box-shadow: none !important;
     color: #fff !important;
 }
-${on} :is(.button-submit, .MuiButton-containedPrimary, .smart-search-btn.active, .proteusGo, .mainDetailButtons > .btnPlay.btnPlay):hover { background: rgba(224, 232, 240, 0.21) !important; }
+${on} :is(.button-submit, .MuiButton-containedPrimary, .smart-search-btn.active, .proteusGo, .mainDetailButtons > .btnPlay.btnPlay):hover { background: var(--lens-over) !important; }
 ${on} .smart-search-btn { border-radius: 99px !important; font-weight: 400 !important; }
-${on} .smart-search-btn.active { background: rgba(224, 232, 240, 0.15) !important; }
 ${on} :is(.raised.block, .button-submit.block, .MuiButton-fullWidth) { min-height: 42px; }
 ${on} :is(.emby-input, .emby-textarea, .emby-select, .proteusList, .MuiFilledInput-root, .MuiOutlinedInput-root) {
     background: none !important;
@@ -901,8 +930,7 @@ ${on} .toggle-slider-thumb > * { display: none !important; }
 /* Without a picture, the web app shows a bright white figure */
 ${on} #userProfilePage #image[style*="avatar.png"] { opacity: 0.3; }
 ${on} .passwordSection .raised + .raised { margin-top: 10px !important; }
-${on} .kefin-chip { padding: 7px 15px !important; border-radius: 99px !important; background: none !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.16) !important; }
-${on} .kefin-chip:is(.hsae-active, .active, [aria-pressed="true"]) { background: rgba(224, 232, 240, 0.15) !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.3) !important; }
+${on} .kefin-chip { padding: 7px 15px !important; border: 0 !important; border-radius: 99px !important; background: none !important; box-shadow: none !important; }
 ${on} .homeScreenSettingsContainer .paperList { border-radius: 14px; background: var(--lens-pane); box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.07); }
 ${on} .jtLockNote { background: none; }
 ${on} .proteusAbout.proteusAbout { padding: 16px 20px; border-radius: 16px; background: var(--lens-pane); box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.07); }
@@ -1072,7 +1100,7 @@ ${desk} .videoOsdBottom .paper-icon-button-light:not(#a, .btnPause, :hover, :foc
 ${desk} .osdHeader button:not(#a) { background: none !important; }
 ${desk} .osdHeader button :is(svg, .material-icons) { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1), filter 0.22s ease; }
 ${desk} .osdHeader button:is(:hover, :focus-visible) :is(svg, .material-icons) { transform: scale(1.1); filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.7)) drop-shadow(0 0 14px rgba(255, 255, 255, 0.5)); }
-${desk} .videoOsdBottom .btnPause.btnPause { width: 42px; height: 42px; margin-inline: 4px; --lens-rest: 0.62; }
+${desk} .videoOsdBottom .btnPause.btnPause:not(#a) { width: 42px; height: 42px; margin-inline: 4px; --lens-rest: 0.9; }
 ${desk} .videoOsdBottom .btnPause.btnPause > .material-icons { width: 25px; height: 25px; font-size: 25px !important; }
 
 /* The time under the pointer */
@@ -1128,9 +1156,9 @@ ${on} body:has(> #container > .logo) { background: var(--lens-grain), radial-gra
 ${on} #connect-form > #title { font-weight: 400; }
 ${on} #connect-form > #address { margin-bottom: 1.6em; border-radius: 99px; background: none; box-shadow: inset 0 0 0 1px rgba(224, 230, 236, 0.3); }
 ${on} #connect-form > #address:focus { background: none; box-shadow: inset 0 0 0 1.3px rgba(255, 255, 255, 0.8); }
-${on} #connect-form > button { border-radius: 99px; font-weight: 400; color: #fff; background: var(--lens-first); box-shadow: none; --lens-rest: 0.9; --lens-even: 0.4; }
-${on} #connect-form > button:hover:not(:disabled) { background: rgba(224, 232, 240, 0.21); }
-${on} #connect-form > button.cancel { width: auto; min-width: 150px; min-height: 42px; padding: 0 28px; background: var(--lens-light); box-shadow: none; --lens-rest: 0.62; --lens-even: 0.3; }
+${on} #connect-form > button { border-radius: 99px; font-weight: 400; color: #fff; background: none; box-shadow: none; --lens-glow: 0.28; --lens-more: 1.3; --lens-thick: 2.8px; }
+${on} #connect-form > button:hover:not(:disabled) { background: none; --lens-glow: 0.42; --lens-more: 1.6; }
+${on} #connect-form > button.cancel { width: auto; min-width: 150px; min-height: 42px; padding: 0 28px; background: none; box-shadow: none; --lens-glow: 0.1; --lens-more: 1; --lens-thick: 2.2px; }
 ${on} #connect-form > #status { margin-bottom: 1.4em; }
 ${on} #connect-form > button:focus-visible { outline: 1px solid rgba(214, 226, 238, 0.36); }
 ${on} #connect-form > button:disabled { color: rgba(206, 220, 233, 0.5); background: var(--lens-light); --lens-rest: 0.4; }
@@ -1145,20 +1173,20 @@ ${on} :is(.je-requests-tab, .watchlist-tabs > button, .watchlist-header-stats) {
     border: 0 !important;
     border-radius: 99px !important;
     background: none !important;
-    box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.14) !important;
+    box-shadow: none !important;
     font: 400 14px/1.2 Geist, "Noto Sans", sans-serif !important;
     color: rgba(214, 226, 238, 0.76) !important;
     transition: color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease !important;
 }
 ${on} .watchlist-header-stats { box-shadow: none !important; background: rgba(224, 232, 240, 0.06) !important; }
 ${on} .watchlist-header-stats span { font: inherit !important; color: inherit !important; }
-${on} :is(.je-requests-tab, .watchlist-tabs > button):hover { color: #fff !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.36) !important; }
-${on} :is(.je-requests-tab, .watchlist-tabs > button).active { background: rgba(224, 232, 240, 0.15) !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.32) !important; color: #fff !important; }
+${on} :is(.je-requests-tab, .watchlist-tabs > button):is(:hover, .active) { color: #fff !important; }
+${eachOf(chosen, '', lit)} { border-color: transparent !important; background: none !important; box-shadow: none !important; color: #fff !important; }
 ${on} .watchlist-tabs > button::after { display: none !important; }
 ${on} .watchlist-tabs { border: 0 !important; background: none !important; }
 ${on} .je-request-card { border-radius: 14px !important; background: var(--lens-pane) !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.07) !important; }
-${on} :is(.je-request-watch-btn, .je-request-remove-btn) { background: rgba(224, 232, 240, 0.09) !important; color: #dfe7ef !important; }
-${on} :is(.je-request-watch-btn, .je-request-remove-btn):hover { background: rgba(224, 232, 240, 0.2) !important; color: #fff !important; }
+${on} :is(.je-request-watch-btn, .je-request-remove-btn) { background: none !important; color: #dfe7ef !important; }
+${on} :is(.je-request-watch-btn, .je-request-remove-btn):hover { color: #fff !important; }
 ${on} .je-tie-backdrop { background: rgba(3, 5, 8, 0.62) !important; backdrop-filter: none !important; }
 ${on} .je-tie { border: 0 !important; border-radius: 18px !important; background: #0b1016 !important; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), var(--lens-edge) !important; color: #dfe7ef !important; font-family: inherit !important; }
 ${on} .je-tie :is(.je-tie-head, .je-tie-foot) { background: none !important; border-color: var(--lens-hair) !important; }
@@ -1166,10 +1194,10 @@ ${on} .je-tie .je-tie-title { font-size: 18px !important; font-weight: 500 !impo
 ${on} .je-tie :is(section, fieldset, .je-tie-section, .je-tie-group, .je-tie-panel) { border: 0 !important; border-radius: 14px !important; background: var(--lens-pane) !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.07) !important; }
 ${on} .je-tie button { border: 0 !important; border-radius: 99px !important; font-family: inherit !important; font-weight: 400 !important; color: #eef3f8 !important; background: var(--lens-light) !important; box-shadow: none !important; }
 ${on} .je-tie button:hover { background: var(--lens-over) !important; }
-${on} .je-tie button:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], .active, .is-active, .selected, .je-tie-done, [data-tie-done]) { background: rgba(224, 232, 240, 0.17) !important; --lens-even: 0.5; --lens-rest: 1; }
+${on} .je-tie button:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], .active, .is-active, .selected, .je-tie-done, [data-tie-done]) { color: #fff !important; }
 ${on} .je-tie :is(.je-tie-close, .je-tie-jump) { background: none !important; }
-${on} .je-tie-pill { border-color: rgba(224, 232, 240, 0.16) !important; }
-${on} .je-tie-pill:has(input:checked) { border-color: rgba(224, 232, 240, 0.4) !important; background: rgba(224, 232, 240, 0.17) !important; color: #fff !important; }
+${on} .je-tie-pill { border-color: transparent !important; background: none !important; }
+${on} .je-tie-pill:has(input:checked) { color: #fff !important; }
 ${on} .MuiBadge-colorInfo { background-color: #dfe7ef; }
 ${on} .je-tie select { min-height: 36px; padding-inline: 14px !important; border: 0 !important; border-radius: 99px !important; background-color: rgba(9, 13, 18, 0.5) !important; box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.18) !important; color: #eef3f8 !important; font-family: inherit !important; }
 ${on} :is(.je-tie, #jellyfin-enhanced-panel) :is(input[type="range"], input[type="radio"], progress) { accent-color: #dfe7ef !important; }
@@ -1195,13 +1223,30 @@ ${on} #jellyfin-enhanced-panel textarea { border-radius: 14px !important; paddin
 `;
     // ---- The light ----
 
-    // The light simply is where the pointer is, and shines on whatever edge is close to it. So there is no
+    // On a round button and a poster, the light simply is where the pointer is, and shines on whatever edge is close to it. So there is no
     // side that it could jump to: in the very middle of a button, its whole edge is lit the same. Outside of
     // a button, it stands at the point of the edge that is closest. A second, weaker one is across.
     // At most once for each picture of the window, and only for what is on the screen and really changes.
     const all = `${lit}, .cardBox:not(.visualCardBox):hover > .cardScalable`;
     const given = new WeakMap();    // button -> the values it has
     let pointer = null, isAsked = false, lights = [], lines = [], said = [], lookedAt = 0;
+    // On a pill, the light glides along the upper and the lower edge. Which of the two is the stronger one changes
+    // little by little on the way through the button, so there is nothing to jump in its middle either.
+    const ringed = `${rounds}, .cardScalable`;
+    const glide = (e, b, x, y, rem) => {
+        const far = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) / rem / 26;
+        const near = 1 / (1 + far * far * 9), side = clamp((x - b.left) / b.width);
+        const low = clamp(0.5 + (y - b.top - b.height / 2) / (b.height + 6 * rem));
+        const main = 0.62 + 0.3 * near, other = 0.4 + 0.12 * near, soft = low * low * (3 - 2 * low);
+        const values = `${Math.round(32 + side * 36)} ${(main + (other - main) * soft).toFixed(2)} ${(other + (main - other) * soft).toFixed(2)}`;
+        if (given.get(e) === values) return;
+        given.set(e, values);
+        const [at, top, bottom] = values.split(' ');
+        e.style.setProperty('--lens-tx', `${at}%`);
+        e.style.setProperty('--lens-bx', `${100 - at}%`);
+        e.style.setProperty('--lens-t', top);
+        e.style.setProperty('--lens-u', bottom);
+    };
     const shine = () => {
         isAsked = false;
         if (!isOn() || !pointer) return;
@@ -1217,6 +1262,7 @@ ${on} #jellyfin-enhanced-panel textarea { border-radius: 14px !important; paddin
             .filter(([, b]) => b.width && b.bottom > 0 && b.right > 0 && b.top < innerHeight && b.left < innerWidth).slice(0, 80);
         const ways = lines.map(e => [e, e.getBoundingClientRect()]).filter(([, b]) => b.width);
         for (const [e, b] of seen) {
+            if (!e.matches(ringed)) { glide(e, b, x, y, rem); continue; }
             const X = Math.round(clamp(x - b.left, 0, b.width)), Y = Math.round(clamp(y - b.top, 0, b.height));
             const far = Math.hypot(x - b.left - X, y - b.top - Y) / rem / 26;
             const most = 0.34 + 0.66 / (1 + far * far * 9), other = most * 0.42;
@@ -1230,7 +1276,8 @@ ${on} #jellyfin-enhanced-panel textarea { border-radius: 14px !important; paddin
             set('oy', `${Math.round(b.height - Y)}px`);
             set('hs', most.toFixed(2));
             set('os', other.toFixed(2));
-            set('r', `${Math.round(clamp(Math.min(b.width, b.height) * 1.7, 2.6 * rem, 7 * rem))}px`);
+            const size = Math.min(b.width, b.height);     // small and round: two arcs, not a whole ring
+            set('r', `${Math.round(size < 4 * rem ? size * 0.92 : clamp(size * 1.7, 2.6 * rem, 7 * rem))}px`);
         }
         // The light behind the words comes up a little before the pointer is there
         if (y < 15 * rem || said.some(e => given.get(e))) for (const [e, b] of said.map(e => [e, e.getBoundingClientRect()])) {

@@ -55,7 +55,7 @@
     background: rgba(9, 13, 18, 0.5) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23c6d2de" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>') right 12px center / 18px no-repeat !important;
 }
 .proteusSettings select > option { background: #0b1016; color: #eef3f8; }
-.proteusSettings textarea { width: 100%; padding: 11px 16px !important; border-radius: 14px !important; font: 400 13.5px/1.5 "Geist Mono", ui-monospace, monospace; cursor: text; }
+.proteusSettings textarea:not(#a) { width: 100%; padding: 11px 16px !important; border-radius: 14px !important; font: 400 13.5px/1.5 "Geist Mono", ui-monospace, monospace; cursor: text; }
 .proteusSettings input[type="text"] { cursor: text; }
 .proteusSettings :is(select, input[type="text"], textarea):hover { box-shadow: inset 0 0 0 1px rgba(224, 232, 240, 0.36) !important; }
 .proteusSettings :is(select, input[type="text"], textarea):focus { box-shadow: inset 0 0 0 1.2px rgba(255, 255, 255, 0.74) !important; }

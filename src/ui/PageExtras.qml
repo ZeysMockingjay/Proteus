@@ -219,8 +219,29 @@ Item
               width: Math.max(96, name.implicitWidth + 40)
               height: 38
               radius: 19
-              color: Qt.rgba(0.88, 0.91, 0.94, (modelData ? 0.13 : 0.035) + (over.containsMouse ? 0.08 : 0))
-              border { width: 1; color: Qt.rgba(1, 1, 1, modelData ? 0.4 : over.containsMouse ? 0.4 : 0.2) }
+              // Only light on two edges, like the buttons of the page (see proteusLens.js)
+              color: "transparent"
+              readonly property real more: (modelData ? 0.25 : 0) + (over.containsMouse ? 0.2 : 0)
+              Repeater
+              {
+                model: 2
+                Rectangle
+                {
+                  required property int index
+                  x: choice.width * (index ? 0.18 : 0.1)
+                  y: index ? choice.height - height : 0
+                  width: choice.width * 0.72
+                  height: 1.5
+                  opacity: (index ? 0.45 : 0.7) + choice.more
+                  gradient: Gradient
+                  {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "#00f4f9fd" }
+                    GradientStop { position: 0.5; color: "#f4f9fd" }
+                    GradientStop { position: 1; color: "#00f4f9fd" }
+                  }
+                }
+              }
               Text
               {
                 id: name
