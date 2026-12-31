@@ -117,7 +117,7 @@ Item
       wrapMode: Text.Wrap
       textFormat: Text.PlainText
       color: "#e6edf4"
-      font { family: "Geist"; pixelSize: 12.5 }
+      font { family: "Geist"; pixelSize: 13 }
     }
   }
 
@@ -227,7 +227,7 @@ Item
                 anchors.centerIn: parent
                 text: choice.modelData ? qsTr("OK") : qsTr("Cancel")
                 color: "#ffffff"
-                font { family: "Geist"; pixelSize: 14.5 }
+                font { family: "Geist"; pixelSize: 14 }
               }
               MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: extras.reply(choice.modelData) }
             }

@@ -88,7 +88,7 @@ Rectangle
           text: row.entry && row.entry.keys ? row.entry.keys : ""
           color: "#cedcea"
           opacity: row.usable ? 0.5 : 0.24
-          font { family: "Geist"; pixelSize: 12.5 }
+          font { family: "Geist"; pixelSize: 13 }
         }
         MouseArea
         {
