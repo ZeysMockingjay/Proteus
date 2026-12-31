@@ -24,15 +24,15 @@ output { bottom: calc(50% + 17px); left: 0; font: 400 14px/1 Geist, "Noto Sans",
 :host(:is(.held, .over)) output { opacity: 1; }
 u { display: none; }
 /* "Proteus Lens": a fine line that is clear from its first to its last point, round dots for the chapters, and
-   a small round pill. Only here, where the light breaks, there is a trace of teal and orange. */
+   a round point. Only here, where the light breaks, there is a trace of teal and orange. */
 :host-context(html[data-proteus="lens"]) { --light: 224, 230, 236; }
 :host-context(html[data-proteus="lens"]) i { top: calc(50% - 0.75px); height: 1.5px; border-radius: 1px; }
 :host-context(html[data-proteus="lens"]) .way { background: rgba(var(--light), 0.32); }
 :host-context(html[data-proteus="lens"]) .loaded { background: rgba(var(--light), 0.14); }
 :host-context(html[data-proteus="lens"]) .seen { background: rgba(var(--light), 0.92); }
 :host-context(html[data-proteus="lens"]) .mark { top: calc(50% - 2.5px); width: 5px; height: 5px; margin-left: -2.5px; border-radius: 9px; background: #f4f8fb; box-shadow: none; opacity: 1; }
-:host-context(html[data-proteus="lens"]) b { left: -3px; top: calc(50% - 5.5px - var(--grow, 0px)); width: 6px; height: calc(11px + 2 * var(--grow, 0px)); border-radius: 9px; box-shadow: 0 0 3.5px rgba(var(--light), 0.28), -1px 0 1.2px rgba(34, 214, 204, 0.64), 1px 0 1.2px rgba(255, 146, 52, 0.64); }
-:host(:is(.held, .over)) { --grow: 1px; }
+:host-context(html[data-proteus="lens"]) b { left: calc(-5.5px - var(--grow, 0px)); top: calc(50% - 5.5px - var(--grow, 0px)); width: calc(11px + 2 * var(--grow, 0px)); height: calc(11px + 2 * var(--grow, 0px)); border-radius: 50%; box-shadow: 0 0 3.5px rgba(var(--light), 0.28), -1px 0 1.2px rgba(34, 214, 204, 0.64), 1px 0 1.2px rgba(255, 146, 52, 0.64); }
+:host(:is(.held, .over)) { --grow: 1.5px; }
 :host-context(html[data-proteus="lens"]) u { position: absolute; display: block; inset: calc(50% - 5px) 0; height: 10px; background:
     radial-gradient(90px 1.6px at var(--x, 50%) 50%, rgba(255, 255, 255, calc(var(--near, 0) * 0.7)), transparent),
     radial-gradient(50px 1.5px at var(--x, 50%) calc(50% - 1px), rgba(34, 214, 204, calc(var(--near, 0) * 0.32)), transparent),

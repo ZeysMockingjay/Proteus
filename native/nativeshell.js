@@ -424,16 +424,25 @@ async function showSettingsModal() {
 
     var style = document.createElement('style')
     style.innerText = tooltipCSS
-    document.head.appendChild(style)
+    if (jmpInfo.settings.main.glassLook === false) document.head.appendChild(style)     // (otherwise see proteusSettings.js)
 
     const modalContainer = document.createElement("div");
-    modalContainer.className = "dialogContainer";
+    modalContainer.className = "dialogContainer proteusSettings";
     modalContainer.style.backgroundColor = "rgba(0,0,0,0.5)";
     modalContainer.addEventListener("click", e => {
         if (e.target == modalContainer) {
             modalContainer.remove();
         }
     });
+    const onEscape = e => {
+        if (!modalContainer.isConnected) return document.removeEventListener("keydown", onEscape, true);
+        // (a list that is open closes first, see proteusLists.js)
+        if (e.key !== "Escape" || document.querySelector(".proteusList")) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        modalContainer.remove();
+    };
+    document.addEventListener("keydown", onEscape, true);
     document.body.appendChild(modalContainer);
 
     const modalContainer2 = document.createElement("div");
@@ -531,7 +540,7 @@ async function showSettingsModal() {
                     });
                     const labelText = document.createElement('label');
                     labelText.className = "inputLabel";
-                    labelText.textContent = (setting.displayName ? setting.displayName : setting.key) + ": ";
+                    labelText.textContent = (setting.displayName ? setting.displayName : setting.key);
                     label.appendChild(labelText);
                     if (helpElement) label.appendChild(helpElement);
                     label.appendChild(control);
@@ -546,7 +555,7 @@ async function showSettingsModal() {
                     });
                     const labelText = document.createElement('label');
                     labelText.className = "inputLabel";
-                    labelText.textContent = (setting.displayName ? setting.displayName : setting.key) + ": ";
+                    labelText.textContent = (setting.displayName ? setting.displayName : setting.key);
                     label.appendChild(labelText);
                     if (helpElement) label.appendChild(helpElement);
                     label.appendChild(control);
@@ -561,7 +570,7 @@ async function showSettingsModal() {
                     });
                     const labelText = document.createElement('label');
                     labelText.className = "inputLabel";
-                    labelText.textContent = (setting.displayName ? setting.displayName : setting.key) + ": ";
+                    labelText.textContent = (setting.displayName ? setting.displayName : setting.key);
                     label.appendChild(labelText);
                     if (helpElement) label.appendChild(helpElement);
                     label.appendChild(control);

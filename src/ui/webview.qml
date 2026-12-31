@@ -940,6 +940,28 @@ Window
       }
     }
 
+    // In the look of Proteus, see PageExtras.qml
+    onContextMenuRequested: function(request)
+    {
+      request.accepted = true
+      extras.openMenu(request)
+    }
+    onTooltipRequested: function(request)
+    {
+      request.accepted = true
+      if (request.type === TooltipRequest.Show)
+        extras.showTip(request.text, request.x, request.y)
+      else
+        extras.hideTip()
+    }
+    onJavaScriptDialogRequested: function(request)
+    {
+      if (request.type === JavaScriptDialogRequest.DialogTypeBeforeUnload)
+        return
+      request.accepted = true
+      extras.ask(request)
+    }
+
     onNewWindowRequested:
     {
       if (request.userInitiated)
@@ -976,16 +998,27 @@ Window
     }
   }
 
+  PageExtras
+  {
+    id: extras
+    anchors.fill: web
+    z: 101
+    view: web
+    showsFilm: mainWindow.showsFilm
+    onFullScreenWanted: mainWindow.toggleFullscreen()
+  }
+
   Text
   {
     id: errorLabel
     z: 5
     anchors.centerIn: parent
     color: "#999999"
-    linkColor: "#a85dc3"
+    linkColor: "#eef3f8"
     text: "Generic error"
-    font.pixelSize: 32
-    font.bold: true
+    font { family: "Geist"; pixelSize: 18 }
+    lineHeight: 1.35
+    horizontalAlignment: Text.AlignHCenter
     visible: false
     verticalAlignment: Text.AlignVCenter
     textFormat: Text.StyledText

@@ -509,8 +509,34 @@
         if (!isTv()) rule.selectorText = rest.join(',');
     };
 
+    // ---- The blue of Jellyfin ----
+
+    // Add-ons and server themes bring Jellyfin's blue along, each in its own windows. In the looks of Proteus it
+    // becomes silver: a surface only a hint of it, so that white words on it can still be read.
+    const BLUE = /rgba?\(0, 164, 220(?:, ([\d.]+))?\)|#00a4dc/gi;
+    const tinted = [];
+    const isSilver = () => window.jmpInfo.settings.main.glassLook !== false;
+    const tint = rule => {
+        if (!/0, 164, 220|#00a4dc/i.test(rule.cssText)) return;
+        const wide = ['background', 'border', 'border-color', 'box-shadow', 'outline'].filter(name => rule.style.getPropertyValue(name));
+        for (const name of new Set([...rule.style, ...wide])) {
+            const old = rule.style.getPropertyValue(name), how = rule.style.getPropertyPriority(name);
+            BLUE.lastIndex = 0;
+            if (!BLUE.test(old)) continue;
+            const isSurface = /background/.test(name);
+            const silver = old.replace(BLUE, (all, clear = 1) => isSurface ? `rgba(206, 220, 234, ${+(clear * 0.2).toFixed(3)})` : `rgba(216, 228, 240, ${clear})`);
+            tinted.push({ rule, name, old, silver, how });
+            if (isSilver()) rule.style.setProperty(name, silver, how);
+        }
+        if (tinted.length > 4000) tinted.splice(0, 1000);
+    };
+    window.jmpInfo.settingsUpdate?.push(section => {
+        if (section === 'main') for (const { rule, name, old, silver, how } of tinted) rule.style.setProperty(name, isSilver() ? silver : old, how);
+    });
+
     const readRules = rules => {
         for (const rule of rules) {
+            if (rule.style) tint(rule);
             if (rule.selectorText) {
                 const old = rule.selectorText;
                 let text = old.includes(':has(') && rewrite(old) || old;
@@ -609,7 +635,7 @@
             imports.push(rule);
         }
         if (imports.length) readImports(sheet, imports).catch(() => {});
-        if (text === null || SLOW.test(text) || text.includes('.mouseIdle')) readRules(rules);
+        if (text === null || SLOW.test(text) || text.includes('.mouseIdle') || /00a4dc|0,\s*164,\s*220/i.test(text)) readRules(rules);
     };
     const readAll = () => {
         for (const sheet of document.styleSheets) {

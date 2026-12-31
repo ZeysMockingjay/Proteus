@@ -1,5 +1,5 @@
 // The card at the top of Client Settings: version, updates, bug report and support.
-// The two icons have a light that follows the pointer.
+// The two icons have a light that follows the pointer, wherever in the window it is.
 (() => {
     const ISSUES = 'https://github.com/ZeysMockingjay/Proteus/issues';
     const SUPPORT = 'https://buymeacoffee.com/MaximilianRosenbaum';
@@ -134,10 +134,13 @@
                 middle.setAttribute('cy', 10 + y / length * inside);
             }
         };
-        card.addEventListener('pointermove', e => {
+        // In the whole window, not only over the card
+        const onMove = e => {
+            if (!card.isConnected) return document.removeEventListener('pointermove', onMove);
             if (!next) requestAnimationFrame(light);
             next = e;
-        });
+        };
+        setTimeout(() => document.addEventListener('pointermove', onMove, { passive: true }));
         return card;
     };
 })();

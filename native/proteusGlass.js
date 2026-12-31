@@ -32,6 +32,7 @@
     };
 
     const NEAR = 460;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     const all = new Set();
     let pointer = null, frame = 0, before = 0;
 
@@ -58,7 +59,8 @@
                 all.delete(glass);
                 continue;
             }
-            let goal = REST;
+            // A large one is never quite still: without a pointer, its light wanders
+            let goal = glass.isLarge ? { x: 0.5 * Math.cos(now / 1100), y: 0.35 * Math.sin(now / 1430) } : REST;
             if (pointer) {
                 const box = glass.element.getBoundingClientRect();
                 const dx = pointer.x - box.left - box.width / 2, dy = pointer.y - box.top - box.height / 2;
@@ -70,7 +72,7 @@
                 }
             }
             const way = Math.hypot(goal.x - glass.light.x, goal.y - glass.light.y);
-            if (way < 0.004) continue;
+            if (way < 0.004 && !glass.isLarge) continue;
             const follow = 1 - Math.exp(-passed * 7);
             glass.light.x += (goal.x - glass.light.x) * follow;
             glass.light.y += (goal.y - glass.light.y) * follow;
@@ -92,11 +94,10 @@
             frame = requestAnimationFrame(step);
         }
     };
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (!still.matches) document.addEventListener('pointermove', onMove, { passive: true });
 
     // A new blade. "place" is asked for again whenever the window changes its size.
-    window.proteusGlass = () => {
+    window.proteusGlass = (isLarge = false) => {
         const element = document.createElement('div');
         element.className = 'proteusGlass';
         element.setAttribute('aria-hidden', 'true');
@@ -104,7 +105,9 @@
             + `<path d="${seams}" stroke-opacity="0.2" stroke-width="2"/><path d="${outline}" stroke-opacity="0.72" stroke-width="4"/></svg>`;
         const canvas = element.firstElementChild;
         canvas.style.cssText = `position:absolute;left:${50 - 50 * WIDE}%;top:${50 - 50 * WIDE}%;width:${100 * WIDE}%;height:${100 * WIDE}%`;
-        const glass = { element, pen: canvas.getContext('2d'), light: { ...REST }, place: { x: 0, y: 0 } };
+        // (thinner lines, as in the drawing of the logo)
+        if (isLarge) for (const [i, line] of [...element.querySelectorAll('path')].entries()) line.setAttribute('stroke-width', i ? 2.4 : 1.1);
+        const glass = { element, isLarge: isLarge && !still.matches, pen: canvas.getContext('2d'), light: { ...REST }, place: { x: 0, y: 0 } };
         all.add(glass);
         new ResizeObserver((_, watcher) => {
             if (!element.isConnected) return watcher.disconnect();
@@ -113,6 +116,7 @@
             const size = Math.round(box.width * WIDE * Math.min(2, devicePixelRatio || 1));
             if (size && canvas.width !== size) canvas.width = canvas.height = size;
             paint(glass);
+            if (glass.isLarge && !frame) frame = requestAnimationFrame(step);
         }).observe(element);
         if (all.size === 1 && !sheet) load().catch(e => console.warn('proteusGlass:', e));
         return element;

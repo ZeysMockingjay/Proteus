@@ -376,8 +376,7 @@ void main() {
         const gl = canvas.getContext('webgl2', {
             alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power'
         });
-        // Without these, the plain drawing of the logo stays
-        if (!gl || !gl.getExtension('EXT_color_buffer_half_float') && !gl.getExtension('EXT_color_buffer_float')) return () => {};
+        if (!gl || !gl.getExtension('EXT_color_buffer_half_float') && !gl.getExtension('EXT_color_buffer_float')) throw new Error('no WebGL 2 with half floats');
 
         const build = (vertex, fragment) => {
             const program = gl.createProgram();
@@ -460,7 +459,7 @@ void main() {
         const hazes = [0, 1].map(() => texture(3, gl.TEXTURE_2D, gl.CLAMP_TO_EDGE, gl.LINEAR, () =>
             gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, HAZE, HAZE)));
         const onHazes = hazes.map(target);
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return () => {};
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('the picture of the haze can not be drawn');
         gl.blendFunc(gl.ONE, gl.ONE);
         gl.clearColor(0, 0, 0, 0);
 
@@ -590,17 +589,39 @@ void main() {
             if (drawing) drawing.style.maskImage = '';
             gl.getExtension('WEBGL_lose_context')?.loseContext();
         };
-        canvas.addEventListener('webglcontextlost', stop, { once: true });
-        return stop;
+        // The graphics driver may take it away at any time
+        let second = null;
+        canvas.addEventListener('webglcontextlost', () => {
+            if (stopped) return;
+            stop();
+            second = simple(logo);
+        }, { once: true });
+        return () => { stop(); second?.(); };
+    };
+
+    // Where the graphics chip can not do this, which depends on its driver: the light that was worked out
+    // before (proteusGlass.js). It is the one of the start picture and needs nothing but drawing pictures.
+    const simple = logo => {
+        const glass = window.proteusGlass?.(true);
+        if (!glass) return () => {};
+        // The blade is 206 of 224 high in there, and lies around 200, 135 of 400 x 346 here
+        glass.classList.add('proteusFog');
+        glass.style.cssText = 'position:absolute;pointer-events:none;left:22%;top:6.65%;width:56%;height:64.74%';
+        logo.append(glass);
+        const drawing = logo.querySelector('img');
+        if (drawing) drawing.style.maskImage = 'linear-gradient(transparent 72%, #000 78%)';
+        return () => {
+            glass.remove();
+            if (drawing) drawing.style.maskImage = '';
+        };
     };
 
     window.proteusFog = logo => {
         try {
             return start(logo);
         } catch (e) {
-            // The login has to work, with or without the light
             console.warn('proteusFog:', e);
-            return () => {};
+            try { return simple(logo); } catch { return () => {}; }     // (the login has to work in any case)
         }
     };
 })();

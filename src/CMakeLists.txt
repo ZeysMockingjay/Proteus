@@ -162,11 +162,19 @@ set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ui/WindowBar.qml
 set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ui/TrayIcon.qml
   PROPERTIES QT_RESOURCE_ALIAS TrayIcon.qml
 )
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ui/MenuPane.qml
+  PROPERTIES QT_RESOURCE_ALIAS MenuPane.qml
+)
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ui/PageExtras.qml
+  PROPERTIES QT_RESOURCE_ALIAS PageExtras.qml
+)
 qt_add_qml_module(${MAIN_TARGET}
   URI Konvergo
   VERSION 1.0
   QML_FILES ${CMAKE_CURRENT_SOURCE_DIR}/ui/webview.qml ${CMAKE_CURRENT_SOURCE_DIR}/ui/WindowBar.qml
             ${CMAKE_CURRENT_SOURCE_DIR}/ui/TrayIcon.qml
+            ${CMAKE_CURRENT_SOURCE_DIR}/ui/MenuPane.qml
+            ${CMAKE_CURRENT_SOURCE_DIR}/ui/PageExtras.qml
   NO_RESOURCE_TARGET_PATH
 )
 

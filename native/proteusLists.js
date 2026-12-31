@@ -173,7 +173,7 @@
         if (!same) show(select);
     }, true);
     window.addEventListener('scroll', e => open && !open.pane.contains(e.target) && close(), { capture: true, passive: true });
-    for (const name of ['resize', 'blur', 'hashchange', 'popstate']) window.addEventListener(name, close);
+    for (const name of ['resize', 'blur', 'popstate', 'proteusway']) window.addEventListener(name, close);
     document.addEventListener('viewbeforehide', close);
     document.addEventListener('focusout', e => open?.select === e.target && close());
 })();

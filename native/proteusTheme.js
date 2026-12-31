@@ -73,21 +73,23 @@ html:not([data-theme="light"]) {
     --jf-card-borderRadius: 8px;
 }
 
-/* Type: Geist, which comes with Proteus. The rest are Jellyfin's own fonts for other scripts. */
+/* Type: Geist, which comes with Proteus. The rest are Jellyfin's own fonts for other scripts. Each of those is in
+   200 parts. To look into all five for a single sign took half a second, and the bar of a library has one that the
+   first two don't know. The font of the system knows it, so it comes before them. */
 html, html body, html :is(.MuiTypography-root, .MuiButtonBase-root, .MuiInputBase-root, .MuiInputBase-input, .MuiFormLabel-root, .MuiFormHelperText-root, .MuiTableCell-root, .MuiChip-root, .MuiTooltip-tooltip, .MuiAlert-root) {
-    font-family: Geist, "Noto Sans", "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", sans-serif;
+    font-family: Geist, "Noto Sans", sans-serif, "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", sans-serif;
 }
 html[lang|="ja"], html[lang|="ja"] body {
-    font-family: Geist, "Noto Sans", "Noto Sans JP", "Noto Sans HK", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", sans-serif;
+    font-family: Geist, "Noto Sans", sans-serif, "Noto Sans JP", "Noto Sans HK", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", sans-serif;
 }
 html[lang|="ko"], html[lang|="ko"] body {
-    font-family: Geist, "Noto Sans", "Noto Sans KR", "Noto Sans HK", "Noto Sans JP", "Noto Sans SC", "Noto Sans TC", sans-serif;
+    font-family: Geist, "Noto Sans", sans-serif, "Noto Sans KR", "Noto Sans HK", "Noto Sans JP", "Noto Sans SC", "Noto Sans TC", sans-serif;
 }
 html[lang="zh-CN"], html[lang="zh-CN"] body {
-    font-family: Geist, "Noto Sans", "Noto Sans SC", "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans TC", sans-serif;
+    font-family: Geist, "Noto Sans", sans-serif, "Noto Sans SC", "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans TC", sans-serif;
 }
 html[lang="zh-TW"], html[lang="zh-TW"] body {
-    font-family: Geist, "Noto Sans", "Noto Sans TC", "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", sans-serif;
+    font-family: Geist, "Noto Sans", sans-serif, "Noto Sans TC", "Noto Sans HK", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", sans-serif;
 }
 html :is(h1, h2, h3) {
     letter-spacing: -0.014em;
@@ -894,6 +896,8 @@ ${on} ::-webkit-scrollbar {
     height: 10px;
     background: transparent;
 }
+/* The one of the page has the page behind it, and not whatever the browser has below that */
+${on}::-webkit-scrollbar, ${on}::-webkit-scrollbar-track { background: var(--proteus-back); }
 ${on} ::-webkit-scrollbar-track,
 ${on} ::-webkit-scrollbar-track-piece,
 ${on} ::-webkit-scrollbar-corner {

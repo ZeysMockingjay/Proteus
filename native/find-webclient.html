@@ -19,10 +19,12 @@
     <script src="find-webclient.lang.js"></script>
     <script src="find-webclient.js"></script>
     <script>
-        // Only once the form is on the screen. Most starts go straight on to the server, and must not wait for it.
-        const light = () => document.getElementById('address').style.visibility === 'visible' ?
+        // Once the form is on the screen, or after a moment of waiting for the server. Most starts go straight on to
+        // it, and must not wait for this.
+        const since = performance.now();
+        const light = () => document.getElementById('address').style.visibility === 'visible' || performance.now() - since > 700 ?
             requestAnimationFrame(() => setTimeout(() => window.proteusFog?.(document.querySelector('.logo')), 60)) :
-            setTimeout(light, 300);
+            setTimeout(light, 100);
         light();
     </script>
 </html>
