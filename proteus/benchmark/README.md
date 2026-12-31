@@ -145,3 +145,21 @@ For "kept ready", somebody has to close the window of Proteus whenever the progr
 `clips.sh` makes the test films. It needs `ffmpeg` with libx264 and libx265, and takes a few minutes. The measurement itself takes about half an hour. The apps take turns, and the first start of each is not counted. The copies contain your login, so don't leave out the last line. You need `node` 22 or newer and `python3`. The part with real input also needs GNOME and `org.kde.Sdk//6.11` from Flathub, and takes about six minutes.
 
 The measurements behind the graph on the main page are in [`results.jsonl`](results.jsonl), one line for each start.
+
+## Going from page to page
+
+[`navigation.mjs`](navigation.mjs) measures one running Proteus, mostly to compare a change with the version before it: a click on a library, the first visit after a start, five libraries in a second, the way back to the same place, search, very large libraries, and memory after going around. It can also add latency, as if the server was far away. Start each version with a copy of your profile and a port, on a window of the same size, and take turns:
+
+```sh
+flatpak run io.github.zeysmockingjay.Proteus --config-dir "$PWD/profiles/proteus" --remote-debugging-port=9444 --windowed &
+node proteus/benchmark/navigation.mjs 9444 click 5
+node proteus/benchmark/navigation.mjs 9444 fresh 5 250      # with 250 ms more latency
+node proteus/benchmark/navigation.mjs 9444 rapid 5
+node proteus/benchmark/navigation.mjs 9444 return 5
+node proteus/benchmark/navigation.mjs 9444 large 5000       # 5,000 films in one page
+node proteus/benchmark/navigation.mjs 9444 memory 5
+```
+
+Nothing is played, and messages about playing never reach the server. The results are in [PERFORMANCE.md](../../PERFORMANCE.md).
+
+How long the Windows installer takes is measured by [`install-time.ps1`](../windows/install-time.ps1), in turns with the last release.

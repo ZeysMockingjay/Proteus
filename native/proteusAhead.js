@@ -26,6 +26,7 @@
     const forget = () => {
         answers.clear();
         lists.clear();
+        askedAt.clear();
         question = null;
         window.proteusMenus?.();
     };
@@ -117,12 +118,15 @@
             if (window.ApiClient?.getSavedEndpointInfo?.()?.IsInNetwork) return open.call(this, 'GET', 'data:text/plain,0', ...rest);
             dropPrepared();     // would make the connection look slower than it is
         }
+        coming.delete(this);
         if (/^GET$/i.test(method)) {
             const list = listFor(String(url));
-            if (list) {
-                this.addEventListener('loadend', () => URL.revokeObjectURL(list), { once: true });
-                return open.call(this, method, list, ...rest);
+            if (list?.text) {
+                const address = addressFor(list.text);
+                this.addEventListener('loadend', () => URL.revokeObjectURL(address), { once: true });
+                return open.call(this, method, address, ...rest);
             }
+            if (list) coming.set(this, list);       // waits for it, see send()
         } else if (!/^(HEAD|OPTIONS)$/i.test(method) && !HARMLESS.test(pathOf(url))) {
             const changed = () => changes(pathOf(url));
             changed();
@@ -146,8 +150,34 @@
         const a = JSON.parse(one), b = JSON.parse(other);
         return Object.keys({ ...a, ...b }).every(k => JSON.stringify(a[k] || null) === JSON.stringify(b[k] || null) || a[k] === b[k]);
     };
+    const addressFor = text => URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    // For an answer that is still on its way. Whoever gives up in the meantime doesn't get it, and
+    // without an answer, the request goes to the server as always.
+    const answerWith = (request, answer, body) => {
+        const { abort } = request;
+        let isOver = false;
+        request.abort = function () {
+            isOver = true;
+            delete request.abort;
+            return abort.call(this);
+        };
+        answer.then(text => {
+            delete request.abort;
+            if (isOver || request.readyState !== 1) return;
+            if (!text) return send.call(request, body);
+            const address = addressFor(text);
+            request.addEventListener('loadend', () => URL.revokeObjectURL(address), { once: true });
+            open.call(request, 'GET', address);
+            send.call(request);
+        });
+    };
     const send = XMLHttpRequest.prototype.send;
     XMLHttpRequest.prototype.send = function(body) {
+        const list = coming.get(this);
+        if (list) {
+            coming.delete(this);
+            return answerWith(this, list.answer, body);
+        }
         const url = questions.get(this);
         if (!url || typeof body !== 'string') return send.apply(this, arguments);
         questions.delete(this);
@@ -162,16 +192,7 @@
             return send.apply(this, arguments);
         }
         missed = 0;
-        const use = text => {
-            if (this.readyState !== 1) return;      // Not wanted any more
-            if (!text) return send.call(this, body);
-            const answer = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-            this.addEventListener('loadend', () => URL.revokeObjectURL(answer), { once: true });
-            open.call(this, 'GET', answer);
-            send.call(this);
-        };
-        if (ready.text) use(ready.text);
-        else ready.answer.then(use);
+        answerWith(this, ready.answer, body);
     };
     const askQuestion = (id, ticks) => {
         const page = document.querySelector('.itemDetailPage:not(.hide)');
@@ -202,46 +223,72 @@
     // ---- Libraries ----
 
     // What the web app asks for when a library is opened, and cannot show anything without. The next
-    // time, it is asked for as soon as the pointer is on the link.
+    // time, it is asked for as soon as the pointer rests on the link. If the click comes before the
+    // answer, the web app waits for that one and doesn't ask a second time.
     const LISTS = 'proteusLists', LIST_AGE = 20000;
-    const lists = new Map();    // address -> { answer, at, text }
+    const RESTS = 50;           // so that a pointer on its way across the bar asks for nothing
+    // The web app takes a list out of its own memory for that long. It would not even ask for a new one.
+    const STAYS_NEW = 60000;
+    const lists = new Map();    // address -> { id, answer, at, text, stop }
+    const coming = new WeakMap();   // request -> the list it waits for
+    const askedAt = new Map();  // address -> when the web app asked for it last
     let opened = '', openedAt = 0, noted = [];
     const readLists = () => { try { return JSON.parse(localStorage.getItem(LISTS)) || {}; } catch { return {}; } };
     function listFor(url) {
         if (opened && performance.now() - openedAt < 3000 && url.includes(opened) && !noted.includes(url)
             && /[/]Items([/][0-9a-f]{32})?[?]/i.test(url)) noted.push(url);
         const list = lists.get(url);
-        if (!list?.text) return null;
+        if (list || noted.includes(url)) {
+            askedAt.delete(url);
+            askedAt.set(url, performance.now());
+            if (askedAt.size > MOST) askedAt.delete(askedAt.keys().next().value);
+        }
+        if (!list) return null;
         lists.delete(url);
-        return performance.now() - list.at < LIST_AGE ? URL.createObjectURL(new Blob([list.text], { type: 'application/json' })) : null;
+        return performance.now() - list.at < LIST_AGE ? list : null;
     }
-    const fetchLists = id => {
-        const user = client().getCurrentUserId();
-        for (const url of readLists()[id] || []) {
-            if (performance.now() - lists.get(url)?.at < LIST_AGE || !url.includes(user) || !url.startsWith(client().serverAddress())) continue;
-            const list = { at: performance.now(), text: '' };
-            lists.set(url, list);
-            quietly(() => client().fetch({ type: 'GET', url }).then(r => r.text()).then(text => { list.text = text; }));
+    // What is still on its way for another library, and nobody waits for
+    const giveUp = id => {
+        for (const [url, list] of lists) {
+            if (list.id === id || list.text) continue;
+            lists.delete(url);
+            list.stop.abort();
         }
     };
-    let library = '';
+    const fetchLists = id => {
+        giveUp(id);
+        const user = client().getCurrentUserId(), now = performance.now();
+        for (const url of readLists()[id] || []) {
+            if (now - lists.get(url)?.at < LIST_AGE || now - askedAt.get(url) < STAYS_NEW
+                || !url.includes(user) || !url.startsWith(client().serverAddress())) continue;
+            const list = { id, at: now, text: '', stop: new AbortController() }, headers = { accept: 'application/json' };
+            client().setRequestHeaders(headers);
+            lists.set(url, list);
+            list.answer = ask.call(window, url, { headers, signal: list.stop.signal })
+                .then(r => r.ok ? r.text() : '').catch(() => '').then(text => list.text = text);
+        }
+    };
+    let library = '', rests = 0;
     const lookForLibrary = e => {
         const link = e.target.closest?.('a[href*="topParentId="], .card[data-type="CollectionFolder"], .card[data-type="UserView"]');
         const id = link && (/topParentId=([0-9a-f]{32})/i.exec(link.getAttribute('href') || '')?.[1] || link.dataset.id);
         if (id === library) return;
         library = id;
-        if (id && !location.hash.includes(id)) fetchLists(id);
+        clearTimeout(rests);
+        if (id && !location.hash.includes(id)) rests = setTimeout(() => quietly(() => fetchLists(id)), e.type === 'pointerover' ? RESTS : 0);
     };
     for (const name of ['pointerover', 'focusin']) document.addEventListener(name, lookForLibrary, { capture: true, passive: true });
-    const noteLibrary = () => {
+    window.addEventListener('proteusway', () => {
         opened = /[?&]topParentId=([0-9a-f]{32})/i.exec(location.hash)?.[1] || '';
         openedAt = performance.now();
+        clearTimeout(rests);
+        library = '';
+        giveUp(opened);
         const id = opened, urls = noted = [];
         if (id) setTimeout(() => {
             if (urls.length) localStorage.setItem(LISTS, JSON.stringify({ ...readLists(), [id]: urls.slice(0, 3) }));
         }, 3000);
-    };
-    window.addEventListener('hashchange', noteLibrary, true);
+    });
 
     // ---- What comes next ----
 
@@ -263,9 +310,9 @@
     document.addEventListener('pointerover', e => look(e.target), { capture: true, passive: true });
     document.addEventListener('focusin', e => look(e.target), { capture: true, passive: true });
 
-    // The parts of the web app for the page of a film and for the controls. Their styles come
-    // when they are needed, as always.
-    const PARTS = /(\d+):"(?:itemDetails|playback-video)[^"]*"/g;
+    // The parts of the web app for the page of a film, for the controls and for the libraries. Their
+    // styles come when they are needed, as always.
+    const PARTS = /(\d+):"(?:(?:itemDetails|playback-video)[^"]*|movies|shows|boxsets)"/g;
     const loadParts = () => {
         const list = Object.keys(window).find(name => name.startsWith('webpackChunk'));
         let load = null;

@@ -55,6 +55,9 @@
     // in sight goes first, and as soon as another page opens, the rest is forgotten.
     const LINES = 6;
     const MOST_KEPT = 260;
+    // Whoever turns off the pages of a library has all of its films in one list, and only a few of them will
+    // be seen. Of such a list, only these come ahead. The others follow, see "The next pictures and rows".
+    const LONG_LIST = 200, MOST_AHEAD = 120;
     const kept = new Map();     // address -> its picture
     let wanted = [], coming = 0, inSight = 0, inSightSince = 0;
     const bringNext = () => {
@@ -86,7 +89,7 @@
         bringNext();
     };
     for (const name of ['load', 'error']) document.addEventListener(name, isThere, true);
-    addEventListener('hashchange', () => { wanted = []; inSight = 0; });
+    addEventListener('proteusway', () => { wanted = []; inSight = 0; });
 
     // The posters of a list have the same address but for the film. A few have a height of their own,
     // so the one that most of them have counts. It is kept for the next start, see proteusAhead.js.
@@ -98,23 +101,37 @@
         const parts = /^(.*\/Items\/)[0-9a-f-]+(\/Images\/(\w+)\?.*\btag=)[0-9a-f]+(.*)$/i.exec(address);
         if (!parts) return;
         const film = address.slice(parts[1].length, address.indexOf('/', parts[1].length));
-        if (parts[2] === shape?.[2]) others.delete(film);
-        else others.set(film, parts[2]);
-        const width = parts[2].replace(/fillHeight=\d+/, '');
+        // (a film without a poster shows its wide picture, which says nothing about the others)
+        const width = parts[2].replace(/fillHeight=\d+/, '').replace(/^\/Images\/\w+/, '');
         if (width !== widthOfAll) {
             widthOfAll = width;
             seenShapes.clear();
             others.clear();
         }
+        if (parts[2] === shape?.[2]) others.delete(film);
+        else others.set(film, parts[2]);
         const count = (seenShapes.get(parts[2]) || 0) + 1;
         seenShapes.set(parts[2], count);
         if (shape?.[2] === parts[2] || count < (seenShapes.get(shape?.[2]) || 0)) return;
         shape = parts;
         if (parts[3] === 'Primary') localStorage.setItem(SHAPES, parts[2]);
     };
+    const POSTERS = new Set(['Movie', 'Series', 'BoxSet']);
     const addressOf = item => {
-        const tag = shape && item.ImageTags?.[shape[3]];
-        return tag && shape[1] + item.Id + (others.get(item.Id) || shape[2]) + tag + shape[4];
+        // After a start, those of the last time
+        if (!shape && POSTERS.has(item.Type)) {
+            const last = localStorage.getItem(SHAPES), server = window.ApiClient?.serverAddress?.();
+            if (last && server) shape = ['', `${server}/Items/`, last, 'Primary', ''];
+        }
+        if (!shape) return null;
+        let own = others.get(item.Id) || shape[2];
+        const kind = /^\/Images\/(\w+)/.exec(own)[1], wide = item.BackdropImageTags?.[0];
+        let tag = kind === 'Backdrop' ? wide : item.ImageTags?.[kind];
+        if (!tag && wide && kind === 'Primary') {
+            own = own.replace('/Primary?', '/Backdrop?');
+            tag = wide;
+        }
+        return tag && shape[1] + item.Id + own + tag + shape[4];
     };
 
     // ---- Posters, bit by bit ----
@@ -257,6 +274,35 @@
         if (!place.dataset.proteusSoon) giveSize(parent);
     };
 
+    // ---- The space below the top bar ----
+
+    // A library has a second bar with its name and buttons. The web app measures both and keeps the same
+    // height free below them, but only gets to that when all posters in the window are built. Until
+    // then the bar lay on the first row, and then everything jumped down, also for somebody who came
+    // back to a place further down. Here the space changes together with the bar, in the same picture.
+    let newSince = -Infinity;
+    addEventListener('proteusway', e => { if (e.detail.isNew) newSince = performance.now(); });
+    for (const name of ['wheel', 'pointerdown', 'keydown']) addEventListener(name, () => { newSince = -Infinity; }, { capture: true, passive: true });
+    const barWatcher = new ResizeObserver(entries => {
+        for (const { target } of entries) {
+            const space = target.nextElementSibling, height = `${target.offsetHeight}px`;
+            if (space?.getAttribute('aria-hidden') !== 'true' || space.firstChild || !space.style.height || space.style.height === height) continue;
+            const { scrollY } = window;
+            space.style.height = height;
+            // The place on the page was left with both bars, and the browser has just gone back to it. Now
+            // it moves on by the new height, to keep the posters where they are. So once more, in the same picture.
+            if (performance.now() - newSince < 2000 && window.scrollY !== scrollY) window.scrollTo(0, scrollY);
+        }
+    });
+    const bars = new WeakSet();
+    for (const name of ['viewbeforeshow', 'viewshow']) document.addEventListener(name, () => {
+        for (const bar of document.querySelectorAll('header.MuiAppBar-root')) {
+            if (bars.has(bar)) continue;
+            bars.add(bar);
+            barWatcher.observe(bar);
+        }
+    });
+
     // ---- The buttons on a poster ----
 
     // They are only seen under the pointer, but were more than half of the work for a poster. Now they
@@ -359,7 +405,7 @@
                     later.push(place);
                     if (later.length === 1) queueMicrotask(() => {
                         for (const place of later.slice(0, PICTURES_AT_ONCE)) sketch(place);
-                        bring(later.map(place => addresses.get(place)));
+                        bring((later.length > LONG_LIST ? later.slice(0, MOST_AHEAD) : later).map(place => addresses.get(place)));
                         later = [];
                     });
                     watcher.observe(place);
