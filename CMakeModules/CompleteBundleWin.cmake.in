@@ -39,9 +39,15 @@ file(GLOB UNUSED "${CMAKE_INSTALL_PREFIX}/Qt6QuickControls2Imagine*" "${CMAKE_IN
   "${CMAKE_INSTALL_PREFIX}/Qt6QuickControls2Universal*" "${CMAKE_INSTALL_PREFIX}/Qt6QuickControls2FluentWinUI3*"
   "${CMAKE_INSTALL_PREFIX}/qml/QtQuick/Controls/Imagine" "${CMAKE_INSTALL_PREFIX}/qml/QtQuick/Controls/Material"
   "${CMAKE_INSTALL_PREFIX}/qml/QtQuick/Controls/Universal" "${CMAKE_INSTALL_PREFIX}/qml/QtQuick/Controls/FluentWinUI3"
-  "${CMAKE_INSTALL_PREFIX}/resources/qtwebengine_devtools_resources.pak")
-if(UNUSED)
-  file(REMOVE_RECURSE ${UNUSED})
+  "${CMAKE_INSTALL_PREFIX}/resources/qtwebengine_devtools_resources.pak"
+  # The shader compiler for Direct3D 12. The window is drawn with OpenGL, and ANGLE uses d3dcompiler_47.dll.
+  "${CMAKE_INSTALL_PREFIX}/dxcompiler.dll" "${CMAKE_INSTALL_PREFIX}/dxil.dll"
+  # For a debugger of QML, and the texts of Qt's own dialogs, which are never loaded
+  "${CMAKE_INSTALL_PREFIX}/qmltooling" "${CMAKE_INSTALL_PREFIX}/translations/qt_*.qm")
+# Descriptions of the QML modules for editors
+file(GLOB_RECURSE DESCRIPTIONS "${CMAKE_INSTALL_PREFIX}/qml/*.qmltypes")
+if(UNUSED OR DESCRIPTIONS)
+  file(REMOVE_RECURSE ${UNUSED} ${DESCRIPTIONS})
 endif()
 
 # on windows windeployqt doesnt install non qt libraries, let cmake do that
@@ -76,26 +82,16 @@ else()
   message(STATUS "Not using separate ANGLE deps")
 endif()
 
-# Bundle MSVC runtime DLLs (pre-extracted by setup-windows.bat)
+# The runtime of Visual C++ (pre-extracted by setup-windows.bat). Nothing here is linked to the rest of it:
+# concrt140, vccorlib140, vcamp140, vcomp140 and the two parts of msvcp140 for newer features.
 set(VCRUNTIME_DIR "@PROJECT_SOURCE_DIR@/deps/vcruntime")
-set(VCREDIST_EXE "@PROJECT_SOURCE_DIR@/deps/vc_redist.x64.exe")
-
-if(EXISTS "${VCRUNTIME_DIR}" AND EXISTS "${VCREDIST_EXE}")
-  # Copy runtime DLLs to redist subfolder
-  file(MAKE_DIRECTORY "${CMAKE_INSTALL_PREFIX}/redist")
-  file(GLOB RUNTIME_DLLS "${VCRUNTIME_DIR}/*.dll")
-  foreach(dll_path ${RUNTIME_DLLS})
-    get_filename_component(dll_name "${dll_path}" NAME)
-    file(INSTALL "${dll_path}" DESTINATION "${CMAKE_INSTALL_PREFIX}/redist")
-    message(STATUS "Bundled runtime: ${dll_name}")
-  endforeach()
-
-  # Copy VCRedist installer for bundling
-  file(INSTALL "${VCREDIST_EXE}" DESTINATION "${CMAKE_INSTALL_PREFIX}")
-  message(STATUS "Bundled VCRedist installer: vc_redist.x64.exe")
-else()
-  message(WARNING "VCRuntime DLLs not found. Run setup-windows.bat first.")
+file(GLOB RUNTIME_DLLS "${VCRUNTIME_DIR}/msvcp140.dll" "${VCRUNTIME_DIR}/msvcp140_1.dll" "${VCRUNTIME_DIR}/msvcp140_2.dll"
+  "${VCRUNTIME_DIR}/vcruntime140.dll" "${VCRUNTIME_DIR}/vcruntime140_1.dll")
+list(LENGTH RUNTIME_DLLS RUNTIME_COUNT)
+if(NOT RUNTIME_COUNT EQUAL 5)
+  message(FATAL_ERROR "The runtime of Visual C++ is missing in ${VCRUNTIME_DIR}. Without it, Proteus doesn't start on a new computer. Run setup-windows.bat first.")
 endif()
+file(INSTALL ${RUNTIME_DLLS} DESTINATION "${CMAKE_INSTALL_PREFIX}/redist")
 
 if(@DO_SIGN@)
   file(GLOB_RECURSE EXES ${CMAKE_INSTALL_PREFIX}/*.exe ${CMAKE_INSTALL_PREFIX}/*.dll)

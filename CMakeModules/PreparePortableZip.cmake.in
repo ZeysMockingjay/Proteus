@@ -25,7 +25,7 @@ foreach(f ${ALL_FILES})
 endforeach()
 
 # Copy runtime DLLs to root (for portable use)
-set(VCRUNTIME_DIR "${PROJECT_SOURCE_DIR}/deps/vcruntime")
+set(VCRUNTIME_DIR "${SOURCE_DIR}/redist")
 if(EXISTS "${VCRUNTIME_DIR}")
   file(GLOB RUNTIME_DLLS "${VCRUNTIME_DIR}/*.dll")
   foreach(dll ${RUNTIME_DLLS})

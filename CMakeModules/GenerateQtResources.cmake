@@ -7,6 +7,11 @@ file(GLOB_RECURSE _files "${RESOURCES_DIR}/*")
 list(SORT _files)
 foreach(_file ${_files})
   file(RELATIVE_PATH _rel "${RESOURCES_DIR}" "${_file}")
+  # Files of Jellyfin Desktop that nothing opens any more: sounds for a menu, films to test decoders with,
+  # the old start picture, and the description for software centers, which is installed separately
+  if(_rel MATCHES "^(sounds|testmedia|meta)/|^images/(splash\\.(png|svg)|icon\\.svg)$")
+    continue()
+  endif()
   get_filename_component(_prefix "/${_rel}" DIRECTORY)
   get_filename_component(_alias "${_rel}" NAME)
   string(APPEND qrc "<qresource prefix=\"${_prefix}\"><file alias=\"${_alias}\">${_file}</file></qresource>\n")

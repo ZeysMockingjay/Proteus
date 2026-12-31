@@ -29,6 +29,10 @@ rm -rf lib/qml/QtQuick/Pdf lib/qml/QtWebView lib/plugins/webview lib/plugins/ima
 rm -f lib/lib{re2,event,event_core,event_extra,event_openssl,event_pthreads,gssrpc,kadm5srv,kadm5srv_mit,kadm5clnt,kadm5clnt_mit,kdb5,krad,verto}{,-2.1}.so*
 rm -rf lib/krb5/plugins/kdb lib/krb5/plugins/preauth/test.so
 
+# For editors, and for looking into compiled Lua
+find lib/qml -name '*.qmltypes' -delete
+rm -rf share/luajit-2.1
+
 # The browser engine speaks 54 languages, 43 MB of them. Flatpak only loads the languages of each
 # computer, if they are in this folder. English stays, for everybody else.
 pushd translations/qtwebengine_locales > /dev/null
