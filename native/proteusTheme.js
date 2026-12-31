@@ -185,7 +185,7 @@ html:not([data-theme="light"]) #loginPage .btnForgotPassword.btnForgotPassword {
     box-shadow: none;
 }
 /* In front of the light */
-.proteusLogo ~ * {
+:where(.proteusCard) > :not(.proteusLogo) {
     position: relative;
     z-index: 1;
 }

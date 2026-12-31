@@ -475,6 +475,10 @@
     const firsts = '.button-submit, .MuiButton-containedPrimary, .MuiButtonGroup-contained .MuiButton-contained, .smart-search-btn.active, .proteusGo, .btnPlay, .btnStartNow, .proteusWelcome button[type=submit]';
     // Everything whose edge catches the light of the pointer
     const lit = `.raised, .fab, .btnPlay, .MuiButton-root:not(.MuiAppBar-root *), .smart-search-btn, .je-tie button:not(.je-tie-close, .je-tie-jump), .proteusSettings button, .proteusGo, .upNextContainer, .proteusWelcome button, #connect-form > button, ${icons}, ${skips}`;
+    // A rule for each of them. With one ":is(all of them)", the browser can't look it up by class and tries it on
+    // every element of the page. The "*" always fits, and the rest only keeps all of them equally strong.
+    const parts = list => list.split(/,(?![^(]*[)])/).map(one => one.trim());
+    const eachOf = (list, more = '') => parts(list).map(one => `${on} :where(${one}):is(*, ${list})${more}`).join(',\n');
     // A shade over a film. It starts and ends without an edge, and gets bluer where it gets weaker.
     const shade = (to, most) => `linear-gradient(${to}, ${Array.from({ length: 13 }, (_, i) => {
         const u = i / 12, blue = [5 + 9 * u, 8 + 15 * u, 12 + 24 * u].map(Math.round);
@@ -522,13 +526,13 @@ ${on} {
 /* The ring is a whole and smooth line, and the light is a soft mask on it. (A ring that is cut out of a
    filled shape has steps at its round corners.) All of it can always be seen a little, so that every
    button has a shape. */
-:where(${on} :is(${lit})) { position: relative; }
-${on} :is(${lit}) { --lens-rest: 0.62; }
-${on} :is(${icons}) { --lens-rest: 0; }
+${parts(lit).map(one => `:where(${on} ${one})`).join(', ')} { position: relative; }
+${eachOf(lit)} { --lens-rest: 0.62; }
+${eachOf(icons)} { --lens-rest: 0; }
 ${desk} .itemDetailPage .detailButton:not(.btnPlay) { --lens-rest: 0.5; }
-${on} :is(${firsts}) { --lens-rest: 0.9; --lens-even: 0.4; }
-${on} :is(${lit}):is(:hover, :focus-visible) { --lens-rest: 1; }
-${on} :is(${lit})::before,
+${eachOf(firsts)} { --lens-rest: 0.9; --lens-even: 0.4; }
+${eachOf(lit, ':is(:hover, :focus-visible)')} { --lens-rest: 1; }
+${eachOf(lit, '::before')},
 ${on} .cardBox.cardBox:not(.visualCardBox):hover > .cardScalable::before,
 ${on} .card.card:focus-within > .cardBox:not(.visualCardBox) > .cardScalable::before,
 ${on} [data-proteus-chosen][data-proteus-chosen] > .cardBox > .cardScalable::before {
@@ -617,7 +621,7 @@ ${on} .MuiAppBar-root .MuiAvatar-root:not(:has(img)) { background: none; box-sha
 /* Words and symbols of the bars. Under the pointer they get larger and thicker, and a soft light shines
    from behind them that follows the pointer. The line around the letters does not change their width, so
    nothing next to them moves. */
-${on} :is(${words}) {
+${eachOf(words)} {
     isolation: isolate;
     position: relative;
     border-radius: 99px !important;
@@ -629,7 +633,7 @@ ${on} :is(${words}) {
     -webkit-text-stroke: 0.42px transparent;
     transition: color 0.24s ease, scale 0.34s cubic-bezier(0.2, 0, 0, 1), -webkit-text-stroke-color 0.24s ease, text-shadow 0.3s ease !important;
 }
-${on} :is(${words})::after {
+${eachOf(words, '::after')} {
     content: "" !important;
     position: absolute;
     inset: -22px max(-52px, -46%);
@@ -642,14 +646,14 @@ ${on} :is(${words})::after {
     scale: 0.82;
     transition: opacity 0.32s ease, scale 0.42s cubic-bezier(0.2, 0, 0, 1);
 }
-${on} :is(${words})::before { display: none !important; }
-${on} :is(${words}):is(:hover, :focus-visible, [aria-expanded="true"], .is-active, [data-proteus-here]) { color: #fff !important; }
-${on} :is(${words}):is(:hover, :focus-visible) { scale: 1.09; -webkit-text-stroke-color: currentColor; text-shadow: 0 0 16px rgba(236, 243, 250, 0.5); }
-${on} :is(${words}):is(:hover, :focus-visible)::after { opacity: 1; scale: 1; }
-${on} :is(${words}):active { scale: 1.03; opacity: 1 !important; }
-${on} :is(${words}).Mui-disabled { opacity: 0.36; }
-${on} :is(${words}):is(.is-active, [data-proteus-here], [aria-expanded="true"]):not(:hover)::after { opacity: 0.5; }
-${on} :is(${words}) > .MuiTouchRipple-root { display: none; }
+${eachOf(words, '::before')} { display: none !important; }
+${eachOf(words, ':is(:hover, :focus-visible, [aria-expanded="true"], .is-active, [data-proteus-here])')} { color: #fff !important; }
+${eachOf(words, ':is(:hover, :focus-visible)')} { scale: 1.09; -webkit-text-stroke-color: currentColor; text-shadow: 0 0 16px rgba(236, 243, 250, 0.5); }
+${eachOf(words, ':is(:hover, :focus-visible)::after')} { opacity: 1; scale: 1; }
+${eachOf(words, ':active')} { scale: 1.03; opacity: 1 !important; }
+${eachOf(words, '.Mui-disabled')} { opacity: 0.36; }
+${eachOf(words, ':is(.is-active, [data-proteus-here], [aria-expanded="true"]):not(:hover)::after')} { opacity: 0.5; }
+${eachOf(words, ' > .MuiTouchRipple-root')} { display: none; }
 /* Symbols are laid over a surface as a mask, so their light is a shadow of that shape */
 ${on} .MuiAppBar-root :is(.MuiIconButton-root, .headerButton) { display: inline-flex; align-items: center; justify-content: center; align-self: center; box-sizing: border-box; width: 42px !important; min-width: 0; height: 42px !important; min-height: 0; margin: 0 1px !important; padding: 0 !important; line-height: 1; }
 ${on} .MuiAppBar-root :is(.MuiIconButton-root, .headerButton) :is(svg, .material-icons, .je-dice-icon) { width: 23px; height: 23px; margin: 0; font-size: 23px; transition: filter 0.3s ease; }
@@ -1060,7 +1064,7 @@ ${desk} .videoOsdBottom .sliderBubble.sliderBubble.sliderBubble.sliderBubble:not
 ${on} .upNextContainer.upNextContainer { border: 0; border-radius: 10px; background: radial-gradient(120% 140% at 80% 100%, rgba(22, 30, 40, 0.96), rgba(11, 15, 21, 0.9)); }
 ${on} .upNextContainer .upNextDialog-title { font-weight: 400; }
 ${on} .upNextContainer .btnStartNow.btnStartNow.btnStartNow.btnStartNow { background: var(--lens-first) !important; color: #fff !important; }
-${on} :is(${skips}) {
+${eachOf(skips)} {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1084,8 +1088,8 @@ ${on} :is(${skips}) {
     color: #f4f8fb !important;
     --lens-rest: 1;
 }
-${on} :is(${skips}) :is(.material-icons, svg) { width: 20px; height: 20px; margin: 0; font-size: 20px !important; line-height: 1; }
-${on} :is(${skips}):is(:hover, :focus-visible) { background: rgba(24, 32, 42, 0.9) !important; color: #fff !important; }
+${eachOf(skips, ' :is(.material-icons, svg)')} { width: 20px; height: 20px; margin: 0; font-size: 20px !important; line-height: 1; }
+${eachOf(skips, ':is(:hover, :focus-visible)')} { background: rgba(24, 32, 42, 0.9) !important; color: #fff !important; }
 
 /* The start, the greeting, and signing in */
 ${on} .proteusWelcome { background: var(--lens-grain), radial-gradient(60vmax 44vmax at 50% 46%, #121b25, #0b1016 56%, #070a0e); }
@@ -1162,7 +1166,7 @@ ${on} #jellyfin-enhanced-panel :is(input[type="text"], input[type="search"], inp
 ${on} #jellyfin-enhanced-panel textarea { border-radius: 14px !important; padding-block: 10px !important; }
 
 @media (prefers-reduced-motion: reduce) {
-    ${on} :is(${words}) { transition: none !important; scale: none !important; }
+    ${eachOf(words)} { transition: none !important; scale: none !important; }
     ${on} :is(.proteusStage, .proteusStage *) { animation: none !important; transition: none !important; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
