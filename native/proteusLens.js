@@ -162,6 +162,13 @@
     const isHome = () => /^#?[/]?(home)?([?]|$)/.test(location.hash) && !/[?&]tab=[1-9]/.test(location.hash);
     // The picture behind a list comes after its posters. To draw it takes up to a quarter of a second the first
     // time, and that was just when the list came in. The page stays dark for that moment, as it is without one.
+    // The title of a film first, and what is drawn behind it right after. Not longer than a moment, though.
+    const afterTitle = async () => {
+        const end = performance.now() + 500;
+        const isWritten = () => document.querySelector('.itemDetailPage:not(.hide) .itemName')?.textContent;
+        while (!isWritten() && performance.now() < end) await new Promise(requestAnimationFrame);
+        await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+    };
     const afterPosters = () => new Promise(r => setTimeout(() => requestIdleCallback(r, { timeout: 900 }), 350));
     const show = async (address, kind) => {
         if (kind === 'home' && !isHome()) return;   // (the next page is on its way)
@@ -183,6 +190,7 @@
             try {
                 const image = await load(address);
                 if (kind === 'page') await afterPosters();
+                if (kind === 'film' && !document.hidden) await afterTitle();
                 if (mine !== job) return;
                 draw(canvas, image, kind);
             } catch {
