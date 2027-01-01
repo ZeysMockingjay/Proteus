@@ -68,7 +68,7 @@ Every feature of the original, in silver and glass.
 
 Every film in Proteus plays through [proteus-libmpv](https://github.com/ZeysMockingjay/proteus-libmpv), its own tuned version of [mpv](https://mpv.io). Films start and jump much sooner, also from a server that is far away, and the graphics chip has less to do. When the processor has to decode a film, the graphics chip reads the pictures right where they were written, without a copy.
 
-<a href="https://github.com/ZeysMockingjay/proteus-libmpv"><img src="../proteus/page/libmpv.svg" alt="Compared with mpv 0.42: the first picture of a film appears after 53 instead of 169 milliseconds, and after 419 instead of 827 if the film is on a distant server. A jump takes 29 instead of 35 milliseconds, and 131 instead of 217 on a distant server. For each picture, the graphics chip works 6.2 instead of 10.2 milliseconds with a 1080p film, and 10.3 instead of 26.1 milliseconds with a 4K film." width="1000" /></a>
+<a href="https://github.com/ZeysMockingjay/proteus-libmpv"><img src="../proteus/page/libmpv.svg" alt="Compared with mpv 0.42: the first picture of a film appears after 51 instead of 155 milliseconds, and after 401 instead of 780 if the film is on a distant server. A jump takes 16 instead of 20 milliseconds, and 112 instead of 210 on a distant server. For each picture, the graphics chip works 6.1 instead of 6.7 milliseconds with a 1080p film, and 7.0 instead of 23.6 milliseconds with a 4K film." width="1000" /></a>
 
 <sub>The engine alone, compared with mpv 0.42 on the same laptop. [All numbers](https://github.com/ZeysMockingjay/proteus-libmpv/blob/proteus/proteus/benchmark/README.md)</sub>
 

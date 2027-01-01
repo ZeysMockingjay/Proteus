@@ -2,101 +2,101 @@
 <style>.c0{fill:#f6f7f8}.c1{fill:#656c76}.c2{fill:#4b515b}.c3{fill:#e6e8eb}.c4{fill:#b9bdc4}.c5{fill:#1f2328}@media(prefers-color-scheme:dark){.c0{fill:#15181d}.c1{fill:#9198a1}.c2{fill:#d5d9e0}.c3{fill:#23272e}.c4{fill:#4d535d}.c5{fill:#f0f2f5}}</style>
 <rect x="0.0" y="0" width="322.7" height="196" rx="8" class="c0"/>
 <text x="26.0" y="36" font-size="15" class="c1">From opening a film to a picture</text>
-<text x="26.0" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">3.2× faster</text>
+<text x="26.0" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">3.0× faster</text>
 <text x="26.0" y="116" font-size="15" class="c1">mpv 0.42</text>
-<text x="296.7" y="116" font-size="15" text-anchor="end" class="c1">169 ms</text>
+<text x="296.7" y="116" font-size="15" text-anchor="end" class="c1">155 ms</text>
 <rect x="26.0" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="26.0" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="26.0" y="154" font-size="15" font-weight="600" class="c5">Proteus libmpv</text>
-<text x="296.7" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">53 ms</text>
+<text x="296.7" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">51 ms</text>
 <rect x="26.0" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="26.0" y="164" width="84.9" height="4" rx="2" class="c2"/>
+<rect x="26.0" y="164" width="89.5" height="4" rx="2" class="c2"/>
 <rect x="338.7" y="0" width="322.7" height="196" rx="8" class="c0"/>
 <text x="364.7" y="36" font-size="15" class="c1">Jumping in a film</text>
-<text x="364.7" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">17 % faster</text>
+<text x="364.7" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">21 % faster</text>
 <text x="364.7" y="116" font-size="15" class="c1">mpv 0.42</text>
-<text x="635.3" y="116" font-size="15" text-anchor="end" class="c1">35 ms</text>
+<text x="635.3" y="116" font-size="15" text-anchor="end" class="c1">20 ms</text>
 <rect x="364.7" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="364.7" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="364.7" y="154" font-size="15" font-weight="600" class="c5">Proteus libmpv</text>
-<text x="635.3" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">29 ms</text>
+<text x="635.3" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">16 ms</text>
 <rect x="364.7" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="364.7" y="164" width="225.3" height="4" rx="2" class="c2"/>
+<rect x="364.7" y="164" width="213.5" height="4" rx="2" class="c2"/>
 <rect x="677.3" y="0" width="322.7" height="196" rx="8" class="c0"/>
 <text x="703.3" y="36" font-size="15" class="c1">Jumping, film on a distant server</text>
-<text x="703.3" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">1.7× faster</text>
+<text x="703.3" y="74" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">1.9× faster</text>
 <text x="703.3" y="116" font-size="15" class="c1">mpv 0.42</text>
-<text x="974.0" y="116" font-size="15" text-anchor="end" class="c1">217 ms</text>
+<text x="974.0" y="116" font-size="15" text-anchor="end" class="c1">210 ms</text>
 <rect x="703.3" y="126" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="703.3" y="126" width="270.7" height="4" rx="2" class="c4"/>
 <text x="703.3" y="154" font-size="15" font-weight="600" class="c5">Proteus libmpv</text>
-<text x="974.0" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">131 ms</text>
+<text x="974.0" y="154" font-size="15" font-weight="600" text-anchor="end" class="c5">112 ms</text>
 <rect x="703.3" y="164" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="703.3" y="164" width="163.2" height="4" rx="2" class="c2"/>
+<rect x="703.3" y="164" width="144.3" height="4" rx="2" class="c2"/>
 <rect x="0.0" y="212" width="322.7" height="196" rx="8" class="c0"/>
 <text x="26.0" y="248" font-size="15" class="c1">Graphics work, 1080p film</text>
-<text x="26.0" y="286" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">1.6× less</text>
+<text x="26.0" y="286" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">9 % less</text>
 <text x="26.0" y="328" font-size="15" class="c1">mpv 0.42</text>
-<text x="296.7" y="328" font-size="15" text-anchor="end" class="c1">10.2 ms</text>
+<text x="296.7" y="328" font-size="15" text-anchor="end" class="c1">6.7 ms</text>
 <rect x="26.0" y="338" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="26.0" y="338" width="270.7" height="4" rx="2" class="c4"/>
 <text x="26.0" y="366" font-size="15" font-weight="600" class="c5">Proteus libmpv</text>
-<text x="296.7" y="366" font-size="15" font-weight="600" text-anchor="end" class="c5">6.2 ms</text>
+<text x="296.7" y="366" font-size="15" font-weight="600" text-anchor="end" class="c5">6.1 ms</text>
 <rect x="26.0" y="376" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="26.0" y="376" width="164.0" height="4" rx="2" class="c2"/>
+<rect x="26.0" y="376" width="245.7" height="4" rx="2" class="c2"/>
 <rect x="338.7" y="212" width="322.7" height="196" rx="8" class="c0"/>
 <text x="364.7" y="248" font-size="15" class="c1">Graphics work, 4K film</text>
-<text x="364.7" y="286" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">2.5× less</text>
+<text x="364.7" y="286" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">3.4× less</text>
 <text x="364.7" y="328" font-size="15" class="c1">mpv 0.42</text>
-<text x="635.3" y="328" font-size="15" text-anchor="end" class="c1">26.1 ms</text>
+<text x="635.3" y="328" font-size="15" text-anchor="end" class="c1">23.6 ms</text>
 <rect x="364.7" y="338" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="364.7" y="338" width="270.7" height="4" rx="2" class="c4"/>
 <text x="364.7" y="366" font-size="15" font-weight="600" class="c5">Proteus libmpv</text>
-<text x="635.3" y="366" font-size="15" font-weight="600" text-anchor="end" class="c5">10.3 ms</text>
+<text x="635.3" y="366" font-size="15" font-weight="600" text-anchor="end" class="c5">7.0 ms</text>
 <rect x="364.7" y="376" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="364.7" y="376" width="107.3" height="4" rx="2" class="c2"/>
+<rect x="364.7" y="376" width="80.3" height="4" rx="2" class="c2"/>
 <rect x="677.3" y="212" width="322.7" height="196" rx="8" class="c0"/>
 <text x="703.3" y="248" font-size="15" class="c1">First picture from a distant server</text>
-<text x="703.3" y="286" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">2.0× faster</text>
+<text x="703.3" y="286" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">1.9× faster</text>
 <text x="703.3" y="328" font-size="15" class="c1">mpv 0.42</text>
-<text x="974.0" y="328" font-size="15" text-anchor="end" class="c1">827 ms</text>
+<text x="974.0" y="328" font-size="15" text-anchor="end" class="c1">780 ms</text>
 <rect x="703.3" y="338" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="703.3" y="338" width="270.7" height="4" rx="2" class="c4"/>
 <text x="703.3" y="366" font-size="15" font-weight="600" class="c5">Proteus libmpv</text>
-<text x="974.0" y="366" font-size="15" font-weight="600" text-anchor="end" class="c5">419 ms</text>
+<text x="974.0" y="366" font-size="15" font-weight="600" text-anchor="end" class="c5">401 ms</text>
 <rect x="703.3" y="376" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="703.3" y="376" width="137.2" height="4" rx="2" class="c2"/>
+<rect x="703.3" y="376" width="139.2" height="4" rx="2" class="c2"/>
 <rect x="0.0" y="424" width="322.7" height="196" rx="8" class="c0"/>
 <text x="26.0" y="460" font-size="15" class="c1">Playing HEVC with 10 bit</text>
-<text x="26.0" y="498" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">17 % less</text>
+<text x="26.0" y="498" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">16 % less</text>
 <text x="26.0" y="540" font-size="15" class="c1">mpv 0.42</text>
-<text x="296.7" y="540" font-size="15" text-anchor="end" class="c1">76 % CPU</text>
+<text x="296.7" y="540" font-size="15" text-anchor="end" class="c1">67 % CPU</text>
 <rect x="26.0" y="550" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="26.0" y="550" width="270.7" height="4" rx="2" class="c4"/>
 <text x="26.0" y="578" font-size="15" font-weight="600" class="c5">Proteus libmpv</text>
-<text x="296.7" y="578" font-size="15" font-weight="600" text-anchor="end" class="c5">64 % CPU</text>
+<text x="296.7" y="578" font-size="15" font-weight="600" text-anchor="end" class="c5">57 % CPU</text>
 <rect x="26.0" y="588" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="26.0" y="588" width="225.7" height="4" rx="2" class="c2"/>
+<rect x="26.0" y="588" width="228.7" height="4" rx="2" class="c2"/>
 <rect x="338.7" y="424" width="322.7" height="196" rx="8" class="c0"/>
 <text x="364.7" y="460" font-size="15" class="c1">Drawing each picture of it</text>
-<text x="364.7" y="498" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">2.7× less</text>
+<text x="364.7" y="498" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">2.6× less</text>
 <text x="364.7" y="540" font-size="15" class="c1">mpv 0.42</text>
-<text x="635.3" y="540" font-size="15" text-anchor="end" class="c1">2.5 ms</text>
+<text x="635.3" y="540" font-size="15" text-anchor="end" class="c1">2.4 ms</text>
 <rect x="364.7" y="550" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="364.7" y="550" width="270.7" height="4" rx="2" class="c4"/>
 <text x="364.7" y="578" font-size="15" font-weight="600" class="c5">Proteus libmpv</text>
 <text x="635.3" y="578" font-size="15" font-weight="600" text-anchor="end" class="c5">0.9 ms</text>
 <rect x="364.7" y="588" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="364.7" y="588" width="98.6" height="4" rx="2" class="c2"/>
+<rect x="364.7" y="588" width="105.8" height="4" rx="2" class="c2"/>
 <rect x="677.3" y="424" width="322.7" height="196" rx="8" class="c0"/>
 <text x="703.3" y="460" font-size="15" class="c1">Graphics work, 1080p HDR film</text>
-<text x="703.3" y="498" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">2.2× less</text>
+<text x="703.3" y="498" font-size="32" font-weight="500" letter-spacing="-0.6" class="c2">2.9× less</text>
 <text x="703.3" y="540" font-size="15" class="c1">mpv 0.42</text>
-<text x="974.0" y="540" font-size="15" text-anchor="end" class="c1">25.7 ms</text>
+<text x="974.0" y="540" font-size="15" text-anchor="end" class="c1">25.4 ms</text>
 <rect x="703.3" y="550" width="270.7" height="4" rx="2" class="c3"/>
 <rect x="703.3" y="550" width="270.7" height="4" rx="2" class="c4"/>
 <text x="703.3" y="578" font-size="15" font-weight="600" class="c5">Proteus libmpv</text>
-<text x="974.0" y="578" font-size="15" font-weight="600" text-anchor="end" class="c5">11.8 ms</text>
+<text x="974.0" y="578" font-size="15" font-weight="600" text-anchor="end" class="c5">8.7 ms</text>
 <rect x="703.3" y="588" width="270.7" height="4" rx="2" class="c3"/>
-<rect x="703.3" y="588" width="123.7" height="4" rx="2" class="c2"/>
+<rect x="703.3" y="588" width="92.5" height="4" rx="2" class="c2"/>
 </svg>
