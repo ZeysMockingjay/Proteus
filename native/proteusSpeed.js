@@ -518,6 +518,7 @@
     const isSilver = () => window.jmpInfo.settings.main.glassLook !== false;
     const tint = rule => {
         if (!/0, 164, 220|#00a4dc/i.test(rule.cssText)) return;
+        touched = true;
         const wide = ['background', 'border', 'border-color', 'box-shadow', 'outline'].filter(name => rule.style.getPropertyValue(name));
         for (const name of new Set([...rule.style, ...wide])) {
             const old = rule.style.getPropertyValue(name), how = rule.style.getPropertyPriority(name);
@@ -534,6 +535,40 @@
         if (section === 'main') for (const { rule, name, old, silver, how } of tinted) rule.style.setProperty(name, isSilver() ? silver : old, how);
     });
 
+    // The large files of the web app and of the add-ons have thousands of rules, and only a few of them change.
+    // Which ones is the same at every start, as long as the file is: their names have a version in them. So they
+    // are written down, and the next start goes straight to them.
+    const NOTES = 'proteusRules';
+    let notes = null, isNoting = 0;
+    const noteOf = (sheet, count) => {
+        if (!sheet.href || count < 300 || !/[.?&=/-][0-9a-f.]{8,}/i.test(sheet.href.split('/').pop())) return null;
+        try { notes ??= JSON.parse(localStorage.getItem(NOTES)) ?? {}; } catch { notes = {}; }
+        if (notes.for !== window.jmpInfo.proteusVersion) notes = { for: window.jmpInfo.proteusVersion, files: {} };
+        const key = `${sheet.href.replace(/^https?:[/][/][^/]+/, '')} ${count}`;
+        return { known: notes.files[key], keep: list => {
+            const names = Object.keys(notes.files);
+            if (names.length > 30) delete notes.files[names[0]];
+            notes.files[key] = list;
+            clearTimeout(isNoting);
+            isNoting = setTimeout(() => requestIdleCallback(() => { try { localStorage.setItem(NOTES, JSON.stringify(notes)); } catch { /* full */ } }), 3000);
+        } };
+    };
+    const readSheet = (sheet, rules) => {
+        const note = noteOf(sheet, rules.length);
+        if (note?.known) {
+            for (const i of note.known) readRules([rules[i]]);
+            return;
+        }
+        const list = [];
+        for (let i = 0; i < rules.length; i++) {
+            touched = false;
+            readRules([rules[i]]);
+            if (touched) list.push(i);
+        }
+        note?.keep(list);
+    };
+    let touched = false;        // whether a rule was one of those
+
     const readRules = rules => {
         for (const rule of rules) {
             if (rule.style) tint(rule);
@@ -542,8 +577,12 @@
                 let text = old.includes(':has(') && rewrite(old) || old;
                 if (/:(nth|first|last|only)-|[+~]/.test(text)) text = markPlaces(text);
                 if (LIST.test(text)) text = spread(text);
-                if (text !== old) rule.selectorText = text;
-                if (rule.selectorText.includes('.mouseIdle')) {
+                if (text !== old) {
+                    touched = true;
+                    rule.selectorText = text;
+                }
+                if (old.includes('.mouseIdle')) {
+                    touched = true;
                     // The window hides the pointer itself, see nativeshell.js. As a style, it is handed down to
                     // everything: the whole page was worked out again each time the pointer moved or came to rest.
                     if (rule.style?.length === 1 && rule.style.cursor === 'none') rule.selectorText = 'proteus-none';
@@ -635,7 +674,7 @@
             imports.push(rule);
         }
         if (imports.length) readImports(sheet, imports).catch(() => {});
-        if (text === null || SLOW.test(text) || text.includes('.mouseIdle') || /00a4dc|0,\s*164,\s*220/i.test(text)) readRules(rules);
+        if (text === null || SLOW.test(text) || text.includes('.mouseIdle') || /00a4dc|0,\s*164,\s*220/i.test(text)) readSheet(sheet, rules);
     };
     const readAll = () => {
         for (const sheet of document.styleSheets) {
@@ -682,6 +721,131 @@
         });
     }).observe(document, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'id', 'style', 'hidden'] });
     document.addEventListener('load', e => { if (e.target.nodeName === 'LINK') readAll(); }, true);
+
+    // ---- Rows that can be scrolled ----
+
+    // The page of a film has up to thirteen of them. Each one measures itself as soon as it is in the page, and again
+    // for its two buttons, and changes them right after. So the browser worked out the whole page more than
+    // twenty times, which took a third of a second on a computer that saves power. The first measuring isn't needed:
+    // a row does it again once it has its size. For the buttons, all rows are measured first and then all are changed.
+    const rows = new Set();
+    const pixels = (element, ...names) => {
+        const style = getComputedStyle(element);
+        return names.reduce((sum, name) => sum + (parseInt(style[name], 10) || 0), 0);
+    };
+    const SIDES = ['paddingLeft', 'paddingRight'];
+    const updateRows = () => {
+        const all = [...rows].map(buttons => {
+            const { scroller, scrollButtonsLeft: left, scrollButtonsRight: right } = buttons;
+            const slider = left && right && scroller?.isConnected && scroller.getScrollSlider?.();
+            const size = slider ? scroller.getScrollSize() : 0;
+            if (!size) return null;             // (it tells once it has one)
+            const at = scroller.getScrollPosition() * (getComputedStyle(scroller).direction === 'rtl' ? -1 : 1);
+            return { left, right, at, size, wide: scroller.offsetWidth - pixels(scroller, ...SIDES) - pixels(slider, ...SIDES) };
+        });
+        rows.clear();
+        for (const row of all) {
+            if (!row) continue;
+            const { left, right, at, size, wide } = row;
+            for (const button of [left, right]) button.classList.toggle('hide', size <= wide + 20);
+            left.disabled = !(at > 0);
+            right.disabled = at + wide >= size;
+        }
+    };
+    const MEASURES = ['clientWidth', 'offsetWidth', 'scrollWidth'];
+    const wraps = {
+        'emby-scroller': attached => function () {
+            const slider = this.querySelector('.scrollSlider');
+            if (!slider || this.getAttribute('data-horizontal') === 'false') return attached.call(this);
+            for (const name of MEASURES) Object.defineProperty(slider, name, { configurable: true, value: 0 });
+            try { return attached.call(this); } finally { for (const name of MEASURES) delete slider[name]; }
+        },
+        'emby-scrollbuttons': attached => function () {
+            const row = this.nextSibling, listen = row?.addScrollEventListener;
+            if (!listen || !row.getScrollSlider) return attached.call(this);
+            const update = () => {
+                rows.add(this);
+                window.proteusCalm('rows', updateRows);
+            };
+            const ask = window.requestAnimationFrame;
+            row.addScrollEventListener = (_, options) => listen.call(row, update, options);
+            window.requestAnimationFrame = () => 0;     // the first measuring
+            try { attached.call(this); } finally {
+                window.requestAnimationFrame = ask;
+                delete row.addScrollEventListener;
+            }
+            this.scrollHandler = update;
+            update();
+        }
+    };
+    // The web app brings its own way to make such elements, right before it uses it
+    const wrapRows = () => {
+        const register = document.registerElement;
+        if (!register || register.isProteus) return;
+        document.registerElement = function (name, options) {
+            const prototype = options?.prototype, wrap = wraps[name];
+            if (wrap && typeof prototype?.attachedCallback === 'function') prototype.attachedCallback = wrap(prototype.attachedCallback);
+            return register.apply(this, arguments);
+        };
+        document.registerElement.isProteus = true;
+    };
+    document.addEventListener('load', e => { if (e.target.nodeName === 'SCRIPT') wrapRows(); }, true);
+
+    // ---- Measuring in the middle of a picture ----
+
+    // "Jellyfin Enhanced" measures the buttons at the top before each picture of the window in which something
+    // happened there, so also in the first one of every new page. That page was worked out twice then, for up to
+    // 0.14 s. Right after the picture, the same answer costs next to nothing.
+    const draws = window.requestAnimationFrame, patient = new WeakMap();
+    const canWait = work => {
+        if (work?.name !== 'update') return false;
+        if (!patient.has(work)) patient.set(work, Function.prototype.toString.call(work).includes('attachTray('));
+        return patient.get(work);
+    };
+    window.requestAnimationFrame = function (work) {
+        if (!canWait(work)) return draws.call(window, work);
+        window.proteusCalm('tray', () => work(performance.now()));
+        return draws.call(window, () => {});
+    };
+
+    // ---- The button that has the focus on a new page ----
+
+    // Before a page is announced, the web app looks for its first button that can be seen, or for the one that had
+    // the focus when the page was left. To answer that, the browser works out the whole page, which is half empty
+    // at that moment and changes right after: up to 0.28 s on a computer that saves power. So it finds a mark
+    // that says "not needed", and the button gets the focus once the page has been drawn.
+    const FOCUS = [...['input:not([type="range"]):not([type="file"])', 'textarea', 'select', 'button', 'a'].map(name => `${name}:not([tabindex="-1"]):not(:disabled)`), '.focusable'].join();
+    let focusOf = null;
+    const unmark = () => {
+        const { mark, page, had } = focusOf ?? {};
+        if (mark) {
+            mark.removeAttribute('autofocus');
+            delete mark.focus;
+        }
+        if (page && !page.activeElement) page.activeElement = had;
+        focusOf = null;
+    };
+    document.addEventListener('viewbeforeshow', e => {
+        unmark();
+        const page = e.target, mark = page.firstElementChild;
+        if (!mark || !document.documentElement.classList.contains('layout-desktop') || page.querySelector('[autofocus]')) return;
+        focusOf = { page, mark, had: page.activeElement };
+        page.activeElement = null;
+        mark.setAttribute('autofocus', '');
+        mark.focus = () => {};
+    });
+    document.addEventListener('viewshow', e => {
+        const { page, had } = focusOf ?? {};
+        unmark();
+        if (!page || e.target !== page) return;
+        window.proteusCalm('focus', () => {
+            const now = document.activeElement;
+            if (!page.isConnected || page.classList.contains('hide') || now && now !== document.body && now.isConnected && now.offsetParent) return;
+            const isFree = element => element.offsetParent && !element.disabled && element.getAttribute('tabindex') !== '-1';
+            const next = had?.isConnected && page.contains(had) && isFree(had) ? had : [...page.querySelectorAll(FOCUS)].find(element => !element.classList.contains('noautofocus') && isFree(element));
+            next?.focus({ preventScroll: true });
+        });
+    }, true);
 
     // ---- Drawing ----
 

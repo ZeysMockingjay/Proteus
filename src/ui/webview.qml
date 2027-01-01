@@ -63,10 +63,18 @@ Window
     }
   }
 
-  // No page yet
+  // The server has answered. The page needs a few seconds until it can report by itself, on a slow
+  // computer even more. That must not look like a server that doesn't answer.
+  function pageIsHere() {
+    answerTimer.stop()
+    if (quickStart)
+      clientTimer.start()
+  }
+
+  // No page yet. Until the browser asks for it at all, a computer that saves power needs two seconds.
   Timer {
     id: answerTimer
-    interval: 3000
+    interval: 6000
     running: mainWindow.quickStart
     onTriggered: mainWindow.useStartPage("no answer")
   }
@@ -121,6 +129,14 @@ Window
       else
         mainWindow.useStartPage("this is no Jellyfin server")
     }
+  }
+
+  // The player is read from the disk once there is something to see. Before that, it only takes the processor
+  // away from the page. A film that is started sooner asks for it itself.
+  Timer {
+    interval: 1200
+    running: splash.done
+    onTriggered: components.player.loadLibrary()
   }
 
   // The logo from the first picture on, until the first page is there. It takes no input. Below it
@@ -914,13 +930,10 @@ Window
       if (loadingInfo.status == WebEngineView.LoadStartedStatus)
       {
         console.log("WebEngineLoadRequest starting: " + loadingInfo.url);
-        if (/^http/.test(loadingInfo.url))
-          components.player.loadLibrary()
       }
       else if (loadingInfo.status == WebEngineView.LoadSucceededStatus)
       {
         console.log("WebEngineLoadRequest success: " + loadingInfo.url);
-        components.player.loadLibrary()
         Qt.callLater(reapplyTransparentBackground);
       }
       else if (loadingInfo.status == WebEngineView.LoadFailedStatus)
@@ -984,6 +997,12 @@ Window
       if (message === "proteus:shown")
       {
         components.system.reportPage("shown")
+        return
+      }
+      // From proteusWay.js, before anything else of the page
+      if (message === "proteus:page")
+      {
+        mainWindow.pageIsHere()
         return
       }
       components.system.jsLog(level, sourceID + ":" + lineNumber + " " + message);

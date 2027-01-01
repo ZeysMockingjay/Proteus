@@ -42,7 +42,7 @@
         film: { wide: 0.8, side: [0.02, 0.56], foot: [1, 0.46], head: [-0.2, 0.12], dim: 0.06, up: 0.25 },
         page: { wide: 1, foot: [0.95, 0.1], dim: 0.85, up: 0.3 }
     };
-    const MAP = [384, 216];
+    const MAP = [256, 144];
     const canvasOf = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
     const each = (fade, put) => {
         table ??= Array.from({ length: FINE + 1 }, (_, i) => [0, 1, 2].map(k => smooth(i / FINE, k)));
@@ -59,36 +59,61 @@
         pen.putImageData(picture, 0, 0);
         return canvas;
     };
-    const maps = {};
-    const mapsOf = kind => maps[kind] ??= (fade => ({
+    const MAPS = {
         // What is left of each colour, and what the dark adds
-        light: each(fade, (d, n, r, g, b) => { d[n] = r * 255 + 0.5; d[n + 1] = g * 255 + 0.5; d[n + 2] = b * 255 + 0.5; d[n + 3] = 255; }),
-        dark: each(fade, (d, n, r, g, b) => { d[n] = DEEP[0] * (1 - r) + 0.5; d[n + 1] = DEEP[1] * (1 - g) + 0.5; d[n + 2] = DEEP[2] * (1 - b) + 0.5; d[n + 3] = 255; }),
+        light: fade => each(fade, (d, n, r, g, b) => { d[n] = r * 255 + 0.5; d[n + 1] = g * 255 + 0.5; d[n + 2] = b * 255 + 0.5; d[n + 3] = 255; }),
+        dark: fade => each(fade, (d, n, r, g, b) => { d[n] = DEEP[0] * (1 - r) + 0.5; d[n + 1] = DEEP[1] * (1 - g) + 0.5; d[n + 2] = DEEP[2] * (1 - b) + 0.5; d[n + 3] = 255; }),
         // How soft the picture is
-        soft: [[0.04, 0.45], [0.2, 0.85]].map(([a, b]) => each({ side: fade.side }, (d, n, r) => { d[n + 3] = 255 * step(a, b, 1 - r); }))
-    }))(FADES[kind]);
+        soft: fade => each({ side: fade.side }, (d, n, r) => { d[n + 3] = 255 * step(0.04, 0.45, 1 - r); }),
+        softer: fade => each({ side: fade.side }, (d, n, r) => { d[n + 3] = 255 * step(0.2, 0.85, 1 - r); })
+    };
+    const maps = new Map();
+    const mapOf = (kind, name) => {
+        const key = `${kind} ${name}`;
+        if (!maps.has(key)) maps.set(key, MAPS[name](FADES[kind]));
+        return maps.get(key);
+    };
+    // Those for a film are made while nobody does anything, and not when the first film is opened
+    const makeMaps = () => {
+        const next = Object.keys(MAPS).find(name => !maps.has(`film ${name}`));
+        if (next) requestIdleCallback(() => { mapOf('film', next); makeMaps(); });
+    };
 
     // Fine grain. It also hides the steps that such dark colours would have.
-    let grain = null;
-    const drawGrain = (most = 6) => {
-        if (grain && most === 6) return grain;
-        const grained = canvasOf(256, 256);
-        if (most === 6) grain = grained;
-        const pen = grained.getContext('2d'), picture = pen.createImageData(256, 256), d = picture.data;
-        for (let i = 0; i < d.length; i += 4) {
+    const noise = most => {
+        const picture = new ImageData(256, 256), d = new Uint32Array(picture.data.buffer), some = new Uint32Array(8192);
+        for (let i = 0; i < some.length; i++) {
             const v = Math.random() + Math.random() - 1;
-            d[i] = d[i + 1] = d[i + 2] = v > 0 ? 255 : 0;
-            d[i + 3] = Math.abs(v) * most;
+            some[i] = Math.abs(v) * most << 24 | (v > 0 ? 0xffffff : 0);
         }
-        pen.putImageData(picture, 0, 0);
-        return grained;
+        // Each line starts somewhere else in them. Nobody sees that, and it takes an eighth of the time.
+        for (let i = 0; i < d.length; i += 256) {
+            const from = Math.floor(Math.random() * (some.length - 256));
+            d.set(some.subarray(from, from + 256), i);
+        }
+        return picture;
+    };
+    let fine = null, grain = null;
+    const drawGrain = () => {
+        if (grain) return grain;
+        grain = canvasOf(256, 256);
+        grain.getContext('2d').putImageData(fine ??= noise(6), 0, 0);
+        return grain;
     };
 
     // A short address for a picture that styles use. As a "data:" address it would be 116,000 letters long, and the
-    // browser reads all of them again whenever the light on a button moves.
-    const linkTo = canvas => {
-        const letters = atob(canvas.toDataURL().split(',')[1]);
-        return URL.createObjectURL(new Blob([Uint8Array.from(letters, c => c.charCodeAt(0))], { type: 'image/png' }));
+    // browser reads all of them again whenever the light on a button moves. The file is a plain BMP, straight from
+    // the numbers: to pack it, or to read it back from a canvas, took a fifth of a second of each start on a
+    // computer that saves power.
+    const linkTo = ({ width, height, data }) => {
+        const head = new DataView(new ArrayBuffer(122));
+        const put = (at, ...values) => values.forEach((v, i) => head.setUint32(at + i * 4, v, true));
+        head.setUint16(0, 0x4d42, true);                        // "BM"
+        put(2, 122 + data.length, 0, 122, 108, width, -height);  // (a negative height: from the top down)
+        head.setUint16(26, 1, true);
+        head.setUint16(28, 32, true);
+        put(30, 3, data.length, 0, 0, 0, 0, 0xff, 0xff00, 0xff0000, 0xff000000, 0x73524742);    // where each colour is
+        return URL.createObjectURL(new Blob([head, data], { type: 'image/bmp' }));
     };
 
     // Draws the picture of a film with its soft edges
@@ -100,7 +125,6 @@
         pen.fillRect(0, 0, w, h);
         pen.imageSmoothingQuality = 'high';
         pen.drawImage(image, (image.naturalWidth - iw) / 2, (image.naturalHeight - ih) * fade.up, iw, ih, left, 0, wide, high);
-        const { light, dark, soft } = mapsOf(kind);
         const over = (picture, how) => {
             pen.globalCompositeOperation = how;
             pen.drawImage(picture, left, 0, wide, high);
@@ -117,13 +141,13 @@
             }
             const to = from.getContext('2d');
             to.globalCompositeOperation = 'destination-in';
-            to.drawImage(soft[i], 0, 0, from.width, from.height);
+            to.drawImage(mapOf(kind, i ? 'softer' : 'soft'), 0, 0, from.width, from.height);
             over(from, 'source-over');
         }
         pen.fillStyle = `rgba(${DEEP},${fade.dim})`;
         pen.fillRect(left, 0, wide, high);
-        over(light, 'multiply');
-        over(dark, 'lighter');
+        over(mapOf(kind, 'light'), 'multiply');
+        over(mapOf(kind, 'dark'), 'lighter');
         pen.fillStyle = pen.createPattern(drawGrain(), 'repeat');
         pen.fillRect(0, 0, w, h);
     };
@@ -144,22 +168,30 @@
         return found;
     };
     const stage = make('div', 'proteusStage');
-    let shown = '', job = 0, home = null;       // home: the last picture of the home page, for coming back
+    let shown = '', job = 0;
+    const lasts = {};           // the last picture of each kind, for coming back
+    // (measured when it costs nothing, and not in the middle of a change to another page)
+    let room = null;
+    const measure = () => { room = [document.documentElement.clientWidth, document.documentElement.clientHeight, innerWidth, innerHeight]; };
     const sizeOf = () => {
-        const { clientWidth: w, clientHeight: h } = document.documentElement, k = Math.min(devicePixelRatio || 1, 1920 / w);
+        if (room?.[2] !== innerWidth || room[3] !== innerHeight) measure();
+        const [w, h] = room, k = Math.min(devicePixelRatio || 1, 1920 / w);
         return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
     };
     const fits = canvas => canvas.width === sizeOf()[0] && canvas.height === sizeOf()[1];
     const paint = async (canvas, key) => {
         const [kind, address] = [key.slice(0, key.indexOf('|')), key.slice(key.indexOf('|') + 1)];
-        if (home?.dataset.lens !== key || !fits(home)) {
-            const image = await load(address), fresh = canvasOf(...sizeOf());
-            fresh.dataset.lens = key;
-            draw(fresh, image, kind);
-            home = fresh;
+        let last = lasts[kind];
+        if (last?.dataset.lens !== key || !fits(last)) {
+            // (a library has another picture each time, so drawing it would be for nothing)
+            if (kind !== 'home') return;
+            const image = await load(address);
+            last = lasts.home = canvasOf(...sizeOf());
+            last.dataset.lens = key;
+            draw(last, image, kind);
         }
-        [canvas.width, canvas.height] = [home.width, home.height];
-        canvas.getContext('2d', { alpha: false }).drawImage(home, 0, 0);
+        [canvas.width, canvas.height] = [last.width, last.height];
+        canvas.getContext('2d', { alpha: false }).drawImage(last, 0, 0);
     };
     const place = () => {
         if (!stage.isConnected && document.body) document.body.prepend(stage);
@@ -173,7 +205,7 @@
     // The title of a film first, and what is drawn behind it right after. Not longer than a moment, though.
     const afterTitle = async () => {
         const end = performance.now() + 500;
-        const isWritten = () => document.querySelector('.itemDetailPage:not(.hide) .itemName')?.textContent;
+        const isWritten = () => document.querySelector('.proteusQuick, .itemDetailPage:not(.hide) .itemName')?.textContent;
         while (!isWritten() && performance.now() < end) await new Promise(requestAnimationFrame);
         await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
     };
@@ -191,8 +223,8 @@
             setTimeout(() => { if (mine === job) clear(); }, 420);
             return;
         }
-        let canvas = home;
-        if (home?.dataset.lens !== key || !fits(home)) {
+        let canvas = lasts[kind];
+        if (canvas?.dataset.lens !== key || !fits(canvas)) {
             canvas = canvasOf(...sizeOf());
             canvas.dataset.lens = key;
             try {
@@ -207,7 +239,7 @@
             }
             if (mine !== job) return;
         }
-        if (kind === 'home') home = canvas;
+        lasts[kind] = canvas;
         canvas.classList.remove('leaves');
         // Two films must not be seen through each other. Only the home page changes from one to the next.
         const isNext = kind === 'home' && stage.dataset.kind === 'home';
@@ -223,7 +255,7 @@
     // to another page. The class nearly always tells it, so this is only done if there is more than one.
     const pageOf = () => {
         const all = [...document.querySelectorAll('.page:not(.hide)')].filter(p => !p.parentElement?.closest('.hide'));
-        return all.length > 1 ? all.find(p => p.getClientRects().length) : all[0]?.checkVisibility() ? all[0] : undefined;
+        return all.length > 1 ? all.find(p => p.getClientRects().length) : all[0];
     };
     const addressOf = element => /url\("?([^")]+)/.exec(element?.style.backgroundImage ?? '')?.[1] ?? '';
     // The web app passes the picture of a film on once it has loaded, and most of that time the
@@ -240,7 +272,7 @@
     const unknown = new Set();      // that the server doesn't tell about
     const prepare = async id => {
         if (known.has(id)) return known.get(id) && load(known.get(id));
-        const item = await ApiClient.getItem(ApiClient.getCurrentUserId(), id);
+        const item = await (window.proteusItem?.(id) ?? ApiClient.getItem(ApiClient.getCurrentUserId(), id));
         known.set(id, pictureOf(item));
         if (known.size > 200) known.delete(known.keys().next().value);
         return known.get(id) && load(known.get(id));
@@ -277,7 +309,8 @@
     };
     window.addEventListener('proteusway', e => {
         if (!e.detail.isNew || !isOn() || !isDesk()) return;
-        leave();
+        // (the seasons and episodes of a series have the same picture, which can stay)
+        if (!known.get(idOfPage()) || shown !== `film|${known.get(idOfPage())}`) leave();
         isThere = false;
         clearTimeout(late);
         late = setTimeout(arrive, 1500);
@@ -303,9 +336,8 @@
         measure();
     };
     // What the web app would show behind the page
-    const follow = () => {
+    const follow = (page = pageOf()) => {
         if (!isOn()) return;
-        const page = pageOf();
         if (!page || page.id === 'videoOsdPage' || isBetween) return;
         if (page.matches('.homePage') && page.querySelector('.proteusHero')) return;
         const own = page.matches('.itemDetailPage');
@@ -460,9 +492,10 @@
             if (!hero.rail && time > 9000) dropHero();
             if (time > 20000 || !hero) clearInterval(looking);
         };
-        search();
-        looking = setInterval(search, 220);
+        window.proteusCalm('home', search);
+        looking = setInterval(() => window.proteusCalm('home', search), 220);
     };
+    document.addEventListener('viewshow', () => setTimeout(() => { if (isOn() && isDesk()) makeMaps(); }, 5000), { once: true });
     // For the quick copy of the home page, see proteusHome.js
     window.proteusStage = {
         paint,
@@ -470,7 +503,7 @@
         // Whether the stage of the real page is complete
         isReady: () => {
             if (!hero) return true;
-            search?.();
+            window.proteusCalm('home', () => search?.());
             return !hero || hero.box.hidden || !!(hero.rail && hero.box.classList.contains('told'));
         }
     };
@@ -521,7 +554,7 @@
    and thinner to both sides, a quieter one on its lower edge, and a trace of grained glow above that one.
    They follow the pointer, see "The light" below. Round buttons have the same two lights as arcs. */
 ${on} {
-    --lens-grain: url("${linkTo(drawGrain())}");
+    --lens-grain: url("${linkTo(fine ??= noise(6))}");
     --proteus-ink: #eef3f8;
     --proteus-soft: rgba(196, 211, 226, 0.68);
     --proteus-glass: rgba(178, 204, 232, 0.045);
@@ -549,7 +582,7 @@ ${on} {
     --lens-light: none;
     --lens-first: none;
     --lens-over: none;
-    --lens-noise: url("${linkTo(drawGrain(20))}");
+    --lens-noise: url("${linkTo(noise(20))}");
     --lens-gleam: none;
     --lens-hair: rgba(224, 232, 240, 0.09);
     --lens-pane: rgba(178, 204, 232, 0.034);
@@ -713,7 +746,7 @@ ${desk} .MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root > .MuiStack-root > a:
 
 ${desk} .MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root > .MuiStack-root > a:not(:first-of-type) { padding-inline: 11px; }
 /* The quick copy of the home page brings its own bar */
-${on}:has(> .proteusHome > .bar) .MuiAppBar-root { opacity: 0; }
+${on}[data-proteus-copy-bar] .MuiAppBar-root { opacity: 0; }
 /* Home and Discover are words of the same kind */
 ${desk} .kefin-home-category-item .kefin-home-category-btn-label.kefin-home-category-btn-label { box-shadow: none !important; padding: 6px 2px !important; background: none !important; font-weight: 400 !important; color: inherit !important; }
 
@@ -1002,6 +1035,9 @@ ${desk} .itemDetailPage[data-proteus-seen] .nameContainer h1 {
     color: #f0f5fa;
 }
 ${desk} .itemDetailPage[data-proteus-seen] .nameContainer :is(h1, h3) :is(a, bdi, button) { font-weight: inherit !important; }
+/* (the name of the series is a link, which would stand lower than the title of a film) */
+${desk} .itemDetailPage[data-proteus-seen] .nameContainer h1 a { line-height: inherit !important; }
+${desk} .itemDetailPage[data-proteus-seen] .nameContainer h4 { margin: 10px 0 0 !important; font-size: 16px !important; font-weight: 400 !important; color: #aebccb; }
 ${desk} .itemDetailPage[data-proteus-seen] .nameContainer h3 { margin: 10px 0 0 !important; font-size: 22px !important; font-weight: 400; color: #d5e0ea; }
 ${desk} .itemDetailPage[data-proteus-seen] .itemMiscInfo { order: 2; position: static !important; margin: 18px 0 0 !important; flex-wrap: wrap; gap: 6px 4px; max-width: 46vw; color: #cfdbe6; }
 ${desk} .itemDetailPage[data-proteus-seen] .itemMiscInfo-secondary { order: 3; margin-top: 6px !important; }
@@ -1319,9 +1355,10 @@ ${on} #jellyfin-enhanced-panel textarea { border-radius: 14px !important; paddin
         place();
         if (page?.matches('.homePage')) lookHome(page);
         else clearInterval(looking);
-        follow();
+        window.proteusCalm('room', measure);
+        follow(page?.matches('.itemDetailPage, #videoOsdPage') ? page : undefined);
     };
-    const pictures = new MutationObserver(follow);
+    const pictures = new MutationObserver(() => window.proteusCalm('stage', follow));
     const watch = () => {
         const container = document.querySelector('.backdropContainer');
         if (container && container !== watch.at) {

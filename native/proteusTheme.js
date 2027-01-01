@@ -1488,7 +1488,8 @@ ${isOn() ? '' : `.MuiFormControl-root:has(> label input[name="disableCustomCss"]
     };
     const bend = bar => {
         const w = bar.offsetWidth, h = bar.offsetHeight;
-        if (w < h || !h) return;
+        // (the bars of "Proteus Lens" have no glass)
+        if (w < h || !h || document.documentElement.dataset.proteus === 'lens') return;
         // The width goes back and forth with the scroll bar, so the last few are kept
         const size = `${w}x${h}`;
         if (!maps.has(size)) maps.set(size, drawMap(w, h));
@@ -1548,9 +1549,10 @@ ${isOn() ? '' : `.MuiFormControl-root:has(> label input[name="disableCustomCss"]
     // scrolling makes the browser work out the whole page each time (30 ms). Instead, the
     // browser tells when the first two pixels of the page come and go.
     let over = false;
-    const markBars = () => {
-        for (const bar of seen) if (over !== 'proteusOver' in bar.dataset) bar.toggleAttribute('data-proteus-over', over);
+    const markBars = (is = over) => {
+        for (const bar of seen) if (is !== 'proteusOver' in bar.dataset) bar.toggleAttribute('data-proteus-over', is);
     };
+    window.proteusBars = markBars;      // for the quick copies, see proteusHome.js
     const top = Object.assign(document.createElement('div'), { className: 'proteusTop' });
     new IntersectionObserver(entries => {
         over = !entries.at(-1).isIntersecting;
@@ -1659,6 +1661,11 @@ ${isOn() ? '' : `.MuiFormControl-root:has(> label input[name="disableCustomCss"]
     window.jmpInfo.settingsUpdate?.push(section => {
         if (section !== 'main') return;
         apply(isOn());
+        // (asks for their size again, in case the next theme has glass)
+        for (const bar of seen) {
+            bars.unobserve(bar);
+            bars.observe(bar);
+        }
         if (isOn() !== before) {
             before = isOn();
             catchUp();

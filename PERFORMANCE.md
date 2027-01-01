@@ -4,7 +4,7 @@ What was made faster after version 1.11.0, why it was slow, and what the change 
 
 **How it was measured:** version 1.11.0 and the new one took turns on the same day, with a fresh start for each turn, a copy of the same profile, a window of the same size, and a quiet computer on mains power: an Intel Core i7-6500U (2 cores) with Linux. The server is a real one, 73 ms away, with 176 films and add-ons. The numbers are medians, with the lowest and highest value in brackets. All single values are in [`results.jsonl`](proteus/performance/results.jsonl). Repeat it with [`navigation.mjs`](proteus/benchmark/README.md#going-from-page-to-page).
 
-## Results
+## Results, 1.12.0
 
 | | 1.11.0 | 1.12.0 | |
 |---|---|---|---|
@@ -25,6 +25,35 @@ What was made faster after version 1.11.0, why it was slow, and what the change 
 | Space on the disk, Linux | 264.4 MB | 264.1 MB | the same |
 
 Libraries: 9 clicks in 3 starts each. Films: 20 films in 2 starts each, the middle one of every five counts. Installing: 5 times each. The laptop was in its balanced power mode. Libraries were measured before the last change (P12), which only concerns the page of a film. Memory, search and rapid clicks were measured with the first changes, not again.
+
+## Results in power saver, 1.13.0
+
+The same laptop in its power saver mode, on 1 January 2027, with the same profile, window and server. 1.12.1 took turns with the last test version. The finished app was measured right after that and gave the same picture; its numbers are here. Middle values, with the fastest and the slowest in brackets. "Visible" is when the new page, its copy or its drawing is on the screen.
+
+| | 1.12.1 | 1.13.0 | |
+|---|---|---|---|
+| Start until the home page is visible | 11.0 s (10.5 to 11.2) | 4.2 s (4.1 to 4.3) | −62 % |
+| Click on a film until its page is visible | 994 ms (887 to 1112) | 133 ms (109 to 151) | −87 % |
+| … a series | 979 ms (921 to 1175) | 113 ms (95 to 430) | −88 % |
+| … a season | 1255 ms (1081 to 1401) | 110 ms (79 to 123) | −91 % |
+| … an episode | 1436 ms (1247 to 3149) | 82 ms (67 to 93) | −94 % |
+| Closing a film until its page is visible | 1006 ms (963 to 1258) | 213 ms (141 to 315) | −79 % |
+| … until the real page with its buttons is there | 1007 ms (965 to 1260) | 1088 ms (1023 to 1286) | +8 % |
+| Click on a library until it is visible: films | 601 ms (189 to 658) | 178 ms (155 to 193) | −70 % |
+| … series | 660 ms (510 to 757) | 176 ms (139 to 368) | −73 % |
+| … until the real library is there: films | 602 ms (416 to 658) | 736 ms (619 to 814) | +22 %, behind the copy |
+| Back to a library | 521 ms (476 to 572) | 116 ms (104 to 147) | −78 % |
+| Back to a season, to a series | 428 and 458 ms | 410 and 435 ms | within the spread |
+| *Play* until the film runs | 1149 ms (1008 to 1303) | 1152 ms (865 to 1611) | the same |
+| Processor time after the click: film | 1684 ms | 1326 ms | −21 % |
+| … series, season, episode | 2120, 1637, 2195 ms | 1841, 1157, 1923 ms | −13, −29, −12 % |
+| … closing a film | 1989 ms | 1450 ms | −27 % |
+| … home page, libraries | | | about the same |
+| Memory of the page's scripts after the tour | 57 MB | 60 MB | +3 MB |
+
+Pages: 9 tours with 1.12.1 and 6 with 1.13.0. Starts: 4 each, after one that doesn't count. Libraries had been opened before; the very first time, they have no copy yet. The films were a local clip, so the server never heard of them.
+
+**What stays slow:** the browser inside Qt compiles all scripts of the web app anew at each start, about 2.6 seconds in power saver. Chrome keeps the result between two starts, Qt WebEngine can't be told to. That would need a browser engine built for Proteus.
 
 ## Changes
 
@@ -114,6 +143,71 @@ Libraries: 9 clicks in 3 starts each. Films: 20 films in 2 starts each, the midd
 - **Before and after:** from the click to the title and the play button 466 ms, 438 once the page came first, and now 305 (medians of 6 films).
 - **Risk:** the picture comes a moment after the text.
 
+### P13: No detour at the start
+- **Files:** `webview.qml`, `proteusWay.js`
+- **Problem:** in power saver, a start took 4 to 6 seconds longer than it had to.
+- **Cause:** Proteus goes straight to the server it knows. If there was no answer after 3 seconds, it took the long way over its own start page. In power saver, the browser alone needs 2 seconds until it even asks. So a server that answers in 0.1 seconds counted as silent, at every start.
+- **Change:** the page reports as soon as it exists, which stops the clock. A server that really doesn't answer has 6 seconds.
+- **Before and after:** the page begins to load after 7.8 s, now 2.5 s (middle of 4 starts each).
+- **Risk:** if the server is off, the page that says so comes 3 seconds later than before.
+
+### P14: The first thing drawn is complete
+- **Files:** `proteusHome.js`
+- **Problem:** the copy of the home page was ready early, but waited behind the scripts of the web app for its pictures.
+- **Cause:** each picture came out of the cache of the browser, and the page has to be free for that. It wasn't for more than a second.
+- **Change:** the copy brings its pictures with it, as small as they are shown (about 140 KB in all). It is drawn as soon as there is a document.
+- **Before and after:** the home page was visible 6.6 to 7.3 s after the start without its own pictures, and after 4.5 to 4.7 s with them (single starts during the work).
+- **Risk:** low. Without the small pictures, it works as before.
+
+### P15: Less to do for the scripts of Proteus at the start
+- **Files:** `proteusLens.js`, `proteusSpeed.js`, `proteusTheme.js`, `webview.qml`
+- **Problem:** 0.5 to 0.9 seconds of a start were Proteus' own work.
+- **Cause and change:** the fine grain on the buttons was drawn, packed and unpacked again (157 to 231 ms). It is now written straight into a file in the memory (16 ms). Which style rules of large add-ons are slow was worked out at every start and is now written down. The player is read from the disk once the home page can be seen, not at the same time. The bars of *Proteus Lens* no longer calculate a glass edge that nobody can see there.
+- **Risk:** low. The notes about style rules belong to the exact version of an add-on.
+
+### P16: The page of a film right after the click
+- **Files:** `native/proteusQuick.js` (new), `SystemComponent.cpp`
+- **Problem:** after a click on a film, a series, a season or an episode, the old page stood still for 1 to 1.8 seconds.
+- **Cause:** the web app builds the new page in one go, and add-ons join in. That can't be shortened enough from the outside.
+- **Change:** what the page will say is known by then, because it was asked for while the pointer rested on the poster. Title, facts, text and buttons are drawn at once, each in its final place. The real page takes over when it is there. *Play* already works on the drawing. The same happens after a film.
+- **Before and after:** see the table.
+- **The price:** after a film, the real page with its buttons comes 0.1 to 0.4 s later than before, because the drawing goes first.
+- **Risk:** medium. The places come from the last real page, so another theme or an add-on could move them. Then something moves by a few pixels when the real page comes. Only for *Proteus Lens*.
+
+### P17: Libraries right after the click
+- **Files:** `proteusHome.js`, `proteusWay.js`
+- **Problem:** a library needed more than half a second in power saver, the first one after a start more than a second.
+- **Change:** the last seven libraries keep a copy like the home page does, four of them also for the next start. A click shows it at once, and the real library takes over when its posters are loaded and unpacked. A library that hasn't changed isn't copied again.
+- **Before and after:** see the table.
+- **A mistake on the way:** the first version told the styles with `html:has(…)` that a copy is on the screen. That made every small change of the page cost 115 ms instead of 11, and a library 0.9 s more work. The copy of the home page had had such a rule for several versions. Now a mark at the root of the page says it, for free.
+- **Another one:** copies were also made of pages that were still being built. Now a copy is only made once all visible posters are there and nothing moves.
+- **Also fixed:** the copy of the home page stayed longer than it had to (4.6 s, now 2.3 s), because its check stopped at the first poster below the window and then waited 3 seconds for nothing.
+- **Risk:** medium. For one to two seconds, the copy can only be clicked and scrolled away. A film that was just added shows up that much later. The real library is there about 0.1 s later than before, behind the copy.
+
+### P18: Not in the middle of a change
+- **Files:** `proteusSpeed.js`, `proteusWay.js`, `proteusLens.js`, `proteusSearch.js`, `proteusPlayer.js`
+- **Problem:** a single page change worked out the layout of the page up to twenty times.
+- **Cause:** whoever asks how large something is while the page is being built makes the browser answer on the spot, and again after the next change. Up to 13 rows with their buttons did that, the web app when it looks for the button that gets the focus (0.28 s after a film), an add-on for the buttons at the top (0.14 s), and Proteus itself.
+- **Change:** such questions wait until right after the next picture of the window, when the answer is free.
+- **Before and after:** the processor time after a click on a season went from 1.64 to 1.16 s, and after closing a film from 1.99 to 1.45 s. All pages are in the table.
+- **Risk:** low to medium. The focus comes a moment later than before.
+
+### P19: Ready before the first film
+- **Files:** `proteusAhead.js`, `proteusLens.js`
+- **Problem:** the first film after a start took 2.3 seconds or more.
+- **Cause:** the web app asks for eleven small program parts only then, one after the other, and Proteus calculated the fade of the large picture (0.33 s).
+- **Change:** Proteus writes down which parts a page needed. From the next start on, they are loaded while nobody does anything, and the fade is calculated then too.
+- **Before and after:** the real page of the first film after 1.4 s.
+- **Risk:** low. Parts that no longer exist in a new version are skipped.
+
+### P20: Cleaning up at a better time
+- **Files:** `main.cpp`
+- **Problem:** now and then, a page change took a quarter of a second longer.
+- **Cause:** the browser cleaned up the memory of the scripts in the middle of it.
+- **Change:** it may use a bit more before it has to. Proteus cleans up anyway once the page is quiet.
+- **Before and after:** a tour through eleven pages: 7 large clean-ups with 519 ms, now 4 with 212 ms. The longest one 242 ms, now 79. One tour each. The memory at the end was the same, 54 MB.
+- **Risk:** low. Between two quiet moments, it can be more.
+
 ## Regression report
 
 | Checked | Result |
@@ -128,6 +222,8 @@ Libraries: 9 clicks in 3 starts each. Films: 20 films in 2 starts each, the midd
 | Windows, on GitHub: tests, installing, starting, playing a film, updating itself | works |
 | *Keep Proteus Ready* | back after 55 ms (25 to 59) |
 
+**Checked again for 1.13.0:** all 8 tests, the three themes, 32 wild tours through the pages (always the right page, no errors; once, the copy of the home page was still there after 4 s, and then left by itself), playing and closing a film, a start without a server, and one with a server that never answers (the address page comes after 6 s).
+
 **Not tested:** Windows on a real computer, a real touchpad, resuming after the laptop slept, and other servers.
 
 **Worth knowing:** on the day of the test, Jellyfin Desktop and both versions of Proteus needed more processor time than two days before, for films and for scrolling. The old version was hit just as much as the new one, so it is not a change in Proteus. The laptop was in its balanced power mode, and the kernel was updated in between. Either may be the reason, but that was not tested.
@@ -137,8 +233,9 @@ Libraries: 9 clicks in 3 starts each. Films: 20 films in 2 starts each, the midd
 | | Opportunity | Effect | Effort | Risk |
 |---|---|---|---|---|
 | 1 | Build libmpv for Windows without what nobody uses. It is 119 MB, the largest file after the browser engine | high | medium | medium |
-| 2 | Keep the last library as it is, for a way back in one picture | high | high | high |
+| 2 | Keep the last library as it is, so that the copy is not needed on the way back | small since P17 | high | high |
 | 3 | *Keep Proteus Ready* on Windows | high | medium | medium |
 | 4 | Recycle posters in lists without pages. 10,000 films still take 10 s | only for a few | high | high |
 | 5 | Updates that only load what has changed | medium | high | medium |
-| 6 | The fonts for *Legacy Jellyfin* and for the first Asian title | small | low | low |
+| 6 | A browser engine that keeps the compiled scripts between two starts | 2 to 3 seconds per start in power saver | very high | high |
+| 7 | The fonts for *Legacy Jellyfin* and for the first Asian title | small | low | low |

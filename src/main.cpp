@@ -625,8 +625,9 @@ int main(int argc, char *argv[])
     useSmallAtlas();
     if (readMemorySaver())
     {
-      // Lets proteusMemory.js clean up the memory of the scripts while nobody uses the page
-      chromiumFlags << "--js-flags=--expose-gc";
+      // Lets proteusMemory.js clean up the memory of the scripts while nobody uses the page. So there is
+      // less need to do that in the middle of a page change, where it takes up to a quarter of a second.
+      chromiumFlags << "--js-flags=--expose-gc,--heap-growing-percent=200";
 #ifdef __GLIBC__
       useFewMemoryPools();
 #endif

@@ -88,3 +88,267 @@
 {"version": "1.12.0", "measured": "final", "app": "proteus", "round": 2, "film_page_ms": 340, "film_controls_ms": 447, "film_first_picture_ms": 478}
 {"version": "1.11.0", "measured": "final", "app": "proteus", "round": 1, "film_page_ms": 500, "film_controls_ms": 617, "film_first_picture_ms": 867}
 {"version": "1.11.0", "measured": "final", "app": "proteus", "round": 2, "film_page_ms": 524, "film_controls_ms": 633, "film_first_picture_ms": 660}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "shows", "visible_ms": 757, "real_page_ms": 758, "processor_ms": 2507, "longest_pause_ms": 969}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "series", "visible_ms": 1156, "real_page_ms": 1156, "processor_ms": 2244, "longest_pause_ms": 703}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "season", "visible_ms": 1165, "real_page_ms": 1167, "processor_ms": 1533, "longest_pause_ms": 510}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "episode", "visible_ms": 1767, "real_page_ms": 1770, "processor_ms": 2287, "longest_pause_ms": 614}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "back-season", "visible_ms": 499, "real_page_ms": 501, "processor_ms": 1250, "longest_pause_ms": 490}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "back-series", "visible_ms": 508, "real_page_ms": 510, "processor_ms": 1507, "longest_pause_ms": 655}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "back-shows", "visible_ms": 552, "real_page_ms": 553, "processor_ms": 2165, "longest_pause_ms": 535}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "home", "visible_ms": 211, "real_page_ms": 214, "processor_ms": 2372, "longest_pause_ms": 427}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "movies", "visible_ms": 198, "real_page_ms": 511, "processor_ms": 2206, "longest_pause_ms": 719}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "film", "visible_ms": 1039, "real_page_ms": 1041, "processor_ms": 1505, "longest_pause_ms": 413}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "play", "visible_ms": 161, "real_page_ms": 162, "processor_ms": 2626, "longest_pause_ms": 513}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "stop", "visible_ms": 1059, "real_page_ms": 1060, "processor_ms": 1587, "longest_pause_ms": 1034}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "shows", "visible_ms": 537, "real_page_ms": 537, "processor_ms": 1436, "longest_pause_ms": 535}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "series", "visible_ms": 921, "real_page_ms": 922, "processor_ms": 2482, "longest_pause_ms": 499}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "season", "visible_ms": 1235, "real_page_ms": 1236, "processor_ms": 1469, "longest_pause_ms": 409}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "episode", "visible_ms": 1436, "real_page_ms": 1438, "processor_ms": 1813, "longest_pause_ms": 477}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "back-season", "visible_ms": 391, "real_page_ms": 392, "processor_ms": 953, "longest_pause_ms": 385}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "back-series", "visible_ms": 457, "real_page_ms": 459, "processor_ms": 1229, "longest_pause_ms": 446}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "back-shows", "visible_ms": 566, "real_page_ms": 567, "processor_ms": 1963, "longest_pause_ms": 555}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "home", "visible_ms": 188, "real_page_ms": 191, "processor_ms": 2169, "longest_pause_ms": 368}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "movies", "visible_ms": 590, "real_page_ms": 590, "processor_ms": 2177, "longest_pause_ms": 588}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "film", "visible_ms": 997, "real_page_ms": 1000, "processor_ms": 1528, "longest_pause_ms": 440}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "play", "visible_ms": 128, "real_page_ms": 128, "processor_ms": 1324, "longest_pause_ms": 1385}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "stop", "visible_ms": 985, "real_page_ms": 987, "processor_ms": 1684, "longest_pause_ms": 826}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "shows", "visible_ms": 556, "real_page_ms": 557, "processor_ms": 1385, "longest_pause_ms": 555}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "series", "visible_ms": 925, "real_page_ms": 928, "processor_ms": 1924, "longest_pause_ms": 375}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "season", "visible_ms": 1373, "real_page_ms": 1375, "processor_ms": 1952, "longest_pause_ms": 410}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "episode", "visible_ms": 3149, "real_page_ms": 3150, "processor_ms": 3160, "longest_pause_ms": 2236}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "back-season", "visible_ms": 391, "real_page_ms": 393, "processor_ms": 912, "longest_pause_ms": 405}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "back-series", "visible_ms": 458, "real_page_ms": 460, "processor_ms": 1220, "longest_pause_ms": 450}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "back-shows", "visible_ms": 487, "real_page_ms": 488, "processor_ms": 1967, "longest_pause_ms": 483}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "home", "visible_ms": 172, "real_page_ms": 175, "processor_ms": 2123, "longest_pause_ms": 369}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "movies", "visible_ms": 601, "real_page_ms": 602, "processor_ms": 2241, "longest_pause_ms": 600}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "film", "visible_ms": 994, "real_page_ms": 996, "processor_ms": 1983, "longest_pause_ms": 381}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "play", "visible_ms": 132, "real_page_ms": 133, "processor_ms": 1356, "longest_pause_ms": 958}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "stop", "visible_ms": 1107, "real_page_ms": 1109, "processor_ms": 2203, "longest_pause_ms": 1000}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "shows", "visible_ms": 754, "real_page_ms": 755, "processor_ms": 2362, "longest_pause_ms": 882}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "series", "visible_ms": 1175, "real_page_ms": 1176, "processor_ms": 2057, "longest_pause_ms": 663}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "season", "visible_ms": 1081, "real_page_ms": 1082, "processor_ms": 1456, "longest_pause_ms": 371}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "episode", "visible_ms": 1402, "real_page_ms": 1404, "processor_ms": 2195, "longest_pause_ms": 397}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "back-season", "visible_ms": 466, "real_page_ms": 468, "processor_ms": 1170, "longest_pause_ms": 510}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "back-series", "visible_ms": 481, "real_page_ms": 483, "processor_ms": 1404, "longest_pause_ms": 468}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "back-shows", "visible_ms": 540, "real_page_ms": 540, "processor_ms": 2070, "longest_pause_ms": 538}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "home", "visible_ms": 187, "real_page_ms": 190, "processor_ms": 2249, "longest_pause_ms": 393}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "movies", "visible_ms": 189, "real_page_ms": 519, "processor_ms": 2312, "longest_pause_ms": 719}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "film", "visible_ms": 1112, "real_page_ms": 1114, "processor_ms": 1756, "longest_pause_ms": 374}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "play", "visible_ms": 129, "real_page_ms": 130, "processor_ms": 2048, "longest_pause_ms": 385}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "stop", "visible_ms": 1258, "real_page_ms": 1260, "processor_ms": 1989, "longest_pause_ms": 1058}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "shows", "visible_ms": 670, "real_page_ms": 671, "processor_ms": 1738, "longest_pause_ms": 669}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "series", "visible_ms": 1061, "real_page_ms": 1063, "processor_ms": 2441, "longest_pause_ms": 462}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "season", "visible_ms": 1258, "real_page_ms": 1260, "processor_ms": 1495, "longest_pause_ms": 495}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "episode", "visible_ms": 1247, "real_page_ms": 1249, "processor_ms": 1473, "longest_pause_ms": 355}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "back-season", "visible_ms": 440, "real_page_ms": 442, "processor_ms": 998, "longest_pause_ms": 433}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "back-series", "visible_ms": 522, "real_page_ms": 524, "processor_ms": 1523, "longest_pause_ms": 510}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "back-shows", "visible_ms": 499, "real_page_ms": 499, "processor_ms": 1417, "longest_pause_ms": 495}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "home", "visible_ms": 154, "real_page_ms": 157, "processor_ms": 2166, "longest_pause_ms": 378}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "movies", "visible_ms": 605, "real_page_ms": 605, "processor_ms": 2140, "longest_pause_ms": 603}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "film", "visible_ms": 952, "real_page_ms": 954, "processor_ms": 1495, "longest_pause_ms": 472}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "play", "visible_ms": 120, "real_page_ms": 121, "processor_ms": 1363, "longest_pause_ms": 1396}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "stop", "visible_ms": 999, "real_page_ms": 1001, "processor_ms": 1712, "longest_pause_ms": 838}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "shows", "visible_ms": 660, "real_page_ms": 660, "processor_ms": 2397, "longest_pause_ms": 658}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "series", "visible_ms": 935, "real_page_ms": 938, "processor_ms": 1962, "longest_pause_ms": 377}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "season", "visible_ms": 1401, "real_page_ms": 1404, "processor_ms": 1637, "longest_pause_ms": 384}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "episode", "visible_ms": 3088, "real_page_ms": 3089, "processor_ms": 3439, "longest_pause_ms": 2131}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "back-season", "visible_ms": 404, "real_page_ms": 406, "processor_ms": 1142, "longest_pause_ms": 401}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "back-series", "visible_ms": 434, "real_page_ms": 436, "processor_ms": 1334, "longest_pause_ms": 450}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "back-shows", "visible_ms": 478, "real_page_ms": 479, "processor_ms": 1825, "longest_pause_ms": 474}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "home", "visible_ms": 167, "real_page_ms": 170, "processor_ms": 2211, "longest_pause_ms": 382}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "movies", "visible_ms": 658, "real_page_ms": 658, "processor_ms": 2441, "longest_pause_ms": 656}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "film", "visible_ms": 928, "real_page_ms": 930, "processor_ms": 1684, "longest_pause_ms": 370}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "play", "visible_ms": 175, "real_page_ms": 176, "processor_ms": 1395, "longest_pause_ms": 1209}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "stop", "visible_ms": 1006, "real_page_ms": 1007, "processor_ms": 2079, "longest_pause_ms": 898}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "shows", "visible_ms": 687, "real_page_ms": 688, "processor_ms": 2218, "longest_pause_ms": 926}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "series", "visible_ms": 1167, "real_page_ms": 1167, "processor_ms": 2120, "longest_pause_ms": 452}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "season", "visible_ms": 1139, "real_page_ms": 1140, "processor_ms": 1665, "longest_pause_ms": 339}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "episode", "visible_ms": 1412, "real_page_ms": 1414, "processor_ms": 2168, "longest_pause_ms": 391}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "back-season", "visible_ms": 526, "real_page_ms": 528, "processor_ms": 1107, "longest_pause_ms": 517}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "back-series", "visible_ms": 456, "real_page_ms": 457, "processor_ms": 1391, "longest_pause_ms": 598}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "back-shows", "visible_ms": 572, "real_page_ms": 572, "processor_ms": 2062, "longest_pause_ms": 555}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "home", "visible_ms": 261, "real_page_ms": 265, "processor_ms": 2285, "longest_pause_ms": 518}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "movies", "visible_ms": 205, "real_page_ms": 416, "processor_ms": 2252, "longest_pause_ms": 687}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "film", "visible_ms": 1073, "real_page_ms": 1075, "processor_ms": 1702, "longest_pause_ms": 359}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "play", "visible_ms": 130, "real_page_ms": 131, "processor_ms": 2381, "longest_pause_ms": 477}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 0, "step": "stop", "visible_ms": 963, "real_page_ms": 965, "processor_ms": 1877, "longest_pause_ms": 816}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "shows", "visible_ms": 510, "real_page_ms": 510, "processor_ms": 1504, "longest_pause_ms": 508}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "series", "visible_ms": 979, "real_page_ms": 982, "processor_ms": 2383, "longest_pause_ms": 459}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "season", "visible_ms": 1283, "real_page_ms": 1284, "processor_ms": 1650, "longest_pause_ms": 341}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "episode", "visible_ms": 1273, "real_page_ms": 1275, "processor_ms": 1737, "longest_pause_ms": 425}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "back-season", "visible_ms": 428, "real_page_ms": 429, "processor_ms": 1149, "longest_pause_ms": 537}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "back-series", "visible_ms": 520, "real_page_ms": 521, "processor_ms": 1430, "longest_pause_ms": 681}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "back-shows", "visible_ms": 521, "real_page_ms": 521, "processor_ms": 1771, "longest_pause_ms": 509}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "home", "visible_ms": 169, "real_page_ms": 173, "processor_ms": 2082, "longest_pause_ms": 367}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "movies", "visible_ms": 633, "real_page_ms": 634, "processor_ms": 2331, "longest_pause_ms": 631}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "film", "visible_ms": 887, "real_page_ms": 889, "processor_ms": 1408, "longest_pause_ms": 349}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "play", "visible_ms": 112, "real_page_ms": 112, "processor_ms": 1214, "longest_pause_ms": 482}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 1, "step": "stop", "visible_ms": 1142, "real_page_ms": 1144, "processor_ms": 2219, "longest_pause_ms": 1046}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "shows", "visible_ms": 585, "real_page_ms": 585, "processor_ms": 1345, "longest_pause_ms": 583}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "series", "visible_ms": 958, "real_page_ms": 960, "processor_ms": 1957, "longest_pause_ms": 423}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "season", "visible_ms": 1255, "real_page_ms": 1256, "processor_ms": 1725, "longest_pause_ms": 376}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "episode", "visible_ms": 3116, "real_page_ms": 3118, "processor_ms": 3444, "longest_pause_ms": 2173}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "back-season", "visible_ms": 401, "real_page_ms": 402, "processor_ms": 1014, "longest_pause_ms": 398}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "back-series", "visible_ms": 450, "real_page_ms": 452, "processor_ms": 1364, "longest_pause_ms": 685}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "back-shows", "visible_ms": 476, "real_page_ms": 476, "processor_ms": 1985, "longest_pause_ms": 469}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "home", "visible_ms": 159, "real_page_ms": 162, "processor_ms": 2094, "longest_pause_ms": 353}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "movies", "visible_ms": 641, "real_page_ms": 641, "processor_ms": 2385, "longest_pause_ms": 639}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "film", "visible_ms": 905, "real_page_ms": 907, "processor_ms": 1790, "longest_pause_ms": 414}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "play", "visible_ms": 126, "real_page_ms": 126, "processor_ms": 1779, "longest_pause_ms": 1118}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "turn": 3, "tour": 2, "step": "stop", "visible_ms": 988, "real_page_ms": 989, "processor_ms": 2032, "longest_pause_ms": 885}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "shows", "visible_ms": 355, "real_page_ms": 780, "processor_ms": 2126, "longest_pause_ms": 697}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "series", "visible_ms": 111, "real_page_ms": 1077, "processor_ms": 1612, "longest_pause_ms": 494}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "season", "visible_ms": 99, "real_page_ms": 999, "processor_ms": 1167, "longest_pause_ms": 291}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "episode", "visible_ms": 98, "real_page_ms": 1128, "processor_ms": 1559, "longest_pause_ms": 304}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "back-season", "visible_ms": 444, "real_page_ms": 446, "processor_ms": 785, "longest_pause_ms": 441}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "back-series", "visible_ms": 451, "real_page_ms": 453, "processor_ms": 929, "longest_pause_ms": 447}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "back-shows", "visible_ms": 113, "real_page_ms": 116, "processor_ms": 2392, "longest_pause_ms": 568}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "home", "visible_ms": 182, "real_page_ms": 184, "processor_ms": 2049, "longest_pause_ms": 430}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "movies", "visible_ms": 178, "real_page_ms": 625, "processor_ms": 2554, "longest_pause_ms": 611}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "film", "visible_ms": 132, "real_page_ms": 1014, "processor_ms": 1358, "longest_pause_ms": 333}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "play", "visible_ms": 129, "real_page_ms": 129, "processor_ms": 1810, "longest_pause_ms": 431}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "stop", "visible_ms": 256, "real_page_ms": 1203, "processor_ms": 1679, "longest_pause_ms": 949}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "shows", "visible_ms": 166, "real_page_ms": 644, "processor_ms": 1672, "longest_pause_ms": 478}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "series", "visible_ms": 102, "real_page_ms": 893, "processor_ms": 1729, "longest_pause_ms": 302}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "season", "visible_ms": 114, "real_page_ms": 905, "processor_ms": 844, "longest_pause_ms": 200}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "episode", "visible_ms": 79, "real_page_ms": 1007, "processor_ms": 1110, "longest_pause_ms": 304}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "back-season", "visible_ms": 408, "real_page_ms": 410, "processor_ms": 779, "longest_pause_ms": 405}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "back-series", "visible_ms": 460, "real_page_ms": 462, "processor_ms": 1018, "longest_pause_ms": 453}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "back-shows", "visible_ms": 116, "real_page_ms": 120, "processor_ms": 1917, "longest_pause_ms": 565}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "home", "visible_ms": 151, "real_page_ms": 155, "processor_ms": 1928, "longest_pause_ms": 320}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "movies", "visible_ms": 143, "real_page_ms": 666, "processor_ms": 2196, "longest_pause_ms": 524}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "film", "visible_ms": 110, "real_page_ms": 916, "processor_ms": 1189, "longest_pause_ms": 321}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "play", "visible_ms": 99, "real_page_ms": 99, "processor_ms": 1092, "longest_pause_ms": 1354}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "stop", "visible_ms": 156, "real_page_ms": 1005, "processor_ms": 1143, "longest_pause_ms": 848}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "shows", "visible_ms": 185, "real_page_ms": 736, "processor_ms": 1365, "longest_pause_ms": 552}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "series", "visible_ms": 121, "real_page_ms": 901, "processor_ms": 1483, "longest_pause_ms": 314}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "season", "visible_ms": 104, "real_page_ms": 1071, "processor_ms": 1240, "longest_pause_ms": 245}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "episode", "visible_ms": 83, "real_page_ms": 2247, "processor_ms": 2500, "longest_pause_ms": 1546}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "back-season", "visible_ms": 340, "real_page_ms": 341, "processor_ms": 636, "longest_pause_ms": 333}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "back-series", "visible_ms": 391, "real_page_ms": 393, "processor_ms": 745, "longest_pause_ms": 386}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "back-shows", "visible_ms": 111, "real_page_ms": 113, "processor_ms": 1959, "longest_pause_ms": 529}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "home", "visible_ms": 164, "real_page_ms": 167, "processor_ms": 2026, "longest_pause_ms": 301}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "movies", "visible_ms": 161, "real_page_ms": 700, "processor_ms": 2261, "longest_pause_ms": 540}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "film", "visible_ms": 127, "real_page_ms": 968, "processor_ms": 1356, "longest_pause_ms": 315}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "play", "visible_ms": 132, "real_page_ms": 132, "processor_ms": 1523, "longest_pause_ms": 1351}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "stop", "visible_ms": 144, "real_page_ms": 1008, "processor_ms": 1476, "longest_pause_ms": 864}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "shows", "visible_ms": 344, "real_page_ms": 817, "processor_ms": 2475, "longest_pause_ms": 823}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "series", "visible_ms": 107, "real_page_ms": 1058, "processor_ms": 1724, "longest_pause_ms": 538}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "season", "visible_ms": 86, "real_page_ms": 902, "processor_ms": 950, "longest_pause_ms": 281}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "episode", "visible_ms": 137, "real_page_ms": 1232, "processor_ms": 1641, "longest_pause_ms": 318}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "back-season", "visible_ms": 463, "real_page_ms": 465, "processor_ms": 802, "longest_pause_ms": 455}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "back-series", "visible_ms": 421, "real_page_ms": 423, "processor_ms": 909, "longest_pause_ms": 408}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "back-shows", "visible_ms": 23, "real_page_ms": 25, "processor_ms": 2198, "longest_pause_ms": 560}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "home", "visible_ms": 164, "real_page_ms": 167, "processor_ms": 2346, "longest_pause_ms": 519}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "movies", "visible_ms": 396, "real_page_ms": 945, "processor_ms": 2484, "longest_pause_ms": 586}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "film", "visible_ms": 147, "real_page_ms": 969, "processor_ms": 1323, "longest_pause_ms": 305}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "play", "visible_ms": 127, "real_page_ms": 127, "processor_ms": 2051, "longest_pause_ms": 431}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "stop", "visible_ms": 270, "real_page_ms": 1222, "processor_ms": 1664, "longest_pause_ms": 953}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "shows", "visible_ms": 175, "real_page_ms": 704, "processor_ms": 1614, "longest_pause_ms": 530}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "series", "visible_ms": 113, "real_page_ms": 914, "processor_ms": 2101, "longest_pause_ms": 307}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "season", "visible_ms": 113, "real_page_ms": 997, "processor_ms": 1021, "longest_pause_ms": 209}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "episode", "visible_ms": 95, "real_page_ms": 1070, "processor_ms": 1022, "longest_pause_ms": 304}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "back-season", "visible_ms": 387, "real_page_ms": 389, "processor_ms": 761, "longest_pause_ms": 382}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "back-series", "visible_ms": 424, "real_page_ms": 425, "processor_ms": 973, "longest_pause_ms": 417}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "back-shows", "visible_ms": 108, "real_page_ms": 109, "processor_ms": 1855, "longest_pause_ms": 553}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "home", "visible_ms": 161, "real_page_ms": 164, "processor_ms": 2224, "longest_pause_ms": 379}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "movies", "visible_ms": 174, "real_page_ms": 802, "processor_ms": 1919, "longest_pause_ms": 629}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "film", "visible_ms": 126, "real_page_ms": 911, "processor_ms": 1172, "longest_pause_ms": 299}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "play", "visible_ms": 97, "real_page_ms": 97, "processor_ms": 1055, "longest_pause_ms": 1222}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "stop", "visible_ms": 193, "real_page_ms": 1154, "processor_ms": 1616, "longest_pause_ms": 962}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "shows", "visible_ms": 177, "real_page_ms": 785, "processor_ms": 1816, "longest_pause_ms": 610}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "series", "visible_ms": 120, "real_page_ms": 925, "processor_ms": 1578, "longest_pause_ms": 345}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "season", "visible_ms": 107, "real_page_ms": 1076, "processor_ms": 1156, "longest_pause_ms": 256}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "episode", "visible_ms": 90, "real_page_ms": 2415, "processor_ms": 2622, "longest_pause_ms": 1627}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "back-season", "visible_ms": 382, "real_page_ms": 383, "processor_ms": 772, "longest_pause_ms": 378}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "back-series", "visible_ms": 376, "real_page_ms": 378, "processor_ms": 836, "longest_pause_ms": 367}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "back-shows", "visible_ms": 125, "real_page_ms": 126, "processor_ms": 1947, "longest_pause_ms": 533}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "home", "visible_ms": 155, "real_page_ms": 158, "processor_ms": 2196, "longest_pause_ms": 331}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "movies", "visible_ms": 172, "real_page_ms": 804, "processor_ms": 2169, "longest_pause_ms": 633}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "film", "visible_ms": 153, "real_page_ms": 970, "processor_ms": 1526, "longest_pause_ms": 354}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "play", "visible_ms": 127, "real_page_ms": 128, "processor_ms": 1189, "longest_pause_ms": 1244}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "stop", "visible_ms": 157, "real_page_ms": 1045, "processor_ms": 1514, "longest_pause_ms": 888}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 2482, "home_visible_ms": 4208}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 2399, "home_visible_ms": 4159}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 7970, "home_visible_ms": 11121}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 7615, "home_visible_ms": 10779}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 2462, "home_visible_ms": 4212}
+{"version": "1.13.0 test", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 2443, "home_visible_ms": 4067}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 7912, "home_visible_ms": 11150}
+{"version": "1.12.1", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 7419, "home_visible_ms": 10490}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "shows", "visible_ms": 368, "real_page_ms": 954, "processor_ms": 3036, "longest_pause_ms": 1045}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "series", "visible_ms": 430, "real_page_ms": 2037, "processor_ms": 2639, "longest_pause_ms": 759}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "season", "visible_ms": 91, "real_page_ms": 1279, "processor_ms": 1589, "longest_pause_ms": 433}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "episode", "visible_ms": 67, "real_page_ms": 1481, "processor_ms": 2363, "longest_pause_ms": 446}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "back-season", "visible_ms": 404, "real_page_ms": 406, "processor_ms": 720, "longest_pause_ms": 400}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "back-series", "visible_ms": 436, "real_page_ms": 438, "processor_ms": 909, "longest_pause_ms": 428}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "back-shows", "visible_ms": 147, "real_page_ms": 148, "processor_ms": 2159, "longest_pause_ms": 524}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "home", "visible_ms": 172, "real_page_ms": 175, "processor_ms": 2226, "longest_pause_ms": 490}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "movies", "visible_ms": 192, "real_page_ms": 629, "processor_ms": 2226, "longest_pause_ms": 591}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "film", "visible_ms": 109, "real_page_ms": 962, "processor_ms": 1283, "longest_pause_ms": 330}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "play", "visible_ms": 130, "real_page_ms": 131, "processor_ms": 1856, "longest_pause_ms": 406}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 0, "step": "stop", "visible_ms": 315, "real_page_ms": 1286, "processor_ms": 1635, "longest_pause_ms": 961}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "shows", "visible_ms": 164, "real_page_ms": 635, "processor_ms": 1556, "longest_pause_ms": 472}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "series", "visible_ms": 95, "real_page_ms": 921, "processor_ms": 1911, "longest_pause_ms": 314}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "season", "visible_ms": 119, "real_page_ms": 1021, "processor_ms": 966, "longest_pause_ms": 261}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "episode", "visible_ms": 89, "real_page_ms": 1066, "processor_ms": 1085, "longest_pause_ms": 276}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "back-season", "visible_ms": 404, "real_page_ms": 406, "processor_ms": 659, "longest_pause_ms": 397}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "back-series", "visible_ms": 456, "real_page_ms": 457, "processor_ms": 999, "longest_pause_ms": 443}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "back-shows", "visible_ms": 104, "real_page_ms": 110, "processor_ms": 1727, "longest_pause_ms": 530}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "home", "visible_ms": 168, "real_page_ms": 170, "processor_ms": 2133, "longest_pause_ms": 318}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "movies", "visible_ms": 193, "real_page_ms": 792, "processor_ms": 2089, "longest_pause_ms": 600}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "film", "visible_ms": 142, "real_page_ms": 968, "processor_ms": 1266, "longest_pause_ms": 318}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "play", "visible_ms": 103, "real_page_ms": 104, "processor_ms": 1176, "longest_pause_ms": 1253}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 1, "step": "stop", "visible_ms": 207, "real_page_ms": 1109, "processor_ms": 1403, "longest_pause_ms": 902}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "shows", "visible_ms": 185, "real_page_ms": 648, "processor_ms": 1621, "longest_pause_ms": 464}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "series", "visible_ms": 111, "real_page_ms": 904, "processor_ms": 1594, "longest_pause_ms": 308}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "season", "visible_ms": 79, "real_page_ms": 1101, "processor_ms": 1173, "longest_pause_ms": 272}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "episode", "visible_ms": 73, "real_page_ms": 2637, "processor_ms": 2725, "longest_pause_ms": 1832}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "back-season", "visible_ms": 445, "real_page_ms": 447, "processor_ms": 732, "longest_pause_ms": 440}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "back-series", "visible_ms": 423, "real_page_ms": 425, "processor_ms": 797, "longest_pause_ms": 416}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "back-shows", "visible_ms": 116, "real_page_ms": 120, "processor_ms": 1850, "longest_pause_ms": 553}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "home", "visible_ms": 163, "real_page_ms": 166, "processor_ms": 2139, "longest_pause_ms": 402}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "movies", "visible_ms": 155, "real_page_ms": 778, "processor_ms": 2336, "longest_pause_ms": 623}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "film", "visible_ms": 124, "real_page_ms": 1025, "processor_ms": 1411, "longest_pause_ms": 373}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "play", "visible_ms": 137, "real_page_ms": 138, "processor_ms": 1591, "longest_pause_ms": 1263}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 1, "tour": 2, "step": "stop", "visible_ms": 176, "real_page_ms": 1083, "processor_ms": 1454, "longest_pause_ms": 907}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "shows", "visible_ms": 250, "real_page_ms": 1926, "processor_ms": 2534, "longest_pause_ms": 1297}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "series", "visible_ms": 110, "real_page_ms": 1070, "processor_ms": 1771, "longest_pause_ms": 392}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "season", "visible_ms": 101, "real_page_ms": 994, "processor_ms": 1141, "longest_pause_ms": 318}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "episode", "visible_ms": 93, "real_page_ms": 1154, "processor_ms": 1483, "longest_pause_ms": 327}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "back-season", "visible_ms": 438, "real_page_ms": 440, "processor_ms": 791, "longest_pause_ms": 429}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "back-series", "visible_ms": 434, "real_page_ms": 436, "processor_ms": 878, "longest_pause_ms": 429}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "back-shows", "visible_ms": 115, "real_page_ms": 118, "processor_ms": 2304, "longest_pause_ms": 560}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "home", "visible_ms": 175, "real_page_ms": 179, "processor_ms": 2244, "longest_pause_ms": 388}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "movies", "visible_ms": 157, "real_page_ms": 619, "processor_ms": 2325, "longest_pause_ms": 600}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "film", "visible_ms": 151, "real_page_ms": 1041, "processor_ms": 1368, "longest_pause_ms": 324}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "play", "visible_ms": 121, "real_page_ms": 121, "processor_ms": 1945, "longest_pause_ms": 483}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 0, "step": "stop", "visible_ms": 293, "real_page_ms": 1092, "processor_ms": 1447, "longest_pause_ms": 799}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "shows", "visible_ms": 167, "real_page_ms": 644, "processor_ms": 1697, "longest_pause_ms": 478}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "series", "visible_ms": 120, "real_page_ms": 916, "processor_ms": 2014, "longest_pause_ms": 297}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "season", "visible_ms": 123, "real_page_ms": 998, "processor_ms": 953, "longest_pause_ms": 222}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "episode", "visible_ms": 90, "real_page_ms": 1060, "processor_ms": 1241, "longest_pause_ms": 311}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "back-season", "visible_ms": 416, "real_page_ms": 417, "processor_ms": 798, "longest_pause_ms": 410}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "back-series", "visible_ms": 441, "real_page_ms": 443, "processor_ms": 980, "longest_pause_ms": 434}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "back-shows", "visible_ms": 117, "real_page_ms": 117, "processor_ms": 1713, "longest_pause_ms": 530}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "home", "visible_ms": 170, "real_page_ms": 173, "processor_ms": 2038, "longest_pause_ms": 330}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "movies", "visible_ms": 185, "real_page_ms": 814, "processor_ms": 1960, "longest_pause_ms": 629}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "film", "visible_ms": 119, "real_page_ms": 846, "processor_ms": 1154, "longest_pause_ms": 286}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "play", "visible_ms": 94, "real_page_ms": 94, "processor_ms": 1184, "longest_pause_ms": 1320}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 1, "step": "stop", "visible_ms": 219, "real_page_ms": 1057, "processor_ms": 1224, "longest_pause_ms": 838}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "shows", "visible_ms": 139, "real_page_ms": 652, "processor_ms": 1642, "longest_pause_ms": 514}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "series", "visible_ms": 115, "real_page_ms": 908, "processor_ms": 1537, "longest_pause_ms": 324}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "season", "visible_ms": 118, "real_page_ms": 1074, "processor_ms": 1195, "longest_pause_ms": 244}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "episode", "visible_ms": 75, "real_page_ms": 2450, "processor_ms": 2408, "longest_pause_ms": 1680}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "back-season", "visible_ms": 404, "real_page_ms": 405, "processor_ms": 656, "longest_pause_ms": 378}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "back-series", "visible_ms": 407, "real_page_ms": 409, "processor_ms": 862, "longest_pause_ms": 400}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "back-shows", "visible_ms": 122, "real_page_ms": 126, "processor_ms": 1971, "longest_pause_ms": 534}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "home", "visible_ms": 163, "real_page_ms": 166, "processor_ms": 2324, "longest_pause_ms": 317}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "movies", "visible_ms": 170, "real_page_ms": 695, "processor_ms": 2124, "longest_pause_ms": 527}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "film", "visible_ms": 142, "real_page_ms": 1014, "processor_ms": 1609, "longest_pause_ms": 342}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "play", "visible_ms": 125, "real_page_ms": 125, "processor_ms": 1671, "longest_pause_ms": 1222}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "turn": 2, "tour": 2, "step": "stop", "visible_ms": 141, "real_page_ms": 1023, "processor_ms": 1627, "longest_pause_ms": 882}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 2472, "home_visible_ms": 4228}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 2487, "home_visible_ms": 4143}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 2500, "home_visible_ms": 4289}
+{"version": "1.13.0", "measured": "power saver", "app": "proteus", "step": "start", "page_begins_ms": 2454, "home_visible_ms": 4150}

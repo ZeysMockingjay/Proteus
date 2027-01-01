@@ -366,7 +366,7 @@
         clock.addEventListener('click', () => end.click());
         tick = position => {
             last = position;
-            if (clock.getClientRects().length) write();
+            window.proteusCalm('clock', () => { if (clock.getClientRects().length) write(); });
         };
         if (!ticks) {
             ticks = true;

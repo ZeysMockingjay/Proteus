@@ -133,12 +133,11 @@ ${on} .searchFields { padding-top: 0.6em !important; }
         field.style.left = `${Math.round(at - box.left)}px`;
         field.style.width = `${Math.round(wide)}px`;
     };
-    let asked = 0;
-    const later = () => { asked ||= requestAnimationFrame(() => { asked = 0; place(); }); };
+    const later = () => window.proteusCalm('search', place);
     const sizes = new ResizeObserver(later);
 
     document.addEventListener('viewshow', () => {
-        place();
+        later();
         for (const ms of [120, 700, 2000]) setTimeout(later, ms);     // add-ons put their buttons there later
         if (!input) return;
         // The words belong to the search page, and leave with it

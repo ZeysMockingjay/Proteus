@@ -318,7 +318,29 @@
         let load = null;
         window[list]?.push([[Symbol('proteus')], {}, l => { load = l; }]);
         if (!load?.f?.j || !load.u) return;
-        for (const [, part] of String(load.u).matchAll(PARTS)) quietly(() => Promise.all((wait => { load.f.j(+part, wait); return wait; })([])));
+        const names = String(load.u), get = part => quietly(() => Promise.all((wait => { load.f.j(+part, wait); return wait; })([])));
+        const first = [...names.matchAll(PARTS)].map(([, part]) => get(part));
+        loadMoreParts(Promise.all(first), name => /^\d+$/.test(name) ? name : names.match(new RegExp(`(\\d+):"${name.replace(/[^\w-]/g, '[^"]')}"`))?.[1], get);
+    };
+    // Most of them need others, which have no name that says so, and ask for them one after the other when the page
+    // is opened. So what was loaded for a page is written down. From the next start on it is there as well.
+    const MORE_PARTS = 'proteusParts', PART = /[/]web[/]([^/?]+)[.][0-9a-f]{16,}[.]chunk[.]js$/;
+    const loadMoreParts = async (first, numberOf, get) => {
+        let more = [];
+        try { more = JSON.parse(localStorage.getItem(MORE_PARTS)) || []; } catch {}
+        await first;
+        const old = new Set(more);
+        new PerformanceObserver(list => {
+            const added = list.getEntries().map(e => PART.exec(e.name)?.[1]).filter(name => name && !old.has(name) && !/^(itemDetails|playback-video|movies|shows|boxsets)/.test(name));
+            if (!added.length) return;
+            added.forEach(name => old.add(name));
+            localStorage.setItem(MORE_PARTS, JSON.stringify([...old].slice(-40)));
+        }).observe({ type: 'resource' });
+        for (const name of more) {
+            await new Promise(resolve => requestIdleCallback(resolve));
+            const number = numberOf(name);
+            if (number) await get(number);
+        }
     };
 
     // The part of a film that is seen first: "addressOf" gives the address that the web app is
