@@ -33,6 +33,7 @@ Every feature of the original, in silver and glass.
 - **One fine design** for every page, from the posters to the settings: thin lines, quiet glass, bright text. The player leaves the stage to the film. On GNOME, the window bar belongs to it too: it is made of the page behind it
 - **Posters are there when you get to them:** what comes next is loaded in the direction you scroll, and libraries show no empty places at all in our test
 - **Scrolls smoothly:** the page follows your finger more closely than in Jellyfin Desktop and in even steps, a wheel glides instead of jumping, and a flick runs out gently instead of stopping dead
+- **Keeps up with your pointer:** the light follows it at once, and a poster only gets its buttons when you stay on it, not when you pass
 - **Works with your server:** its theme and its add-ons stay. Only seasonal pictures and snow are left out
 - **Libraries open sooner:** Proteus asks for their list while your pointer is on the link. The posters you see come first, and the rest follows while you look at them. A library you have opened before is on the screen right after the click, also after a new start
 - **Films open sooner:** Proteus gets the page of a film while your pointer rests on its poster. Title, text and buttons are drawn right after the click, also for series and episodes, and after a film. While you read that page, it gets the first seconds of the film and the server's answer on how to play it. If you left it halfway, it gets them from there
