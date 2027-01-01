@@ -338,8 +338,8 @@
         }
         if (inWindow.size) buildMenus();
     });
-    for (const name of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(name, e => {
-        const card = e.target.closest?.('.card');
+    for (const name of ['proteusrest', 'pointerdown', 'focusin']) document.addEventListener(name, e => {
+        const card = e.detail?.nodeType ? e.detail : e.target.closest?.('.card');
         if (card && menus.has(card)) buildMenu(card);
     }, { capture: true, passive: true });
     const lookForAll = () => setTimeout(() => { if (needsAll()) buildAllMenus(); });
@@ -364,7 +364,9 @@
         for (const { addedNodes } of records) for (const element of addedNodes) {
             if (element.nodeType !== 1) continue;
             if (element.classList.contains('card')) holdMenu(element);
-            else if (element.firstElementChild) for (const card of element.getElementsByClassName('card')) holdMenu(card);
+            // (a list that stays as it is: the other kind is counted again from its start after each change, and with the 600 posters
+            // of a search, the page stood still for 0.7 seconds)
+            else if (element.firstElementChild) for (const card of element.querySelectorAll('.card')) holdMenu(card);
         }
     }).observe(document, { childList: true, subtree: true });
     // What was watched or liked is told to the buttons that are there
@@ -579,10 +581,13 @@
             window.setTimeout = (work, ...rest) => setTimeout(() => sooner(work, windows), ...rest);
             try { sooner(() => handler.call(window, e), windows); } finally { window.setTimeout = setTimeout; }
         };
+        // (and right after a picture was drawn, the answer costs nothing)
+        const soon = e => window.proteusCalm(handler, () => { timer = 0; call(e); });
         return e => {
+            if (timer) return;
             const rest = last + STEP - performance.now();
-            if (rest <= 0) call(e);
-            else timer ||= setTimeout(() => { timer = 0; call(e); }, rest);
+            timer = rest > 0 ? setTimeout(soon, rest, e) : -1;
+            if (timer < 0) soon(e);
         };
     };
     const sooner = (work, windows) => {
@@ -593,7 +598,7 @@
     window.addEventListener = function (type, handler, options) {
         if (type === 'scroll' && typeof handler === 'function' && !(options === true || options?.capture)) {
             const from = (new Error().stack || '').split('\n')[2] || '';
-            const isAddOn = /https?:/.test(from) && !/\/web\/[^\s:?]+\.js/.test(from);
+            const isAddOn = /https?:|JavaScriptInjector\//.test(from) && !/\/web\/[^\s:?]+\.js/.test(from);
             if (isAddOn || /mui\.material/.test(from)) {
                 if (!patients.has(handler)) patients.set(handler, patientHandler(handler, EARLY.find(([script]) => script.test(from))?.[1]));
                 handler = patients.get(handler);
@@ -754,10 +759,16 @@
     // A row that was asked for comes whenever the server has answered, also in the middle of a movement.
     // The add-on builds it in the next picture of the window. If no empty row is near, that can wait
     // until the finger has rested for a second.
-    const isEmptyNear = () => [...document.querySelectorAll('.page:not(.hide) .verticalSection:has(.skeleton-card, .skeleton-spotlight-item)')].some(row => {
-        const { top, bottom } = row.getBoundingClientRect();
-        return bottom > -innerHeight && top < 2.2 * innerHeight;
-    });
+    const isEmptyNear = () => {
+        // (by its class, the browser finds them at once. Any other way, it goes through the whole page.)
+        const rows = new Set();
+        for (const name of ['skeleton-card', 'skeleton-spotlight-item']) for (const e of document.getElementsByClassName(name)) rows.add(e.closest('.verticalSection'));
+        return [...rows].some(row => {
+            if (!row?.closest('.page') || row.closest('.page.hide')) return false;
+            const { top, bottom } = row.getBoundingClientRect();
+            return bottom > -innerHeight && top < 2.2 * innerHeight;
+        });
+    };
     // Even then, all posters of a row at once take up to 90 ms, several pictures of the window. So the
     // ones that can be seen come first. The others follow a few at a time as soon as the page rests, or
     // a window of them when somebody turns to the row. The add-on makes them in a loop over what the server has
@@ -827,8 +838,9 @@
 
     const nativeFrame = window.requestAnimationFrame;
     const buildRow = callback => {
-        if (performance.now() - movedAt < 1000 && !isEmptyNear()) setTimeout(buildRow, 100, callback);
-        else nativeFrame.call(window, time => { inParts(() => callback(time)); setTimeout(findLongRows); });
+        const build = () => nativeFrame.call(window, time => { inParts(() => callback(time)); setTimeout(findLongRows); });
+        if (performance.now() - movedAt >= 1000) build();
+        else window.proteusCalm(callback, () => isEmptyNear() ? build() : setTimeout(buildRow, 100, callback));
     };
     window.requestAnimationFrame = function requestAnimationFrame(callback) {
         if (callback?.name !== 'drain' || !Function.prototype.toString.call(callback).includes('enhanceFifoQueue')) return nativeFrame.call(window, callback);

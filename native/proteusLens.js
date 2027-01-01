@@ -44,6 +44,9 @@
     };
     const MAP = [256, 144];
     const canvasOf = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
+    // One as large as the window takes 8 MB. Left to itself, the browser keeps them until it goes through all of its memory,
+    // and does that again and again while new ones come: 18 times within four seconds.
+    const free = canvas => { if (canvas) canvas.width = canvas.height = 0; };
     const each = (fade, put) => {
         table ??= Array.from({ length: FINE + 1 }, (_, i) => [0, 1, 2].map(k => smooth(i / FINE, k)));
         const [w, h] = MAP, canvas = canvasOf(w, h), pen = canvas.getContext('2d'), picture = pen.createImageData(w, h), d = picture.data;
@@ -131,18 +134,21 @@
             pen.globalCompositeOperation = 'source-over';
         };
         // Two softer versions of it: making a picture small and large again is the cheapest blur
-        if (fade.side) for (const [i, tiny] of [150, 44].entries()) {
+        // (the last one doesn't need the full size either: there is nothing fine in it)
+        if (fade.side) for (const [i, sizes] of [[150, 450], [44, 132, 396]].entries()) {
             let from = canvas, part = [left, 0, wide, high];
-            for (const width of [tiny, tiny * 3, wide]) {
+            for (const width of sizes) {
                 const next = canvasOf(width, Math.round(width * high / wide)), to = next.getContext('2d');
                 to.imageSmoothingQuality = 'high';
                 to.drawImage(from, ...part, 0, 0, next.width, next.height);
+                if (from !== canvas) free(from);
                 [from, part] = [next, [0, 0, next.width, next.height]];
             }
             const to = from.getContext('2d');
             to.globalCompositeOperation = 'destination-in';
             to.drawImage(mapOf(kind, i ? 'softer' : 'soft'), 0, 0, from.width, from.height);
             over(from, 'source-over');
+            free(from);
         }
         pen.fillStyle = `rgba(${DEEP},${fade.dim})`;
         pen.fillRect(left, 0, wide, high);
@@ -186,6 +192,7 @@
             // (a library has another picture each time, so drawing it would be for nothing)
             if (kind !== 'home') return;
             const image = await load(address);
+            if (!lasts.home?.isConnected) free(lasts.home);
             last = lasts.home = canvasOf(...sizeOf());
             last.dataset.lens = key;
             draw(last, image, kind);
@@ -197,7 +204,11 @@
         if (!stage.isConnected && document.body) document.body.prepend(stage);
     };
     const clear = keep => {
-        for (const old of [...stage.children]) if (old !== keep) old.remove();
+        for (const old of [...stage.children]) {
+            if (old === keep) continue;
+            old.remove();
+            if (!Object.values(lasts).includes(old)) free(old);
+        }
     };
     const isHome = () => /^#?[/]?(home)?([?]|$)/.test(location.hash) && !/[?&]tab=[1-9]/.test(location.hash);
     // The picture behind a list comes after its posters. To draw it takes up to a quarter of a second the first
@@ -239,6 +250,7 @@
             }
             if (mine !== job) return;
         }
+        if (lasts[kind] !== canvas && !lasts[kind]?.isConnected) free(lasts[kind]);
         lasts[kind] = canvas;
         canvas.classList.remove('leaves');
         // Two films must not be seen through each other. Only the home page changes from one to the next.
@@ -279,13 +291,16 @@
     };
     const idOfPage = () => /^#[/]?details/.test(location.hash) && /[?&]id=([0-9a-f-]{32,36})/i.exec(location.hash)?.[1];
     const FILMS = new Set(['Movie', 'Series', 'Season', 'Episode', 'Video', 'MusicVideo', 'Recording']);
-    let rests = 0;
+    let callOff = () => {};
     const soon = e => {
-        clearTimeout(rests);
+        callOff();
         const card = e.target.closest?.('.card[data-id]');
         // An actor has a portrait and nothing else, so the page can show it from its first moment on
         if (card?.matches('.personCard')) known.set(card.dataset.id, '');
-        if (card && isOn() && isDesk() && FILMS.has(card.dataset.type)) rests = setTimeout(() => prepare(card.dataset.id).catch(() => null), e.type === 'pointerover' ? 130 : 0);
+        if (!card || !isOn() || !isDesk() || !FILMS.has(card.dataset.type)) return;
+        const get = () => prepare(card.dataset.id).catch(() => null);
+        if (e.type === 'pointerover') callOff = window.proteusSlowly(get, 130);
+        else get();
     };
     for (const name of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(name, soon, { capture: true, passive: true });
     // The next page has another picture or none, and it takes a moment to come. The one of the page
@@ -507,12 +522,13 @@
             return !hero || hero.box.hidden || !!(hero.rail && hero.box.classList.contains('told'));
         }
     };
-    let rest = 0;
+    // Each choice draws a picture as large as the window, so not for a pointer that only passes
+    let keep = () => {};
     document.addEventListener('pointerover', e => {
-        clearTimeout(rest);
+        keep();
         if (!hero?.rail) return;
         const card = e.target.closest?.('.card');
-        if (card && card !== hero.chosen && hero.rail.contains(card)) rest = setTimeout(() => hero?.choose(card), 150);
+        if (card && card !== hero.chosen && hero.rail.contains(card)) keep = window.proteusSlowly(() => hero?.choose(card), 150);
     }, { passive: true });
     document.addEventListener('focusin', e => {
         const card = e.target.closest?.('.card');
@@ -766,6 +782,8 @@ ${desk} .proteusHero:not([hidden]) {
 ${desk} .homePage[data-proteus-hero] .homeSectionsContainer.homeSectionsContainer { padding-top: 0 !important; }
 .proteusHero > *, .proteusActs > * { margin: 0; white-space: nowrap; }
 .proteusHero a { color: inherit; text-decoration: none; cursor: pointer; }
+/* (a new page gives it the focus by itself. That only needs a frame for somebody who uses the keys.) */
+html:not(.proteusKeys) .proteusHero a:focus-visible { outline: 0; }
 .proteusHero > .proteusTitle {
     max-width: 72%;
     overflow: hidden;
@@ -1262,84 +1280,123 @@ ${on} #jellyfin-enhanced-panel textarea { border-radius: 14px !important; paddin
     // On a round button and a poster, the light simply is where the pointer is, and shines on whatever edge is close to it. So there is no
     // side that it could jump to: in the very middle of a button, its whole edge is lit the same. Outside of
     // a button, it stands at the point of the edge that is closest. A second, weaker one is across.
-    // At most once for each picture of the window, and only for what is on the screen and really changes.
-    const all = `${lit}, .cardBox:not(.visualCardBox):hover > .cardScalable`;
+    // Where everything is, is only measured right after a picture was drawn. In the middle of a movement, the browser
+    // would work out the whole page for each answer. So a picture of the light only writes, and only for what is
+    // within its reach and really changes: what is far away changes in larger steps, or not at all.
+    const STALE = 400, OLD = 2500, REACH = 1.5;
     const given = new WeakMap();    // button -> the values it has
-    let pointer = null, isAsked = false, lights = [], lines = [], said = [], lookedAt = 0;
+    const inReach = new WeakSet(), skipped = new WeakSet();
+    let pointer = null, card = null, isAsked = false, isStale = true, lookedAt = 0, scrolledAt = 0;
+    let lights = [], lines = [], said = [], own = [], ownCard = null;
+    // All of them, also those out of sight. To find them takes longer than to measure them, so that is done once in a
+    // while, and as soon as the pointer is on one that is not known yet.
+    let found = [[], [], []], isFound = new WeakSet(), foundAt = -OLD;
+    const onScreen = e => {
+        const b = e.getBoundingClientRect();
+        return b.width && b.bottom > 0 && b.right > 0 && b.top < innerHeight && b.left < innerWidth ? [e, b] : null;
+    };
+    const find = (root, list) => [...root.querySelectorAll(list)];
+    const look = () => {
+        if (!isOn()) return;
+        const now = performance.now();
+        if (isStale || now - lookedAt > STALE) {
+            lookedAt = now;
+            if (now - foundAt > OLD) {
+                foundAt = now;
+                found = [find(document, lit).filter(e => !e.closest('.card')), find(document, '.proteusLine'), find(document, words)];
+                isFound = new WeakSet(found.flat());
+            }
+            [lights, lines, said] = found.map(list => list.map(onScreen).filter(Boolean).slice(0, 80));
+        }
+        // The buttons on a poster are only there while the pointer is on it
+        ownCard = card;
+        own = card?.isConnected ? [...find(card, '.cardScalable'), ...find(card, lit)].map(onScreen).filter(Boolean) : [];
+        isStale = false;
+        ask();
+    };
     // On a pill, the light glides along the upper and the lower edge. Which of the two is the stronger one changes
     // little by little on the way through the button, so there is nothing to jump in its middle either.
     const ringed = `${rounds}, .cardScalable`;
-    const glide = (e, b, x, y, rem) => {
-        const far = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) / rem / 26;
-        const near = 1 / (1 + far * far * 9), side = clamp((x - b.left) / b.width);
+    const inSteps = (value, size) => Math.round(value / size) * size;
+    const farFrom = (b, x, y) => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
+    const give = (e, values, names) => {
+        const text = values.join(' ');
+        if (given.get(e) === text) return;
+        given.set(e, text);
+        names.forEach((name, i) => e.style.setProperty(`--lens-${name}`, values[i]));
+    };
+    const glide = (e, b, x, y, rem, far) => {
+        const near = 1 / (1 + far * far * 9), isNear = near > 0.5;
+        const side = inSteps(32 + clamp((x - b.left) / b.width) * 36, isNear ? 1 : 6);
         const low = clamp(0.5 + (y - b.top - b.height / 2) / (b.height + 6 * rem));
-        const main = 0.62 + 0.3 * near, other = 0.4 + 0.12 * near, soft = low * low * (3 - 2 * low);
-        const values = `${Math.round(32 + side * 36)} ${(main + (other - main) * soft).toFixed(2)} ${(other + (main - other) * soft).toFixed(2)}`;
-        if (given.get(e) === values) return;
-        given.set(e, values);
-        const [at, top, bottom] = values.split(' ');
-        e.style.setProperty('--lens-tx', `${at}%`);
-        e.style.setProperty('--lens-bx', `${100 - at}%`);
-        e.style.setProperty('--lens-t', top);
-        e.style.setProperty('--lens-u', bottom);
+        const main = 0.62 + 0.3 * near, other = 0.4 + 0.12 * near, soft = low * low * (3 - 2 * low), fine = isNear ? 0.01 : 0.04;
+        give(e, [`${side}%`, `${100 - side}%`, inSteps(main + (other - main) * soft, fine).toFixed(2), inSteps(other + (main - other) * soft, fine).toFixed(2)], ['tx', 'bx', 't', 'u']);
+    };
+    const ring = (e, b, x, y, rem, far) => {
+        const most = 0.34 + 0.66 / (1 + far * far * 9), isNear = far < 0.3, step = isNear ? 1 : 6;
+        const X = Math.round(clamp(inSteps(x - b.left, step), 0, b.width)), Y = Math.round(clamp(inSteps(y - b.top, step), 0, b.height));
+        const strong = inSteps(most, isNear ? 0.01 : 0.04);
+        const size = Math.min(b.width, b.height);     // small and round: two arcs, not a whole ring
+        give(e, [`${X}px`, `${Y}px`, `${Math.round(b.width - X)}px`, `${Math.round(b.height - Y)}px`, strong.toFixed(2), (strong * 0.42).toFixed(2),
+            `${Math.round(size < 4 * rem ? size * 0.92 : clamp(size * 1.7, 2.6 * rem, 7 * rem))}px`], ['hx', 'hy', 'ox', 'oy', 'hs', 'os', 'r']);
+    };
+    // Once more when the pointer has left, so that nothing stays bright
+    const isIn = (e, is) => {
+        const was = inReach.has(e);
+        if (is) inReach.add(e);
+        else inReach.delete(e);
+        return is || was || !given.has(e);
     };
     const shine = () => {
         isAsked = false;
         if (!isOn() || !pointer) return;
-        const now = performance.now();
-        if (now - lookedAt > 300) {
-            lookedAt = now;
-            lights = [...document.querySelectorAll(all)];
-            lines = [...document.querySelectorAll('.proteusLine')];
-            said = [...document.querySelectorAll(words)];
-        }
+        if (isStale || card !== ownCard || performance.now() - lookedAt > STALE) window.proteusCalm('light', look);
+        if (isStale) return;
         const [x, y] = pointer, rem = innerWidth / 120;
-        const seen = lights.map(e => [e, e.getBoundingClientRect()])
-            .filter(([, b]) => b.width && b.bottom > 0 && b.right > 0 && b.top < innerHeight && b.left < innerWidth).slice(0, 80);
-        const ways = lines.map(e => [e, e.getBoundingClientRect()]).filter(([, b]) => b.width);
-        for (const [e, b] of seen) {
-            if (!e.matches(ringed)) { glide(e, b, x, y, rem); continue; }
-            const X = Math.round(clamp(x - b.left, 0, b.width)), Y = Math.round(clamp(y - b.top, 0, b.height));
-            const far = Math.hypot(x - b.left - X, y - b.top - Y) / rem / 26;
-            const most = 0.34 + 0.66 / (1 + far * far * 9), other = most * 0.42;
-            const values = `${X} ${Y} ${most.toFixed(2)} ${other.toFixed(2)}`;
-            if (given.get(e) === values) continue;
-            given.set(e, values);
-            const set = (name, value) => e.style.setProperty(`--lens-${name}`, value);
-            set('hx', `${X}px`);
-            set('hy', `${Y}px`);
-            set('ox', `${Math.round(b.width - X)}px`);
-            set('oy', `${Math.round(b.height - Y)}px`);
-            set('hs', most.toFixed(2));
-            set('os', other.toFixed(2));
-            const size = Math.min(b.width, b.height);     // small and round: two arcs, not a whole ring
-            set('r', `${Math.round(size < 4 * rem ? size * 0.92 : clamp(size * 1.7, 2.6 * rem, 7 * rem))}px`);
+        for (const [e, b] of card === ownCard ? [...lights, ...own] : lights) {
+            const far = farFrom(b, x, y) / rem / 26;
+            if (!isIn(e, far < REACH)) continue;
+            (e.matches(ringed) ? ring : glide)(e, b, x, y, rem, far);
         }
-        // The light behind the words comes up a little before the pointer is there
-        if (y < 15 * rem || said.some(e => given.get(e))) for (const [e, b] of said.map(e => [e, e.getBoundingClientRect()])) {
-            if (!b.width) continue;
-            const far = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) / rem;
-            const near = far > 9 ? 0 : 0.34 * (1 - far / 9) ** 2;
-            const values = near ? `${near.toFixed(2)} ${Math.round(clamp((x - b.left) / b.width) * 28)} ${Math.round(clamp((y - b.top) / b.height) * 14)}` : '';
-            if ((given.get(e) ?? '') === values) continue;
-            given.set(e, values);
-            e.style.setProperty('--lens-near', near.toFixed(2));
-            if (!near) continue;
-            e.style.setProperty('--lens-gx', `${(43 + clamp((x - b.left) / b.width) * 14).toFixed(1)}%`);
-            e.style.setProperty('--lens-gy', `${(43 + clamp((y - b.top) / b.height) * 14).toFixed(1)}%`);
+        // The light behind the words comes up a little before the pointer is there. It fades from step to step by
+        // itself, and each step starts that anew, so there are only a few.
+        for (const [e, b] of said) {
+            const far = farFrom(b, x, y) / rem;
+            const near = far > 9 ? 0 : inSteps(0.34 * (1 - far / 9) ** 2, 0.05);
+            if (!near && !given.get(e)) continue;
+            if (!near) {
+                given.set(e, '');
+                e.style.setProperty('--lens-near', '0');
+            } else give(e, [near.toFixed(2), `${Math.round(43 + clamp((x - b.left) / b.width) * 14)}%`, `${Math.round(43 + clamp((y - b.top) / b.height) * 14)}%`], ['near', 'gx', 'gy']);
         }
-        for (const [e, b] of ways) {
+        for (const [e, b] of lines) {
             const d = Math.max(b.top - y, 0, y - b.bottom) / rem / 16;
-            e.style.setProperty('--near', (1 / (1 + d * d * 6)).toFixed(2));
-            e.style.setProperty('--x', `${Math.round(Math.min(b.width, Math.max(0, x - b.left)))}px`);
+            if (!isIn(e, d < 2.4)) continue;
+            const near = (1 / (1 + d * d * 6)).toFixed(2), at = `${inSteps(clamp(x - b.left, 0, b.width), d < 0.5 ? 1 : 8)}px`;
+            if (given.get(e) === near + at) continue;
+            given.set(e, near + at);
+            e.style.setProperty('--near', near);
+            e.style.setProperty('--x', at);
         }
     };
-    document.addEventListener('pointermove', e => {
-        pointer = [e.clientX, e.clientY];
+    const ask = () => {
         if (isAsked) return;
         isAsked = true;
         requestAnimationFrame(shine);
+    };
+    document.addEventListener('pointermove', e => {
+        pointer = [e.clientX, e.clientY];
+        const over = e.target.closest?.('.cardBox:not(.visualCardBox), button, a');
+        card = over?.matches('.cardBox') ? over : over?.closest('.cardBox:not(.visualCardBox)') ?? null;
+        if (over && !card && !isFound.has(over) && !skipped.has(over)) {
+            // Something new, or something without light. Only the first is worth another look.
+            skipped.add(over);
+            if (over.matches(`${lit}, ${words}`)) { foundAt = -OLD; isStale = true; }
+        }
+        // (what passes below the pointer while the page scrolls needs no light)
+        if (e.timeStamp - scrolledAt > 120) ask();
     }, { passive: true, capture: true });
+    for (const name of ['scroll', 'resize']) window.addEventListener(name, e => { isStale = true; scrolledAt = e.timeStamp; }, { capture: true, passive: true });
 
     // Only made once it is needed
     let sheet = null;

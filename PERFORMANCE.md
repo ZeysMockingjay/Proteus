@@ -55,6 +55,26 @@ Pages: 9 tours with 1.12.1 and 6 with 1.13.0. Starts: 4 each, after one that doe
 
 **What stays slow:** the browser inside Qt compiles all scripts of the web app anew at each start, about 2.6 seconds in power saver. Chrome keeps the result between two starts, Qt WebEngine can't be told to. That would need a browser engine built for Proteus.
 
+## Results for smoothness, 1.14.0
+
+The same laptop on mains power in its performance mode, on 1 January 2027. 1.13.1 and the finished 1.14.0 took turns, four rounds each, and more where it says so. The pointer, the mouse wheel and the touchpad were real ones for the desktop (virtual devices, through its own remote control), not events made up inside of the browser. Middle values, with the lowest and the highest in brackets. All single values are in [`results.jsonl`](proteus/performance/results.jsonl).
+
+| | 1.13.1 | 1.14.0 | |
+|---|---|---|---|
+| Crossing the posters of *Continue Watching*, 4 s: pictures on which the page is out of date | 110 of 232 (103 to 114) | 2 of 234 (0 to 4) | −98 % |
+| … the longest wait for an answer of the page | 111 ms (95 to 123) | 46 ms (39 to 51) | −59 % |
+| … times the browser went through all of its memory | 12 (9 to 13) | 1 (0 to 2) | |
+| Crossing the posters of a library, 4 s: pictures on which the page is out of date | 105 of 246 (75 to 121) | 8 of 246 (5 to 16, eight rounds) | −93 % |
+| Scrolling in the settings window: pictures missing on the screen | 17 of 143 (1 to 29) | 1 of 143 (always), twelve rounds each | −94 % |
+| Searching once more: slowest answer to a key | 736 ms | 436 ms, six searches each | −41 % |
+| … how long the page stood still at most | 732 ms (700 to 1208) | 445 ms (416 to 644) | −39 % |
+| Scrolling the home page, a library and a film page | 0 to 5 % missing | 0 to 3 % missing | about the same, it was good before |
+| Opening a menu, the first search after a start, opening a library, back to the home page | | | the same |
+| Start, playing a film, closing it | | | the same |
+| Memory of all processes after the walk through the pages | 293 MB | 309 MB | +5 %, probably for the finished pictures of P26 |
+
+**How smooth is measured:** by the pictures that really reach the screen (`Display::FrameDisplayed` in a trace of the browser), and by how often the page could not answer in time for one of them. Two traps, both walked into: events made up inside of the browser turn each step of the wheel into a movement of its own, and look far worse than a real wheel. And where nothing moves, no new picture is drawn, which looks like a missing one. So for the posters of a library, a small dot was moving all the time.
+
 ## Changes
 
 ### P1: One event for every change of the page
@@ -217,7 +237,50 @@ Pages: 9 tours with 1.12.1 and 6 with 1.13.0. Starts: 4 each, after one that doe
 - **Risk:** if anything in the new page fails, the normal wizard is shown.
 - **On Windows,** on a computer of GitHub: 8.5 s with the window, while pictures were taken of it all the time. There is no number for the old window there. Without a window, as for updates from within Proteus, nothing changed: 7.4 s, and 7.7 s for 1.13.0. The setup has grown from 135.3 to 137.5 MB.
 
+### P22: Measuring only when it costs nothing
+- **Files:** `proteusLens.js`, `proteusTheme.js`, `proteusSpeed.js`, `proteusWay.js`
+- **Problem:** while the pointer moved, the page could not keep up. Every second picture on the screen showed an old state: the light was behind the pointer, and buttons came late.
+- **Cause:** for each movement, the light asked where up to 80 buttons are, right after it had changed some. Each time, the browser had to work out the whole page for that. And the watcher that spares add-ons needless work looked at every one of these changes.
+- **Change:** places are measured right after a picture was drawn, when the answer is known anyway, and kept until the page moves. The light only writes, and only to what is within its reach. What is far away changes in larger steps. The watcher ignores what only the light writes.
+- **Before and after:** the light took 515 ms of the processor in 4 s, now 54. The watcher 165, now 24.
+- **Risk:** up to 0.4 s after something has moved by itself, the light can stand where it was before.
+
+### P23: Not for a pointer that only passes
+- **Files:** `proteusWay.js`, `proteusSpeed.js`, `proteusTheme.js`, `proteusCards.js`, `proteusLens.js`, `proteusQuick.js`, `proteusAhead.js`
+- **Problem:** each poster on the way of the pointer got its buttons, grew, and had its film fetched, for a fifth of a second.
+- **Change:** all of that waits until the pointer rests on a poster for 0.06 s and has slowed down. A click or the keyboard never waits. The five buttons of a poster fade together, not each in a layer of its own.
+- **Before and after:** see the table. With P22, the page is busy for 70 % of the time while the pointer crosses a library, before for 98 %.
+- **A trap on the way:** in the first version of this, a click right after reaching a poster was lost. In a library, the picture does nothing by itself: the layer with the buttons above it opens the film, and that came too late. Now nothing changes on a poster while the mouse button is down, and the click is given to that layer. No measurement had shown it, only a walk through the pages with real clicks.
+- **Risk:** the buttons of a poster come 0.06 s later.
+
+### P24: The large picture of the home page
+- **Files:** `proteusLens.js`
+- **Problem:** while the pointer crossed *Continue Watching*, the browser went through all of its memory 9 to 18 times in 4 seconds.
+- **Cause:** each poster on the way changed the large picture, and each change drew three more as large as the window, 8 MB each. They stayed until the next clean-up: up to 510 MB.
+- **Change:** the soft versions are drawn as small as they are fine, and everything is given back at once. With P23, a picture only changes when the pointer stays.
+- **Before and after:** 12 clean-ups, now 1. The picture is the same: compared in blocks of 8 by 8 pixels, the largest difference is 2 of 255.
+- **Risk:** low.
+
+### P25: The second search
+- **Files:** `proteusCards.js`, `proteusSpeed.js`
+- **Problem:** the second search and every one after it stood still for 0.7 to 1.4 s.
+- **Cause:** two things, each with the 600 posters of the search before. Proteus went through a list that the browser counts from its start again after every change. And an add-on of the server looked for its button in the whole page after every change. Proteus slows down such add-ons, but did not recognise those that come with the *JavaScript Injector*.
+- **Change:** a list that stays as it is, and these add-ons are recognised.
+- **Before and after:** the page is blocked for 1.3 s in all, before 2.8 s. The rest is the web app and another add-on that build their posters.
+- **Risk:** an add-on from the *JavaScript Injector* hears of a change up to 0.2 seconds later, as all others do since 1.0.
+
+### P26: Lists and windows that scroll inside of a page
+- **Files:** `main.cpp`
+- **Problem:** in the settings window, every eighth picture was missing while scrolling.
+- **Cause:** the browser drew all of it again for each step. It only makes a finished picture of it, which is then moved, on fine screens. On others it prefers letters with coloured edges, and those can't be on such a picture.
+- **Change:** `--enable-prefer-compositing-to-lcd-text`, a switch of the browser.
+- **Before and after:** 17 of 143 pictures missing, now 1, twelve rounds each.
+- **Risk:** on Windows with a normal screen, letters in such lists may have grey edges now, not coloured ones. On the laptop with Linux, they look the same.
+
 ## Tried and left out
+
+**For smoothness, 1.14.0:** the web app locks the page while a menu is open. Leaving that out saves 1.5 ms, so it stays. That a menu needs about 0.1 s to open is the work of the web app itself.
+
 
 What other browsers do to be fast, tried in Proteus 1.13.0 on 1 January 2027. The laptop was in its performance mode, the versions took turns.
 
@@ -249,6 +312,8 @@ What other browsers do to be fast, tried in Proteus 1.13.0 on 1 January 2027. Th
 **Checked again for 1.13.0:** all 8 tests, the three themes, 32 wild tours through the pages (always the right page, no errors; once, the copy of the home page was still there after 4 s, and then left by itself), playing and closing a film, a start without a server, and one with a server that never answers (the address page comes after 6 s).
 
 **The new setup, with Wine:** installing, updating, cancelling halfway, for everyone, quietly, starting Proteus again afterwards, removing with and without the settings, only with the keyboard, and at 100, 125 and 150 %. On Windows, on a computer of GitHub: installing, updating while Proteus is open, and removing. Not tested anywhere: the question of Windows for administrator rights, which *For everyone* leads to.
+
+**Checked again for 1.14.0:** all 8 tests, the three themes, two walks through all kinds of pages, 16 wild tours (always the right page, no errors), 540 quick clicks on posters at ten different moments (none is lost), and 34 that open a film or series, also 0.15 to 1.2 s after opening a library (always the right one).
 
 **Not tested:** Windows on a real computer, a real touchpad, resuming after the laptop slept, and other servers.
 

@@ -33,9 +33,14 @@
     const spots = new Map();
     const here = () => window.navigation?.currentEntry?.key;
     window.addEventListener('scroll', () => {
-        spots.delete(here());
-        spots.set(here(), window.scrollY);
-        if (spots.size > 60) spots.delete(spots.keys().next().value);
+        const key = here();
+        // (to ask for it in the middle of scrolling makes the browser work out the whole page, 16 ms each time)
+        window.proteusCalm('spot', () => {
+            if (here() !== key) return;
+            spots.delete(key);
+            spots.set(key, window.scrollY);
+            if (spots.size > 60) spots.delete(spots.keys().next().value);
+        });
     }, { passive: true });
     window.proteusSpot = () => spots.get(here()) ?? 0;
 
@@ -62,4 +67,114 @@
         requestAnimationFrame(send);
         setTimeout(send, 250);
     };
+
+    // Where something is on the screen, for the light that follows the pointer. It is measured in such a moment
+    // and holds for a while, or until something scrolls. Nothing is known yet at the first time.
+    const boxes = new WeakMap(), wanted = new Set();
+    let movedAt = 0;
+    const onMoved = () => { movedAt = performance.now(); };
+    window.addEventListener('scroll', onMoved, { capture: true, passive: true });
+    window.addEventListener('resize', onMoved, { passive: true });
+    window.proteusBox = element => {
+        const known = boxes.get(element), isKnown = known?.time > movedAt;
+        if (!isKnown || performance.now() - known.time > 300) {
+            wanted.add(element);
+            window.proteusCalm('boxes', () => {
+                const time = performance.now();
+                for (const one of wanted) boxes.set(one, { box: one.getBoundingClientRect(), time });
+                wanted.clear();
+            });
+        }
+        return isKnown ? known.box : undefined;
+    };
+
+    // Whether the pointer stays where it is, or is on its way to something else. A wide poster is below it for a fifth
+    // of a second even then, and everything that gets ready for it would be for nothing.
+    const QUICK = 0.6;          // pixels in a millisecond
+    let spot = [0, 0, 0], speed = 0;
+    document.addEventListener('pointermove', e => {
+        const time = e.timeStamp - spot[2];
+        if (time < 24) return;
+        speed = Math.hypot(e.clientX - spot[0], e.clientY - spot[1]) / time;
+        spot = [e.clientX, e.clientY, e.timeStamp];
+    }, { capture: true, passive: true });
+    const isPassing = () => speed > QUICK && performance.now() - spot[2] < 60;
+    // Does something after this time, but not before the pointer has slowed down. Returns what calls it off.
+    window.proteusSlowly = (work, time) => {
+        let timer = 0;
+        const look = () => { if (isPassing()) timer = setTimeout(look, 30); else work(); };
+        timer = setTimeout(look, time);
+        return () => clearTimeout(timer);
+    };
+
+    // A poster that the pointer stays on. Its buttons, and that it gets a little larger, are a lot of work for the
+    // browser: each time, it builds them, finds a place for them and makes layers on the graphics chip, and takes all of it
+    // away again. On the way across a page, or while the page moves below the pointer, nobody can see that.
+    const REST = 60;
+    let under = null, callOff = () => {};
+    let pressed = null;
+    const onRest = () => {
+        if (under && under === pressed) return;
+        const pause = movedAt + 2 * REST - performance.now();
+        if (pause > 0) return callOff = window.proteusSlowly(onRest, pause);
+        if (!under?.isConnected) return;
+        document.dispatchEvent(new CustomEvent('proteusrest', { detail: under }));
+        under.toggleAttribute('data-proteus-rest', true);
+    };
+    const onCard = card => {
+        if (card === under) return;
+        callOff();
+        under?.removeAttribute('data-proteus-rest');
+        under = card;
+        if (card) callOff = window.proteusSlowly(onRest, REST);
+    };
+    document.addEventListener('pointerover', e => onCard(e.target.closest?.('.card') ?? null), { capture: true, passive: true });
+    window.addEventListener('pointerout', e => { if (!e.relatedTarget) onCard(null); }, { passive: true });    // out of the window
+
+    // A click needs the same thing below the pointer when the button goes down and when it comes up again. So whatever
+    // a poster shows at that moment stays until then. Otherwise its buttons come in between, as the
+    // poster gets the focus, and a quick click is lost.
+    const letGo = () => {
+        if (!pressed) return;
+        const card = pressed;
+        pressed = null;
+        // (the click itself comes right after this)
+        setTimeout(() => {
+            if (card !== pressed) card.removeAttribute('data-proteus-press');
+            if (card !== under || card === pressed || card.hasAttribute('data-proteus-rest')) return;
+            callOff();
+            callOff = window.proteusSlowly(onRest, REST);
+        });
+    };
+    document.addEventListener('pointerdown', e => {
+        letGo();
+        const card = e.target.closest?.('.card');
+        if (!card || card.hasAttribute('data-proteus-rest')) return;
+        if (e.target.closest('.cardOverlayContainer')) return card.toggleAttribute('data-proteus-rest', under === card);
+        pressed = card;
+        card.toggleAttribute('data-proteus-press', true);
+    }, { capture: true, passive: true });
+    for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, letGo, { capture: true, passive: true });
+
+    // In a library, the picture of a poster does nothing by itself. What opens the film is the layer with the buttons above
+    // it, which isn't there yet for a quick click, or while the page is still being built. So that layer gets the click.
+    let clicks = 0;
+    window.addEventListener('click', e => {
+        const mine = ++clicks;
+        const card = e.isTrusted && e.target.closest?.('.cardScalable')?.closest('.card');
+        if (!card || e.target.closest('.itemAction, .itemSelectionPanel, a, button, input, label')) return;
+        const give = () => {
+            const layer = card.querySelector('.cardScalable .cardOverlayContainer.itemAction');
+            layer?.dispatchEvent(new MouseEvent('click', e));
+            return !!layer;
+        };
+        if (give()) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            return;
+        }
+        const until = performance.now() + 500;
+        const later = () => { if (mine === clicks && card.isConnected && performance.now() < until && !give()) requestAnimationFrame(later); };
+        requestAnimationFrame(later);
+    }, { capture: true });
 })();

@@ -298,14 +298,14 @@
     const whenIdle = (work, timeout) => requestIdleCallback(work, { timeout });
 
     // The film under the pointer, or that has the focus
-    let near = 0, nearId = '';
+    let callOff = () => {}, nearId = '';
     const look = target => {
         const card = target.closest?.('.card[data-id], a[href*="details?id="], .listItem[data-id]');
         const id = card && (card.dataset.id || (/[?&]id=([0-9a-f-]+)/i.exec(card.getAttribute('href') || '') || [])[1]);
         if (id === nearId) return;
         nearId = id;
-        clearTimeout(near);
-        if (id && /^[0-9a-f-]{32,36}$/i.test(id) && card.dataset.isfolder !== 'true') near = setTimeout(film, 70, id);
+        callOff();
+        if (id && /^[0-9a-f-]{32,36}$/i.test(id) && card.dataset.isfolder !== 'true') callOff = window.proteusSlowly(() => film(id), 70);
     };
     document.addEventListener('pointerover', e => look(e.target), { capture: true, passive: true });
     document.addEventListener('focusin', e => look(e.target), { capture: true, passive: true });

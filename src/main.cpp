@@ -622,6 +622,10 @@ int main(int argc, char *argv[])
     // Disable QtWebEngine's automatic MPRIS registration - we handle it ourselves
     chromiumFlags << "--disable-features=MediaSessionService,HardwareMediaKeyHandling";
 #endif
+    // Lists, menus and windows inside of a page get a finished picture that is only moved, as the page itself does.
+    // Otherwise all of it is drawn again for each step, and every eighth picture was missing. (The browser
+    // does this by itself on fine screens. On others it prefers coloured edges on letters, which it can't have then.)
+    chromiumFlags << "--enable-prefer-compositing-to-lcd-text";
     useSmallAtlas();
     if (readMemorySaver())
     {

@@ -318,6 +318,8 @@
         wait = setTimeout(() => window.proteusCalm('copying', () => {
             const home = settled();
             if (!home) return;
+            // (looking at every poster takes 11 ms, and nothing has come to rest while the page moves)
+            if (performance.now() - scrolling < PAUSE) return copyLater(900, looks);
             const now = look(home, nameOf());
             if (!now || now !== seen) {
                 if (looks < MOST_LOOKS) copyLater(PAUSE, looks + 1, now);

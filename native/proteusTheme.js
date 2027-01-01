@@ -459,6 +459,8 @@ ${on} :is(.raised, .fab, .btnPlay, .smart-search-btn, .MuiButton-root) {
 ${on} :is(.paper-icon-button-light, .listItem-border, .actionSheetMenuItem) {
     transition: opacity 0.12s ease, background-color 0.14s ease, color 0.14s ease;
 }
+/* (for whatever has no frame of its own: the one of the browser is orange or blue. It gives way to every other rule.) */
+:where(${on}) :where(:focus-visible) { outline: 1.5px solid rgba(214, 226, 238, 0.8); outline-offset: 2px; }
 ${on} :is(.emby-button, .paper-icon-button-light, .MuiButtonBase-root):focus-visible {
     outline: 1.5px solid rgba(214, 226, 238, 0.8);
     outline-offset: 2px;
@@ -741,7 +743,8 @@ ${on} .cardScalable {
     position: relative;
 }
 /* Only as large as the row has room for: more was cut off at the top */
-${on} body:not(.is-scrolling) .card-hoverable.card-hoverable:hover { transform: scale(1.03) !important; }
+${on} body:not(.is-scrolling) .card-hoverable.card-hoverable:hover { transform: none !important; }
+${on} body:not(.is-scrolling) .card-hoverable.card-hoverable[data-proteus-rest]:hover { transform: scale(1.03) !important; }
 ${on} .cardBox:not(.visualCardBox) > .cardScalable::before {
     content: "";
     position: absolute;
@@ -1438,10 +1441,12 @@ ${isOn() ? '' : `.MuiFormControl-root:has(> label input[name="disableCustomCss"]
     let event = null;
     const move = () => {
         const { clientX, clientY } = event;
+        // (Proteus Lens lights the pictures in its own way)
+        const card = target?.matches(controls) ? target : document.documentElement.dataset.proteus === 'lens' ? null : target?.querySelector('.cardScalable');
+        const box = card && window.proteusBox(card);
+        if (card && !box) return requestAnimationFrame(move);
         event = null;
-        const card = target?.matches(controls) ? target : target?.querySelector('.cardScalable');
         if (!card) return;
-        const box = card.getBoundingClientRect();
         card.style.setProperty('--proteus-x', `${Math.round(clientX - box.left)}px`);
         card.style.setProperty('--proteus-y', `${Math.round(clientY - box.top)}px`);
     };

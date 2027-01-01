@@ -33,12 +33,14 @@
         return entry.answer;
     };
     window.proteusItem = learn;
-    let rests = 0;
+    let callOff = () => {};
     const onPointer = e => {
-        clearTimeout(rests);
+        callOff();
         const element = e.target.closest?.('[data-id][data-type]');
         if (!element || !FILMS.has(element.dataset.type) || !isOn()) return;
-        rests = setTimeout(() => learn(element.dataset.id).catch(() => null), e.type === 'pointerover' ? 130 : 0);
+        const get = () => learn(element.dataset.id).catch(() => null);
+        if (e.type === 'pointerover') callOff = window.proteusSlowly(get, 130);
+        else get();
     };
     for (const name of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(name, onPointer, { capture: true, passive: true });
 

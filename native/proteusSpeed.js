@@ -23,7 +23,8 @@
     // Without a new field, there is nothing to find. The sleep timer only looks for the controls of a film.
     const ONLY = [[/\/JellyTweaks\//, 'input, select, textarea, .viewOrderList, .folderGroupList, .subtitleAppearanceSection'],
         [/\/Jellysleep_/, '.nowPlayingBar, .nowPlayingBarRight, .videoOsdBottom, .btnUserRating, .btnJellysleep']];
-    const isAddOn = line => /https?:/.test(line) && !/\/web\/[^\s:?]+\.js/.test(line);
+    // (what the JavaScript Injector brings has a name, but no address)
+    const isAddOn = line => /https?:|JavaScriptInjector\//.test(line) && !/\/web\/[^\s:?]+\.js/.test(line);
     const shallow = new WeakMap();      // list -> the add-ons that only wait for new elements in it
     // For what is completed later than the add-ons expect, see proteusCards.js
     window.proteusAdded = element => {
@@ -686,6 +687,7 @@
     // ---- Keeping up with the page ----
 
     const isStyle = node => node.nodeName === 'STYLE' || node.nodeName === 'LINK';
+    const bare = style => style?.replace(/--(?:lens-|proteus-|near\b|x\b)[\w-]*:[^;]*;?\s*/g, '').trim() ?? '';
     new Watcher(records => {
         let styles = false;
         for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
@@ -698,6 +700,8 @@
                     changed.add(target);
                 }
             } else if (asksForStyle) {
+                // (the light writes its values there, and no rule asks for those)
+                if (attributeName === 'style' && bare(oldValue) === bare(target.getAttribute('style'))) continue;
                 isNew = true;
                 styled.add(target);
             }
@@ -866,12 +870,15 @@
    layers stay behind when the fade is over */
 .card :is(img, .cardImageContainer, .blurhash-canvas) { transition: none !important; animation: none !important; }
 
-/* The buttons on a poster are there while the pointer or the focus is on it. Five of them, invisible
+/* The buttons on a poster are there while the pointer rests or the focus is on it. Five of them, invisible
    but with all their shapes, were more than half of the work for each poster. Whoever uses the keys
    can go through all of them as always. */
-html:not(.layout-tv, .proteusKeys) .card:not(:hover, :focus-within) .cardOverlayContainer { display: none; }
+html:not(.layout-tv, .proteusKeys) .card:is([data-proteus-press], :not([data-proteus-rest], :focus-within)) .cardOverlayContainer { display: none; }
 .card .cardOverlayContainer { transition: opacity 0.12s ease, display 0.12s allow-discrete; }
-@starting-style { .card:is(:hover, :focus-within) .cardOverlayContainer { opacity: 0; } }
+@starting-style { .card:is([data-proteus-rest], :focus-within) .cardOverlayContainer { opacity: 0; } }
+/* They fade together with what they are in. Each one that fades by itself was a layer of its own, for all of its
+   0.2 seconds: five for each poster that the pointer passes. */
+html:not(.layout-tv, .proteusKeys) .card .cardOverlayContainer .cardOverlayButton-hover { opacity: 1; transition-property: color, background-color, transform !important; }
 `);
     document.adoptedStyleSheets.push(sheet);
     document.addEventListener('keydown', e => {
