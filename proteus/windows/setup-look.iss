@@ -66,6 +66,7 @@ var
   LookTurn, LookDone: Extended;
   LookLight, LookReady, LookLineAt, LookStill, LookStart: Integer;
   LookSpot: TLookSpot;
+  LookShown: LongWord;                     // when this page came
   LookWasDown, LookKeys, LookSwitch, LookIsUpdate, LookIsQuestion, LookAgreed: Boolean;
 
 function SetTimer(Window, Id: NativeUInt; Milliseconds: LongWord; Action: NativeUInt): NativeUInt;
@@ -96,6 +97,8 @@ function CreateRectRgn(Left, Top, Right, Bottom: Integer): NativeUInt;
   external 'CreateRectRgn@gdi32.dll stdcall';
 function SetWindowRgn(Window: HWND; Region: NativeUInt; Redraw: Boolean): Integer;
   external 'SetWindowRgn@user32.dll stdcall';
+function GetTickCount: LongWord;
+  external 'GetTickCount@kernel32.dll stdcall';
 function GetDpiForSystem: LongWord;
   external 'GetDpiForSystem@user32.dll stdcall';
 function DwmSetWindowAttribute(Window: HWND; Attribute: LongWord; var Value: Integer; Size: LongWord): Integer;
@@ -586,6 +589,7 @@ var
   At: Integer;
 begin
   HideParts;
+  LookShown := GetTickCount;
   LookGauge := nil;
   LookTitle.Top := Sized(360);
   CoverWizard(True);
@@ -698,6 +702,9 @@ procedure LookClick(Sender: TObject);
 var
   I, Number: Integer;
 begin
+  // The second half of a double click belongs to the page before
+  if GetTickCount - LookShown < 400 then
+    Exit;
   Number := -1;
   for I := 0 to GetArrayLength(LookParts) - 1 do
     if LookParts[I].Control = Sender then

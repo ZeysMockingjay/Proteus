@@ -64,7 +64,8 @@ LicenseFile=
 DisableDirPage=auto
 DirExistsWarning=no
 DisableReadyPage=yes
-CloseApplications=yes
+; The processes of the browser engine have no window that could be asked to close. "yes" gives up on them.
+CloseApplications=force
 ; Every other file is only ever open in one of these. Asking Windows about hundreds of them takes a while.
 CloseApplicationsFilter=Proteus.exe,QtWebEngineProcess.exe
 RestartApplications=no

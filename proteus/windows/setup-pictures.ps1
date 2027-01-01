@@ -5,7 +5,7 @@
 param([Parameter(Mandatory)] [string] $Setup)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Mouse { [DllImport("user32.dll")] public static extern void mouse_event(uint how, uint x, uint y, uint data, UIntPtr more); }'
+Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Mouse { [DllImport("user32.dll")] public static extern void mouse_event(uint how, uint x, uint y, uint data, UIntPtr more); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l); }'
 New-Item -ItemType Directory -Force pictures | Out-Null
 $folder = "$env:LOCALAPPDATA\Programs\Proteus"
 $failed = @()
@@ -39,23 +39,29 @@ function Get-Brightness($p) {
     for ($x = 5; $x -lt $p.Width; $x += 9) { for ($y = 40; $y -lt $p.Height; $y += 9) { $sum += $p.GetPixel($x, $y).GetBrightness(); $n++ } }
     $sum / $n
 }
-function Test-Done($wizard) {
-    [bool] ($wizard.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match '^Open Proteus$' -and -not $_.Current.IsOffscreen })
+function Test-Button($wizard, $name) {
+    # (a part that goes away while it is asked is an error)
+    try { [bool] ($wizard.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -eq $name -and -not $_.Current.IsOffscreen }) } catch { $false }
 }
 function Push-Button($wizard, $names) {
     $buttons = $wizard.FindAll('Descendants', (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::IsEnabledProperty, $true)))
     foreach ($b in $buttons) {
         if ($b.Current.ClassName -like '*Button*' -and $names -contains ($b.Current.Name -replace '[&>< ]', '')) {
-            $pattern = $null
-            if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref] $pattern)) { $pattern.Invoke(); return $true }
-            # Our buttons are drawn, and may not offer that. Then with the mouse.
+            # With the mouse. Pressed through UI Automation, it only comes back when everything after it is done.
             $r = $b.Current.BoundingRectangle
             if ($b.Current.IsOffscreen -or $r.Width -lt 1) { continue }
+            $name = $b.Current.Name
             [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
             Start-Sleep -Milliseconds 300
             [Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
             Start-Sleep -Milliseconds 60
             [Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+            for ($k = 0; $k -lt 40; $k++) {
+                Start-Sleep -Milliseconds 100
+                try { if ($b.Current.IsOffscreen -or $b.Current.Name -ne $name) { return $true } } catch { return $true }
+            }
+            Write-Output "::warning::The mouse did nothing at `"$name`"" | Out-Host
+            [Mouse]::PostMessage([IntPtr] $b.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
             return $true
         }
     }
@@ -80,7 +86,7 @@ while (((Get-Date) - $since).TotalSeconds -lt 90) {
     $sum = 0.0; $most = 0.0
     for ($x = [int]($p.Width * 0.42); $x -lt $p.Width * 0.58; $x += 3) { for ($y = [int]($p.Height * 0.15); $y -lt $p.Height * 0.46; $y += 3) { $v = $p.GetPixel($x, $y).GetBrightness(); $sum += $v; if ($v -gt $most) { $most = $v } } }
     $p.Dispose()
-    if (Test-Done $wizard) { break }
+    if (Test-Button $wizard 'Open Proteus') { break }
     $count++
     if ($most -lt 0.5) { $empty++ } else { $seen[[math]::Round($sum, 1)] = 1 }
 }
@@ -98,11 +104,16 @@ if (-not (Push-Button $wizard @('Update'))) { throw 'no button "Update"' }
 $isAsked = $false; $isDone = $false
 for ($i = 0; $i -lt 120 -and -not $isDone; $i++) {
     Start-Sleep -Milliseconds 500
-    if (-not $isAsked -and (Push-Button $wizard @('CloseProteusandgoon'))) { $isAsked = $true; (Get-Picture $wizard 'setup-6-open').Dispose() }
-    elseif (Test-Done $wizard) { $isDone = Push-Button $wizard @('Close') }
+    if (-not $isAsked -and (Test-Button $wizard 'Close Proteus and go on')) {
+        $isAsked = $true
+        Start-Sleep -Milliseconds 600
+        (Get-Picture $wizard 'setup-6-open').Dispose()
+        $null = Push-Button $wizard @('CloseProteusandgoon')
+    }
+    elseif (Test-Button $wizard 'Open Proteus') { $isDone = Push-Button $wizard @('Close') }
 }
 if (-not $isAsked) { $failed += 'it did not say that Proteus is open' }
-if (-not $isDone) { $failed += 'the update did not end' }
+if (-not $isDone) { $failed += 'the update did not end'; (Get-Picture $wizard 'setup-6-stuck').Dispose() }
 Get-Process Proteus -ErrorAction Ignore | Stop-Process -Force
 if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Proteus.lnk")) { $failed += 'no icon on the desktop' }
 Select-String -Path setup.log, setup2.log -Pattern 'The look|xception' | ForEach-Object { $_.Line }
@@ -119,5 +130,6 @@ for ($i = 0; $i -lt 60 -and (Test-Path "$folder\Proteus.exe"); $i++) {
 Start-Sleep 2
 if (Test-Path "$folder\Proteus.exe") { $failed += 'it was not removed' }
 if (Test-Path "$folder\setup") { $failed += 'the pictures of the setup are still there' }
+Copy-Item setup.log, setup2.log pictures
 if ($failed) { throw ($failed -join ', ') }
 Write-Output 'our window, its logo moves, the icon is on the desktop, and it can be removed'
