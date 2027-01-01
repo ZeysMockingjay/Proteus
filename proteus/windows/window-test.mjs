@@ -157,6 +157,17 @@ const update = async (name, { place = 'person', tray = false, how = 'restart' } 
 await update('for one person');
 await update('for everyone', { place: 'everyone' });
 await update('with the icon next to the clock', { tray: true });
+// The way with the question of Windows, which GitHub answers by itself
+if (!only || 'everyone asks'.includes(only)) {
+    await clean();
+    run(oldSetup, [...quiet, '/ALLUSERS']);
+    const exe = PLACES.everyone, before = statSync(exe).ctimeMs, note = path.join(process.cwd(), 'pictures', 'asks.log');
+    try { run(newSetup, [...quiet, '/CLOSEAPPLICATIONS', '/SP-', '/STARTAGAIN=1', '/ASK=1', `/LOG=${note}`]); } catch (e) { console.log(`       ended with ${e.status}`); }
+    let id = 0;
+    for (let i = 0; i < 60 && !id; i++) { await wait(1000); [id = 0] = await running(); }
+    check('update: everyone, with the question of Windows', !!id && statSync(exe).ctimeMs > before, `${statSync(exe).ctimeMs > before ? 'new files' : 'OLD FILES'}, ${id ? 'running' : 'not running'}`);
+    if (existsSync(note)) console.log(`       ${readFileSync(note, 'utf8').split('\n').filter(l => /everyone|did not work|ended with|aborting|successful|exit/i.test(l)).slice(0, 12).join('\n       ')}`);
+}
 await update('closed, and opened again at once', { how: 'close' });
 
 // ---- 2 ----
@@ -191,6 +202,10 @@ for (const light of only && only !== 'window' ? [] : [1, 0]) {
     await page.run('apiPromise.then(a => a.window.toggleFullscreen ? a.window.toggleFullscreen() : a.window.setFullScreen(false)); 1'); await wait(1500);
     await buttons('after full screen');
     await ask(`[W]::Show(${id}, 9)`); await wait(800);
+    await page.run(`apiPromise.then(a => a.settings.setValue('main', 'alwaysOnTop', true)); 1`); await wait(1500);
+    await buttons('always on top');
+    await page.run(`apiPromise.then(a => a.settings.setValue('main', 'alwaysOnTop', false)); 1`); await wait(1500);
+    await buttons('not on top any more');
     const other = spawn('notepad', [], { stdio: 'ignore' }); await wait(2500); await ask(`[W]::Front(${other.pid})`); await wait(800);
     await buttons('in the background');
     await scroll(); await buttons('in the background, scrolling', 6);
