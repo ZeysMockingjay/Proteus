@@ -208,6 +208,29 @@ Pages: 9 tours with 1.12.1 and 6 with 1.13.0. Starts: 4 each, after one that doe
 - **Before and after:** a tour through eleven pages: 7 large clean-ups with 519 ms, now 4 with 212 ms. The longest one 242 ms, now 79. One tour each. The memory at the end was the same, 54 MB.
 - **Risk:** low. Between two quiet moments, it can be more.
 
+### P21: The Windows setup draws only what is seen
+- **Files:** `setup-look.iss`, `setup-look.py` (both new), `JellyfinDesktop.iss.in`
+- **Problem:** with its window, an installation took twice as long as without one.
+- **Cause:** the setup unpacks and draws in the same thread. At every step, its own progress bar was drawn again.
+- **Change:** the setup has one page in the look of Proteus, in front of the normal wizard. The bar and the texts of the wizard behind it are hidden and only count. The pictures of the logo are read and shrunk once, while the first page is shown.
+- **Before and after:** 3.7 s with the normal wizard, now 2.0 to 2.2 s, and 1.8 s without any window. Measured with Wine on the laptop, with a package of 120 MB that can't be compressed, two to three times each.
+- **Risk:** if anything in the new page fails, the normal wizard is shown. Not measured on Windows yet.
+
+## Tried and left out
+
+What other browsers do to be fast, tried in Proteus 1.13.0 on 1 January 2027. The laptop was in its performance mode, the versions took turns.
+
+| Trick | Result |
+|---|---|
+| 19 switches of Chromium that Chrome turns on from afar, or tries out, and that Qt leaves off (network and drawing tasks, decoding pictures ahead, messages between processes, and others) | 3 starts and 3 tours through the pages each: the first picture of a page came later, 677 instead of 533 ms in eleven pages together. Nothing else was clearly better |
+| More threads for drawing, and drawing without copies (`--num-raster-threads=4 --enable-zero-copy`) | no gain, 3 each |
+| More room for young data of the scripts (`--min-semi-space-size`, 8 and 16 MB) | looked like 18 % less blocking at the start after 3 starts. After 12 starts each, nothing was left of it: −52 ms of 1278, somewhere between −160 and +125 |
+| Never forgetting translated scripts (`--no-flush-bytecode`) | no reliable gain, 3 each |
+| Translating all scripts ahead, in the background (`--no-lazy`) | no gain, 12 starts each |
+| The quick first stage of translation for everything (`--always-sparkplug`) | the home page is there 60 ms later, 12 starts each |
+| Keeping translated scripts between two starts, as every browser does | not possible from outside. Qt WebEngine never turns it on, see 6 below |
+| Building the engine for newer processors, as Thorium does | needs an engine of our own. In public tests, Thorium is not faster than Chrome |
+
 ## Regression report
 
 | Checked | Result |
@@ -223,6 +246,8 @@ Pages: 9 tours with 1.12.1 and 6 with 1.13.0. Starts: 4 each, after one that doe
 | *Keep Proteus Ready* | back after 55 ms (25 to 59) |
 
 **Checked again for 1.13.0:** all 8 tests, the three themes, 32 wild tours through the pages (always the right page, no errors; once, the copy of the home page was still there after 4 s, and then left by itself), playing and closing a film, a start without a server, and one with a server that never answers (the address page comes after 6 s).
+
+**The new setup, with Wine:** installing, updating, cancelling halfway, for everyone, quietly, starting Proteus again afterwards, removing with and without the settings, only with the keyboard, and at 100, 125 and 150 %. Not possible there: the page that says that Proteus is still open, and the question of Windows for administrator rights. `setup-pictures.ps1` checks the first of the two on GitHub.
 
 **Not tested:** Windows on a real computer, a real touchpad, resuming after the laptop slept, and other servers.
 
