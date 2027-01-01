@@ -201,7 +201,9 @@ def word(text, t, s, switch=None, draw=None):
     room = 39 * s if switch is not None else 0
     # (next to a switch it only grows away from it)
     middle = size[0] / 2 + room / 2 + (wide * (grow - 1) * 0.5 + 2.2 * s * t if room else 0)
-    reach = min(WORD * s / 2 - 1, (wide + room) / 2 + 42 * s)
+    # (the cross only has 48 pixels, in the corner)
+    reach = 23 * s if draw else min(WORD * s / 2 - 1, (wide + room) / 2 + 42 * s)
+    high = min(reach, size[1] / 2 - 1)
     stops = ((0, 0.4), (0.26, 0.24), (0.54, 0.1), (0.78, 0.03), (1, 0))
     def fall(u):
         for (a, p), (b, q) in zip(stops, stops[1:]):
@@ -209,7 +211,7 @@ def word(text, t, s, switch=None, draw=None):
                 return p + (q - p) * (u - a) / (b - a)
         return 0
     if t:
-        put(out, (230, 239, 248), ellipse(size, (size[0] / 2, size[1] / 2), (reach * (0.82 + 0.18 * t), (size[1] / 2 - 1) * (0.82 + 0.18 * t)), fall), 0.62 * t)
+        put(out, (230, 239, 248), ellipse(size, (size[0] / 2, size[1] / 2), (reach * (0.82 + 0.18 * t), high * (0.82 + 0.18 * t)), fall), 0.62 * t)
     ink = tuple(round(a + (255 - a) * t) for a in (214, 226, 238))
     if draw:
         big = Image.new('L', (size[0] * 4, size[1] * 4))

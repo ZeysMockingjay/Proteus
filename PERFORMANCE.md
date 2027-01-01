@@ -214,7 +214,8 @@ Pages: 9 tours with 1.12.1 and 6 with 1.13.0. Starts: 4 each, after one that doe
 - **Cause:** the setup unpacks and draws in the same thread. At every step, its own progress bar was drawn again.
 - **Change:** the setup has one page in the look of Proteus, in front of the normal wizard. The bar and the texts of the wizard behind it are hidden and only count. The pictures of the logo are read and shrunk once, while the first page is shown.
 - **Before and after:** 3.7 s with the normal wizard, now 2.0 to 2.2 s, and 1.8 s without any window. Measured with Wine on the laptop, with a package of 120 MB that can't be compressed, two to three times each.
-- **Risk:** if anything in the new page fails, the normal wizard is shown. Not measured on Windows yet.
+- **Risk:** if anything in the new page fails, the normal wizard is shown.
+- **On Windows,** on a computer of GitHub: 8.5 s with the window, while pictures were taken of it all the time. There is no number for the old window there. Without a window, as for updates from within Proteus, nothing changed: 7.4 s, and 7.7 s for 1.13.0. The setup has grown from 135.3 to 137.5 MB.
 
 ## Tried and left out
 
@@ -247,7 +248,7 @@ What other browsers do to be fast, tried in Proteus 1.13.0 on 1 January 2027. Th
 
 **Checked again for 1.13.0:** all 8 tests, the three themes, 32 wild tours through the pages (always the right page, no errors; once, the copy of the home page was still there after 4 s, and then left by itself), playing and closing a film, a start without a server, and one with a server that never answers (the address page comes after 6 s).
 
-**The new setup, with Wine:** installing, updating, cancelling halfway, for everyone, quietly, starting Proteus again afterwards, removing with and without the settings, only with the keyboard, and at 100, 125 and 150 %. Not possible there: the page that says that Proteus is still open, and the question of Windows for administrator rights. `setup-pictures.ps1` checks the first of the two on GitHub.
+**The new setup, with Wine:** installing, updating, cancelling halfway, for everyone, quietly, starting Proteus again afterwards, removing with and without the settings, only with the keyboard, and at 100, 125 and 150 %. On Windows, on a computer of GitHub: installing, updating while Proteus is open, and removing. Not tested anywhere: the question of Windows for administrator rights, which *For everyone* leads to.
 
 **Not tested:** Windows on a real computer, a real touchpad, resuming after the laptop slept, and other servers.
 
