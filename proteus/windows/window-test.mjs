@@ -12,7 +12,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 
 if (!process.env.CI) throw new Error('This only runs in CI.');
-const [, , oldSetup, newSetup] = process.argv;
+const [, , oldSetup, newSetup, only = ''] = process.argv;    // only: part of the names of updates, or "window"
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0;
 const check = (name, ok, more = '') => { console.log(`${ok ? 'ok  ' : 'BAD '} ${name} ${more}`); if (!ok) bad++; return ok; };
@@ -114,6 +114,7 @@ const FEED = { PROTEUS_UPDATE_FEED: `http://127.0.0.1:${server.address().port}/l
 
 // ---- 1 ----
 const update = async (name, { place = 'person', tray = false, how = 'restart' } = {}) => {
+    if (only && !name.includes(only)) return;
     await clean();
     run(oldSetup, [...quiet, place === 'person' ? '/CURRENTUSER' : '/ALLUSERS']);
     const exe = PLACES[place], before = statSync(exe).ctimeMs;
@@ -143,6 +144,15 @@ const update = async (name, { place = 'person', tray = false, how = 'restart' } 
     const window = next ? await ask(`[W]::Tell(${next})`) : 'not running';
     check(`update: ${name}`, !!next && isNew && /^window/.test(window), `${isNew ? 'new files' : 'OLD FILES'}, ${window}\n       ${story.join('\n       ')}`);
     await ask(`[W]::Picture('${process.cwd()}\\pictures\\update-${name.replace(/\W+/g, '-')}.png')`);
+    // What the installer says about it, started by hand with the same options
+    if (isNew && next) return;
+    await end();
+    const note = path.join(process.cwd(), 'pictures', 'setup.log');
+    try { run(newSetup, [...quiet, '/CLOSEAPPLICATIONS', '/SP-', '/STARTAGAIN=1', `/LOG=${note}`]); } catch (e) { console.log(`       ended with ${e.status}`); }
+    await wait(20000);
+    for (const f of [note, ...(await ask(`Get-ChildItem $env:TEMP -Filter 'Setup Log*' | ForEach-Object FullName`)).split('\n').map(l => l.trim()).filter(Boolean)])
+        if (existsSync(f)) console.log(`       ---- ${f}\n       ${readFileSync(f, 'utf8').split('\n').slice(0, 60).join('\n       ')}`);
+    console.log(`       afterwards: ${JSON.stringify(await list())}`);
 };
 await update('for one person');
 await update('for everyone', { place: 'everyone' });
@@ -152,7 +162,7 @@ await update('closed, and opened again at once', { how: 'close' });
 // ---- 2 ----
 await clean();
 run(newSetup, [...quiet, '/CURRENTUSER']);
-for (const light of [1, 0]) {
+for (const light of only && only !== 'window' ? [] : [1, 0]) {
     const set = value => ask(`New-Item -Force HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize -ErrorAction Ignore | Out-Null; foreach ($n in 'AppsUseLightTheme', 'SystemUsesLightTheme') { Set-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize $n ${value} -Type DWord }; [W]::NewColours()`);
     await set(light);
     start(PLACES.person);
@@ -173,8 +183,10 @@ for (const light of [1, 0]) {
     await buttons('maximized');
     await scroll(); await buttons('maximized scrolling', 6);
     await ask(`[W]::Picture('${process.cwd()}\\pictures\\bar-${name}-screen.png')`);
-    await ask('[W]::NewColours()'); await wait(800);
-    await buttons('after a change of colours');
+    await set(1 - light); await wait(1200);
+    await buttons('after changing to the other colours');
+    await set(light); await wait(1200);
+    await buttons('after changing back');
     await page.run('apiPromise.then(a => a.window.toggleFullscreen ? a.window.toggleFullscreen() : a.window.setFullScreen(true)); 1'); await wait(1500);
     await page.run('apiPromise.then(a => a.window.toggleFullscreen ? a.window.toggleFullscreen() : a.window.setFullScreen(false)); 1'); await wait(1500);
     await buttons('after full screen');

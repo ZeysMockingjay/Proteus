@@ -9,6 +9,9 @@ on:
       releases:
         description: 'Only test updating and the window, with two releases, such as "v1.13.1 v1.14.0"'
         default: ''
+      only:
+        description: 'Only these of them, such as "everyone" or "window"'
+        default: ''
   push:
     tags: ['v*']
 
@@ -36,12 +39,13 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
         RELEASES: ${{ inputs.releases }}
+        ONLY: ${{ inputs.only }}
       run: |
         $files = foreach ($tag in $env:RELEASES.Split(' ')) {
           gh release download $tag --repo ZeysMockingjay/Proteus --pattern '*-setup.exe' --dir "$env:TEMP\$tag"
           (Get-ChildItem "$env:TEMP\$tag\*-setup.exe").FullName
         }
-        node proteus/windows/window-test.mjs $files[0] $files[1]
+        node proteus/windows/window-test.mjs $files[0] $files[1] $env:ONLY
     - name: Keep the log
       if: always()
       shell: pwsh
