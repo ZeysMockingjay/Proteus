@@ -5,6 +5,10 @@ name: Proteus for Windows
 
 on:
   workflow_dispatch:
+    inputs:
+      releases:
+        description: 'Only test updating and the window, with two releases, such as "v1.13.1 v1.14.0"'
+        default: ''
   push:
     tags: ['v*']
 
@@ -20,9 +24,42 @@ env:
   INNO_SETUP_SHA256: 41b5b3d89c5e03a35edcf5a576e5e7813ac63a584bf6ce4c34b0263972b6bdaa
 
 jobs:
+  # Two releases that exist: finds out quickly what is wrong with them
+  releases:
+    if: github.event_name == 'workflow_dispatch' && inputs.releases != ''
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@v7
+    - name: Update from one to the other
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RELEASES: ${{ inputs.releases }}
+      run: |
+        $files = foreach ($tag in $env:RELEASES.Split(' ')) {
+          gh release download $tag --repo ZeysMockingjay/Proteus --pattern '*-setup.exe' --dir "$env:TEMP\$tag"
+          (Get-ChildItem "$env:TEMP\$tag\*-setup.exe").FullName
+        }
+        node proteus/windows/window-test.mjs $files[0] $files[1]
+    - name: Keep the log
+      if: always()
+      shell: pwsh
+      run: |
+        mkdir -Force pictures | Out-Null
+        Copy-Item -Recurse "$env:LOCALAPPDATA\Proteus\logs" pictures/logs -ErrorAction Ignore
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: window
+        path: pictures
+        if-no-files-found: ignore
+        retention-days: 7
+
   # proteus-libmpv with Deckard's FFmpeg, the same versions as in the Flatpak. Built once for each of
   # them, and kept.
   engine:
+    if: inputs.releases == ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
     container:
