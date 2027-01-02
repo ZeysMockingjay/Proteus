@@ -872,7 +872,7 @@ int main(int argc, char *argv[])
         // Without it, it draws whenever the window wants a picture, which is what the screen does.
         double fastest = 0;
         for (const QScreen* screen : QGuiApplication::screens())
-          fastest = std::max(fastest, screen->refreshRate());
+          fastest = qMax(fastest, screen->refreshRate());
         if (fastest > 62 && SettingsComponent::Get().value(SETTINGS_SECTION_MAIN, "fullRefreshRate").toBool())
         {
           qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-frame-rate-limit " + qgetenv("QTWEBENGINE_CHROMIUM_FLAGS"));

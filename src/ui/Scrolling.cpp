@@ -233,7 +233,7 @@ void Scrolling::measureScreen()
   QScreen* screen = m_window->screen();
   const double rate = screen ? screen->refreshRate() : 0;
   m_length = rate > 20 && rate < 1000 ? 1000 / rate : PICTURE;
-  m_lead = std::min(LEAD, m_length * 0.7);
+  m_lead = qMin(LEAD, m_length * 0.7);
   if (screen)
     connect(screen, &QScreen::refreshRateChanged, this, &Scrolling::measureScreen, Qt::UniqueConnection);
 }
@@ -471,7 +471,7 @@ void Scrolling::planNext(double time)
   double next = pictureAfter(time + m_lead + 0.5);
   if (next < m_picture + m_length / 2)
     next += m_length;
-  m_next.start(std::max(0, int(next - m_lead - time)));
+  m_next.start(qMax(0, int(next - m_lead - time)));
 }
 
 double Scrolling::pictureAfter(double time) const
@@ -498,7 +498,7 @@ void Scrolling::movePage()
   const double time = now();
   keepPace();
   // The next picture that this can still reach. After a break, it is a later one.
-  double picture = pictureAfter(time + std::min(1.5, m_lead / 2));
+  double picture = pictureAfter(time + qMin(1.5, m_lead / 2));
   if (picture < m_picture + m_length / 2)
     picture += m_length;
   m_picture = picture;
