@@ -111,6 +111,7 @@ bool SettingsSection::setValue(const QString& key, const QVariant& value)
     values[entry] = m_values[entry]->value();
 
   values[key] = value;
+  m_toSave.remove(key);
 
   setValues(values);
   return true;
@@ -125,6 +126,10 @@ void SettingsSection::setValueNoSave(const QString& key, const QVariant& value)
   if (m_values[key]->value() == value)
     return;
 
+  if (!m_toSave.contains(key))
+    m_toSave[key] = m_values[key]->value();
+  else if (m_toSave[key] == value)
+    m_toSave.remove(key);
   m_values[key]->setValue(value);
 
   QVariantMap updatedValues;
@@ -140,6 +145,7 @@ void SettingsSection::resetValueNoNotify(const QString& key, QVariantMap& update
   if (!m_values.contains(key))
     return;
 
+  m_toSave.remove(key);
   SettingsValue* val = m_values[key];
 
   if (val->hasDescription())
@@ -187,6 +193,14 @@ const QVariantMap SettingsSection::allValues() const
   for(SettingsValue* val : m_values.values())
     values[val->key()] = val->value();
 
+  return values;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+const QVariantMap SettingsSection::valuesToSave() const
+{
+  QVariantMap values = allValues();
+  values.insert(m_toSave);
   return values;
 }
 

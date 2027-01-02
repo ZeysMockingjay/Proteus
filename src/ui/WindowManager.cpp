@@ -24,6 +24,67 @@
 #include <QtGui/qpa/qplatformwindow_p.h>
 #include <windows.h>
 #include <dwmapi.h>
+#include <QAbstractNativeEventFilter>
+#endif
+
+#ifdef Q_OS_WIN
+namespace
+{
+// The title bar belongs to Windows. On Windows 11 it gets the color of the page, so that both are one
+// surface. Older versions don't know these attributes and keep theirs.
+class TitleBar : public QObject, public QAbstractNativeEventFilter
+{
+public:
+  explicit TitleBar(QWindow* window) : QObject(window), m_window(window)
+  {
+    paint();
+    qApp->installNativeEventFilter(this);
+  }
+
+  ~TitleBar() override { qApp->removeNativeEventFilter(this); }
+
+  bool nativeEventFilter(const QByteArray&, void* message, qintptr* result) override
+  {
+    const MSG* event = static_cast<MSG*>(message);
+    if (!m_window->handle() || event->hwnd != reinterpret_cast<HWND>(m_window->winId()))
+      return false;
+    switch (event->message)
+    {
+      case WM_NCACTIVATE:
+        // While another window is the active one, the buttons would become dark grey on nearly black
+        if (event->wParam)
+          break;
+        *result = DefWindowProcW(event->hwnd, WM_NCACTIVATE, TRUE, event->lParam);
+        return true;
+      case WM_SETTINGCHANGE:
+      case WM_THEMECHANGED:
+      case WM_DWMCOMPOSITIONCHANGED:
+      case WM_DWMCOLORIZATIONCOLORCHANGED:
+      case WM_DISPLAYCHANGE:
+      case WM_DPICHANGED:
+        // Qt goes by the colors of Windows again then. This has to come after that.
+        QTimer::singleShot(0, this, &TitleBar::paint);
+        break;
+      default:
+        break;
+    }
+    return false;
+  }
+
+private:
+  void paint()
+  {
+    const HWND handle = reinterpret_cast<HWND>(m_window->winId());
+    const BOOL dark = TRUE;
+    const COLORREF color = RGB(11, 12, 15), text = RGB(200, 212, 224);
+    DwmSetWindowAttribute(handle, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+    DwmSetWindowAttribute(handle, 35 /* DWMWA_CAPTION_COLOR */, &color, sizeof(color));
+    DwmSetWindowAttribute(handle, 36 /* DWMWA_TEXT_COLOR */, &text, sizeof(text));
+  }
+
+  QWindow* m_window;
+};
+}
 #endif
 
 
@@ -86,17 +147,8 @@ void WindowManager::initializeWindow(QQuickWindow* window)
   if (auto *nativeWindow = window->nativeInterface<QNativeInterface::Private::QWindowsWindow>())
     nativeWindow->setHasBorderInFullScreen(true);
 
-  // Windows 11: the title bar gets the color of the page, so that both are one surface.
-  // Older versions don't know the attributes and keep theirs.
   if (SettingsComponent::Get().value(SETTINGS_SECTION_MAIN, "glassLook").toBool())
-  {
-    const HWND handle = reinterpret_cast<HWND>(window->winId());
-    const BOOL dark = TRUE;
-    const COLORREF color = RGB(11, 12, 15), text = RGB(200, 212, 224);
-    DwmSetWindowAttribute(handle, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
-    DwmSetWindowAttribute(handle, 35 /* DWMWA_CAPTION_COLOR */, &color, sizeof(color));
-    DwmSetWindowAttribute(handle, 36 /* DWMWA_TEXT_COLOR */, &text, sizeof(text));
-  }
+    new TitleBar(window);
 #endif
 
   // Initialize components that need window reference
@@ -194,6 +246,11 @@ void WindowManager::setAlwaysOnTop(bool enable)
 
   Qt::WindowFlags flags = m_window->flags();
   Qt::WindowFlags onTopFlags = Qt::WindowStaysOnTopHint;
+#ifdef Q_OS_WIN
+  // Qt only gives a title bar with its buttons to a window without any wishes. This one has one now.
+  flags |= Qt::WindowTitleHint | Qt::WindowSystemMenuHint | Qt::WindowMinimizeButtonHint | Qt::WindowMaximizeButtonHint
+    | Qt::WindowCloseButtonHint;
+#endif
 
 #if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
   // X11 needs bypass hint, Wayland doesn't support it
@@ -373,7 +430,6 @@ void WindowManager::onVisibilityChanged(QWindow::Visibility visibility)
            << "m_previousVisibility=" << m_previousVisibility;
 
   bool isFS = (visibility == QWindow::FullScreen);
-  bool wasFS = (m_previousVisibility == QWindow::FullScreen);
 
   // Kiosk mode: force back to fullscreen if user tried to exit
   if (!isFS)
@@ -386,21 +442,22 @@ void WindowManager::onVisibilityChanged(QWindow::Visibility visibility)
     }
   }
 
-  // Track previous visibility (only when NOT fullscreen or hidden)
+  // Track previous visibility (only when NOT fullscreen, minimized or hidden)
   // Preserve pre-fullscreen state for restore
-  if (visibility != QWindow::FullScreen && visibility != QWindow::Hidden)
+  if (visibility != QWindow::FullScreen && visibility != QWindow::Hidden && visibility != QWindow::Minimized)
   {
     qDebug() << "onVisibilityChanged: updating m_previousVisibility from" << m_previousVisibility << "to" << visibility;
     m_previousVisibility = visibility;
   }
   else
   {
-    qDebug() << "onVisibilityChanged: NOT updating m_previousVisibility (visibility is FS or Hidden)";
+    qDebug() << "onVisibilityChanged: NOT updating m_previousVisibility (visibility is FS, Minimized or Hidden)";
   }
 
-  // Update fullscreen setting (in-memory only) when state changes
-  if (isFS != wasFS)
+  // Update fullscreen setting (in-memory only) when state changes. A hidden window is still what it was.
+  if (visibility != QWindow::Hidden && isFS != m_wasFullScreen)
   {
+    m_wasFullScreen = isFS;
     SettingsSection* section = SettingsComponent::Get().getSection(SETTINGS_SECTION_MAIN);
     if (section)
       section->setValueNoSave("fullscreen", isFS);
@@ -1005,6 +1062,17 @@ void WindowManager::updateOpenGLInfo() {
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
+void WindowManager::findPage()
+{
+  m_webView = m_window->findChild<QQuickItem*>("web");
+  if (m_webView)
+  {
+    connect(m_webView, SIGNAL(zoomFactorChanged(qreal)), this, SLOT(onZoomFactorChanged()));
+    enforceZoom();
+  }
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
 void WindowManager::enforceZoom()
 {
   if (!m_webView || m_enforcingZoom)
@@ -1022,14 +1090,3 @@ void WindowManager::enforceZoom()
     }
   }
 }
-///////////////////////////////////////////////////////////////////////////////////////////////////
-void WindowManager::findPage()
-{
-  m_webView = m_window->findChild<QQuickItem*>("web");
-  if (m_webView)
-  {
-    connect(m_webView, SIGNAL(zoomFactorChanged(qreal)), this, SLOT(onZoomFactorChanged()));
-    enforceZoom();
-  }
-}
-

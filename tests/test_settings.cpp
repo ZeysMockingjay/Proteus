@@ -33,6 +33,7 @@ private slots:
   void testResetValueNonExistentKeyIsNoop();
   void testSectionDescriptionsFiltersHidden();
   void testSectionDescriptionsSortsByIndexOrder();
+  void testValueOnlyForNow();
   void testSetValueHidden();
   void testStorageFlag();
 };
@@ -375,6 +376,28 @@ void TestSettings::testSectionDescriptionsSortsByIndexOrder()
   QCOMPARE(settings[0].toMap()["key"].toString(), QString("first"));
   QCOMPARE(settings[1].toMap()["key"].toString(), QString("second"));
   QCOMPARE(settings[2].toMap()["key"].toString(), QString("third"));
+}
+
+// Full screen during a film is not what the next start should look like
+void TestSettings::testValueOnlyForNow()
+{
+  SettingsSection section("main");
+  section.registerSetting(new SettingsValue("fullscreen", false));
+
+  section.setValueNoSave("fullscreen", true);
+  QCOMPARE(section.value("fullscreen"), QVariant(true));
+  QCOMPARE(section.valuesToSave()["fullscreen"], QVariant(false));
+  section.setValueNoSave("fullscreen", false);
+  QCOMPARE(section.valuesToSave()["fullscreen"], QVariant(false));
+
+  // A wish stays one, also if the window leaves full screen for a while
+  section.setValue("fullscreen", true);
+  QCOMPARE(section.valuesToSave()["fullscreen"], QVariant(true));
+  section.setValueNoSave("fullscreen", false);
+  QCOMPARE(section.value("fullscreen"), QVariant(false));
+  QCOMPARE(section.valuesToSave()["fullscreen"], QVariant(true));
+  section.setValue("fullscreen", false);
+  QCOMPARE(section.valuesToSave()["fullscreen"], QVariant(false));
 }
 
 void TestSettings::testSetValueHidden()

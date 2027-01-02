@@ -20,6 +20,7 @@ public:
 
   void setValues(const QVariant& values);
   bool setValue(const QString& key, const QVariant& value);
+  // Only for now: the value from before is the one that is saved
   void setValueNoSave(const QString& key, const QVariant& value);
   void resetValue(const QString& key);
   void resetValues();
@@ -31,6 +32,7 @@ public:
   QString sectionName() const { return m_sectionID; }
 
   const QVariantMap allValues() const;
+  const QVariantMap valuesToSave() const;
   const QVariantMap descriptions() const;
   const QVariantMap sectionOrder() const;
 
@@ -61,6 +63,7 @@ protected:
   void resetValueNoNotify(const QString& key, QVariantMap& updatedValues);
 
   QHash<QString, SettingsValue*> m_values;
+  QVariantMap m_toSave;    // See setValueNoSave()
   QString m_sectionID;
   int m_orderIndex;
   quint8 m_platform;

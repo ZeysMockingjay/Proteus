@@ -120,6 +120,7 @@ private:
 
   // Window state
   QWindow::Visibility m_previousVisibility;  // State before fullscreen
+  bool m_wasFullScreen = false;
   QRect m_windowedGeometry;                  // Geometry when in Windowed state
   QTimer* m_geometrySaveTimer;               // Debounced disk sync
   bool m_exposed = false;

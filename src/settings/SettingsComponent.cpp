@@ -319,6 +319,10 @@ void SettingsComponent::loadConf(const QString& path, bool storage)
     if (!before.contains("theme") && !before["glassLook"].toBool(true))
       look->setValue("theme", "legacy");
     look->setValue("glassLook", look->value("theme").toString() != "legacy");
+    // Up to 1.14, a film in full screen could leave this behind, and the next start had no title bar and no
+    // buttons. Nobody can tell that from a wish, so it starts once more without (fullRefreshRate is new since then).
+    if (!before.isEmpty() && !before.contains("fullRefreshRate"))
+      look->setValue("fullscreen", false);
   }
 
 }
@@ -338,7 +342,7 @@ void SettingsComponent::saveSettings()
   for(SettingsSection* section : m_sections.values())
   {
     if (!section->isStorage())
-      sections.insert(section->sectionName(), section->allValues());
+      sections.insert(section->sectionName(), section->valuesToSave());
   }
 
   QJsonObject json;
