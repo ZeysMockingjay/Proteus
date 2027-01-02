@@ -880,6 +880,10 @@ html:not(.layout-tv, .proteusKeys) .card:is([data-proteus-press], :not([data-pro
 @starting-style { .card:is([data-proteus-rest], :focus-within) .cardOverlayContainer { opacity: 0; } }
 /* The web app lets a menu fade in for a third of a second */
 :is(.MuiMenu-paper, .MuiPopover-paper) { transition-duration: 110ms, 90ms !important; }
+/* While a menu of the bar is open, it takes the scrollbar away and pads the page by as much. Everything that fills the
+   window gets wider then, and the whole page is laid out again. The bar stays, and the menu holds the wheel (below). */
+body[style*="padding-right"][style*="overflow: hidden"] { overflow: hidden auto !important; padding-right: 0 !important; }
+.mui-fixed[style*="padding-right"] { padding-right: 0 !important; }
 /* They fade together with what they are in. Each one that fades by itself was a layer of its own, for all of its
    0.2 seconds: five for each poster that the pointer passes. */
 html:not(.layout-tv, .proteusKeys) .card .cardOverlayContainer .cardOverlayButton-hover { opacity: 1; transition-property: color, background-color, transform !important; }
@@ -888,6 +892,25 @@ html:not(.layout-tv, .proteusKeys) .card .cardOverlayContainer .cardOverlayButto
     document.addEventListener('keydown', e => {
         if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.classList.add('proteusKeys');
     }, { capture: true, passive: true });
+
+    // The page behind an open menu or window stays where it is. Its backdrop covers everything, so the pointer is always
+    // on it before the wheel can be, and the listener goes away together with what it is on.
+    // (KefinTweaks later replaces this function with one that lets no listener stop the wheel.)
+    const held = new WeakSet(), listen = EventTarget.prototype.addEventListener;
+    const hold = e => {
+        for (let n = e.target; n && n !== e.currentTarget; n = n.parentElement) {
+            if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)
+                && (e.deltaY < 0 ? n.scrollTop > 0 : n.scrollTop + n.clientHeight < n.scrollHeight - 1)) return;
+        }
+        if (!e.ctrlKey) e.preventDefault();
+    };
+    document.addEventListener('pointerover', e => {
+        if (document.body.style.overflow !== 'hidden') return;
+        const open = e.target.closest?.('.MuiModal-root');
+        if (!open || held.has(open)) return;
+        held.add(open);
+        listen.call(open, 'wheel', hold, { passive: false });
+    }, { passive: true });
 
     // While a poster loads, a blurred preview of 20 or 32 pixels stands in for it. The browser gives
     // each one a layer on the graphics chip, and everything above it too: 200 layers for a library.
