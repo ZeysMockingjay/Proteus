@@ -689,13 +689,9 @@ end;
 
 // Starts again with the rights for it, which Windows asks for
 procedure InstallForEveryone;
-var
-  Code: Integer;
 begin
-  if ShellExec('runas', ExpandConstant('{srcexe}'), '/ALLUSERS /SP-', '', SW_SHOWNORMAL, ewNoWait, Code) then
-    WizardForm.Close
-  else
-    Log('For everyone: ' + SysErrorMessage(Code));
+  if StartForEveryone(' /SP-', False) then
+    WizardForm.Close;
 end;
 
 procedure LookClick(Sender: TObject);

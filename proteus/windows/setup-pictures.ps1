@@ -68,6 +68,24 @@ function Push-Button($wizard, $names) {
     $false
 }
 
+# "Install for everyone" starts the setup once more, and that one no longer has this word
+$word = 'Install for everyone on this computer'
+Start-Process $Setup -ArgumentList '/CURRENTUSER', '/LOG=setup0.log'
+$wizard = Wait-Wizard 'TWizardForm'
+Start-Sleep 2
+if (-not (Push-Button $wizard @($word -replace ' ', ''))) { throw "no button `"$word`"" }
+$isThere = $false
+for ($i = 0; $i -lt 40 -and -not $isThere; $i++) {
+    Start-Sleep -Milliseconds 500
+    $wizard = Get-Wizard
+    $isThere = $wizard -and (Test-Button $wizard 'Install') -and -not (Test-Button $wizard $word)
+}
+if ($isThere) { Start-Sleep 1; (Get-Picture $wizard 'setup-0-everyone').Dispose(); $null = Push-Button $wizard @('Close') }
+else { $failed += 'the setup for everyone did not start' }
+for ($i = 0; $i -lt 20 -and (Get-Wizard); $i++) { Start-Sleep -Milliseconds 500 }
+Get-Process | Where-Object { $_.Name -like 'Proteus-*-setup*' } | Stop-Process -Force
+Select-String -Path setup0.log -Pattern 'For everyone|did not work' | ForEach-Object { $_.Line }
+
 Start-Process $Setup -ArgumentList '/CURRENTUSER', '/LOG=setup.log'
 $wizard = Wait-Wizard 'TWizardForm'
 Start-Sleep 2

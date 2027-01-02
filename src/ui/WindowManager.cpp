@@ -41,7 +41,11 @@ public:
     qApp->installNativeEventFilter(this);
   }
 
-  ~TitleBar() override { qApp->removeNativeEventFilter(this); }
+  ~TitleBar() override
+  {
+    if (qApp)
+      qApp->removeNativeEventFilter(this);
+  }
 
   bool nativeEventFilter(const QByteArray&, void* message, qintptr* result) override
   {

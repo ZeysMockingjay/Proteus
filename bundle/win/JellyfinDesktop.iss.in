@@ -92,14 +92,14 @@ Source: "{#Look}/light?6.png"; DestDir: "{app}\setup"; Flags: ignoreversion
 Source: "{#Look}/light?8.png"; DestDir: "{app}\setup"; Flags: ignoreversion
 Source: "{#LookFont}"; DestDir: "{app}\setup"; Flags: ignoreversion
 ; Main application files (exclude redist folder - handled separately)
-Source: "{#DeployPath}/*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "redist,redist/*,vc_redist.x64.exe,\translations\qtwebengine_locales\*"
+Source: "{#DeployPath}/*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: MakeRoom; Excludes: "redist,redist/*,vc_redist.x64.exe,\translations\qtwebengine_locales\*"
 ; The runtime of Visual C++ lies next to the program, as in the portable version. The installer of Microsoft
 ; for all programs was 25 MB more, and had to be unpacked by everybody.
 Source: "{#DeployPath}/redist/*.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; The browser engine speaks 54 languages, 39 MB of them. English is for everybody it has none for. The others
 ; come last, so that nothing after them has to wait.
 Source: "{#DeployPath}/translations/qtwebengine_locales/en-US.pak"; DestDir: "{app}\translations\qtwebengine_locales"; Flags: ignoreversion
-Source: "{#DeployPath}/translations/qtwebengine_locales/*.pak"; DestDir: "{app}\translations\qtwebengine_locales"; Excludes: "en-US.pak"; Flags: ignoreversion; Check: SpeaksThis
+Source: "{#DeployPath}/translations/qtwebengine_locales/*.pak"; DestDir: "{app}\translations\qtwebengine_locales"; Excludes: "en-US.pak"; Flags: ignoreversion; Check: SpeaksThis; BeforeInstall: MakeRoom
 
 [InstallDelete]
 ; What older versions brought along and this one doesn't need any more
@@ -121,12 +121,61 @@ Name: "{autodesktop}\Proteus"; Filename: "{app}\{#MyAppExeName}"; Comment: "A gl
 ; Launch app after install
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch Proteus"; Flags: nowait postinstall skipifsilent
 ; An update from within Proteus, see UpdateComponent.cpp
-Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WantsToStartAgain
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: WantsToStartAgain
 
 [Code]
 var
-  RemoveUserData: Boolean;
+  RemoveUserData, HasEndedIt: Boolean;
   Spoken: String;
+
+// Starting this setup once more, for everyone. Inno Setup knows two ways for a script to start a program, and neither
+// takes the setup itself ("Access is denied"). So this asks Windows, as Inno Setup does for its own question for
+// more rights, which comes by itself with /ALLUSERS.
+type
+  TStart = record
+    Size, Mask: DWORD;
+    Window: HWND;
+    Verb, Name, Parameters, Folder: String;
+    Show: Integer;
+    Instance: THandle;
+    List: DWORD;
+    ClassName: String;
+    ClassKey: THandle;
+    HotKey: DWORD;
+    Monitor, Process: THandle;
+  end;
+
+function ShellExecuteEx(var Start: TStart): BOOL; external 'ShellExecuteExW@shell32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Milliseconds: DWORD): DWORD; external 'WaitForSingleObject@kernel32.dll stdcall';
+function GetExitCodeProcess(Process: THandle; var Code: DWORD): BOOL; external 'GetExitCodeProcess@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL; external 'CloseHandle@kernel32.dll stdcall';
+
+function StartForEveryone(const Options: String; UntilItEnds: Boolean): Boolean;
+var
+  Start: TStart;
+  Code: DWORD;
+begin
+  Start.Size := SizeOf(Start);
+  Start.Mask := $40;    // SEE_MASK_NOCLOSEPROCESS
+  Start.Verb := 'open';
+  Start.Name := ExpandConstant('{srcexe}');
+  Start.Parameters := '/ALLUSERS' + Options;
+  Start.Show := SW_SHOWNORMAL;
+  Log('For everyone: ' + Start.Parameters);
+  Result := ShellExecuteEx(Start);
+  if not Result then
+    Log('That did not work: ' + SysErrorMessage(DLLGetLastError))
+  else if Start.Process <> 0 then
+  begin
+    if UntilItEnds then
+    begin
+      WaitForSingleObject(Start.Process, $FFFFFFFF);
+      GetExitCodeProcess(Start.Process, Code);
+      Log(Format('For everyone: ended with %d', [Code]));
+    end;
+    CloseHandle(Start.Process);
+  end;
+end;
 
 // Older versions of Inno Setup can't draw it. They show their own wizard.
 #if Ver >= 0x07000000
@@ -141,8 +190,7 @@ function InitializeSetup: Boolean;
 var
   I, Code: Integer;
   Key, Options, Folder: String;
-  Again, Started: Boolean;
-  Wait: TExecWait;
+  Again: Boolean;
 begin
   Result := True;
   Again := False;
@@ -155,30 +203,54 @@ begin
       Exit;
     if CompareText(ParamStr(I), '/STARTAGAIN=1') = 0 then
       Again := True
+    else if CompareText(Copy(ParamStr(I), 1, 5), '/LOG=') <> 0 then     // this one is writing into it
+      Options := Options + ' "' + ParamStr(I) + '"'
     else
-      Options := Options + ' "' + ParamStr(I) + '"';
+      Options := Options + ' "' + ParamStr(I) + '.everyone.log"';
   end;
-  Wait := ewNoWait;
-  if Again then
-    Wait := ewWaitUntilTerminated;
-  Log('It is installed for everyone. Starting again with /ALLUSERS' + Options);
-  // (/ASK=1 is for tests: it asks Windows even if there is nobody to ask)
-  if IsAdmin and (ExpandConstant('{param:ASK|0}') = '0') then
-    Started := Exec(ExpandConstant('{srcexe}'), '/ALLUSERS' + Options, '', SW_SHOWNORMAL, Wait, Code)
-  else
-    Started := ShellExec('runas', ExpandConstant('{srcexe}'), '/ALLUSERS' + Options, '', SW_SHOWNORMAL, Wait, Code);
-  if not Started then
-    Log('That did not work: ' + SysErrorMessage(Code))
-  else if Again then
-    Log(Format('It ended with %d', [Code]));
+  StartForEveryone(Options, Again);
   if Again and RegQueryStringValue(HKLM64, Key, 'InstallLocation', Folder) then
     Exec(AddBackslash(Folder) + '{#MyAppExeName}', '', Folder, SW_SHOWNORMAL, ewNoWait, Code);
   Result := False;
 end;
 
+// Somebody may open Proteus while an update is being installed. Then its files are in use, and the setup would give
+// up with half of them replaced. So that Proteus is ended, and started again with the new version at the end.
+function IsInUse(const Name: String): Boolean;
+begin
+  Result := False;
+  if FileExists(Name) then
+    try
+      TFileStream.Create(Name, fmOpenReadWrite).Free;
+    except
+      Result := True;
+    end;
+end;
+
+procedure MakeRoom;
+var
+  Name, Path: String;
+  I, Code: Integer;
+begin
+  Name := ExpandConstant('{app}\{#MyAppExeName}');
+  if not IsInUse(Name) then
+    Exit;
+  Log('Proteus was opened again. Ending it.');
+  HasEndedIt := True;
+  Path := Name;
+  StringChangeEx(Path, '''', '''''', True);
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "Get-Process | Where-Object { $_.Path -eq ''' +
+    Path + ''' } | ForEach-Object { taskkill /F /T /PID $_.Id }"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  for I := 1 to 30 do
+    if IsInUse(Name) then
+      Sleep(100)
+    else
+      Break;
+end;
+
 function WantsToStartAgain: Boolean;
 begin
-  Result := WizardSilent and (ExpandConstant('{param:STARTAGAIN|0}') = '1');
+  Result := WizardSilent and (HasEndedIt or (ExpandConstant('{param:STARTAGAIN|0}') = '1'));
 end;
 
 // The languages of this user, such as ",de-de,en-us,": of Windows, and the one for dates and numbers, which

@@ -6,7 +6,7 @@
 // It changes settings of Windows and deletes the ones of Proteus, so it only runs on the computers of GitHub.
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -151,24 +151,14 @@ const update = async (name, { place = 'person', tray = false, how = 'restart' } 
     try { run(newSetup, [...quiet, '/CLOSEAPPLICATIONS', '/SP-', '/STARTAGAIN=1', `/LOG=${note}`]); } catch (e) { console.log(`       ended with ${e.status}`); }
     await wait(20000);
     for (const f of [note, ...(await ask(`Get-ChildItem $env:TEMP -Filter 'Setup Log*' | ForEach-Object FullName`)).split('\n').map(l => l.trim()).filter(Boolean)])
-        if (existsSync(f)) console.log(`       ---- ${f}\n       ${readFileSync(f, 'utf8').split('\n').slice(0, 60).join('\n       ')}`);
+        if (existsSync(f)) console.log(`       ---- ${f}\n       ${readFileSync(f, 'utf8').split('\n').filter(l => !/DLL|ground\.png|time stamp|dest file|-- File entry/i.test(l)).slice(0, 60).join('\n       ')}`);
     console.log(`       afterwards: ${JSON.stringify(await list())}`);
 };
 await update('for one person');
 await update('for everyone', { place: 'everyone' });
 await update('with the icon next to the clock', { tray: true });
-// The way with the question of Windows, which GitHub answers by itself
-if (!only || 'everyone asks'.includes(only)) {
-    await clean();
-    run(oldSetup, [...quiet, '/ALLUSERS']);
-    const exe = PLACES.everyone, before = statSync(exe).ctimeMs, note = path.join(process.cwd(), 'pictures', 'asks.log');
-    try { run(newSetup, [...quiet, '/CLOSEAPPLICATIONS', '/SP-', '/STARTAGAIN=1', '/ASK=1', `/LOG=${note}`]); } catch (e) { console.log(`       ended with ${e.status}`); }
-    let id = 0;
-    for (let i = 0; i < 60 && !id; i++) { await wait(1000); [id = 0] = await running(); }
-    check('update: everyone, with the question of Windows', !!id && statSync(exe).ctimeMs > before, `${statSync(exe).ctimeMs > before ? 'new files' : 'OLD FILES'}, ${id ? 'running' : 'not running'}`);
-    if (existsSync(note)) console.log(`       ${readFileSync(note, 'utf8').split('\n').filter(l => /everyone|did not work|ended with|aborting|successful|exit/i.test(l)).slice(0, 12).join('\n       ')}`);
-}
 await update('closed, and opened again at once', { how: 'close' });
+await update('for everyone, closed, and opened again at once', { how: 'close', place: 'everyone' });
 
 // ---- 2 ----
 await clean();
@@ -213,6 +203,25 @@ for (const light of only && only !== 'window' ? [] : [1, 0]) {
     // How many pictures a second the page gets
     console.log(`     ${await page.run(`new Promise(done => { const T = []; const e = document.body.appendChild(document.createElement('i')); e.style.cssText = 'position:fixed;left:9px;top:9px;width:9px;height:9px;background:red;z-index:99999'; const f = t => { T.push(t); e.style.transform = 'translateX(' + T.length % 60 + 'px)'; T.length < 200 ? requestAnimationFrame(f) : done('pictures a second: ' + Math.round(199000 / (T.at(-1) - T[0]))); }; requestAnimationFrame(f); })`)}`);
     page.close();
+    await end();
+}
+// Up to 1.14, a film in full screen could end up in the settings, and the next start had no title bar
+if (!only || only === 'window') {
+    const files = readdirSync(path.join(local, 'Proteus'), { recursive: true }).map(f => path.join(local, 'Proteus', f)).filter(f => f.endsWith('.json') && /"sections"/.test(readFileSync(f, 'utf8')) && JSON.parse(readFileSync(f, 'utf8')).sections?.main);
+    for (const f of files) {
+        const all = JSON.parse(readFileSync(f, 'utf8'));
+        delete all.sections.main.fullRefreshRate;
+        all.sections.main.fullscreen = true;
+        writeFileSync(f, JSON.stringify(all));
+    }
+    start(PLACES.person);
+    const page = await connect();
+    await wait(4000);
+    const [id] = await running();
+    await ask(`[W]::Front(${id})`); await wait(700);
+    const text = await ask(`[W]::Buttons(${id}, '${process.cwd()}\\pictures\\bar-old-settings.png')`), least = Math.min(...text.replace(/.*buttons /, '').split(' ').map(Number));
+    check('buttons, settings of 1.14 that remember full screen', files.length > 0 && least >= 60, `${files.length} files, ${text} | ${await ask(`[W]::Tell(${id})`)}`);
+    page?.close();
     await end();
 }
 server.close();
