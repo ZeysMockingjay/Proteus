@@ -465,6 +465,9 @@ ${on} :is(.emby-button, .paper-icon-button-light, .MuiButtonBase-root):focus-vis
     outline: 1.5px solid rgba(214, 226, 238, 0.8);
     outline-offset: 2px;
 }
+/* The button with the keyboard focus has the line above. The web app lets a circle grow and shrink in it as well, for as
+   long as it has the focus, which takes a third of a processor core. */
+${on} .MuiTouchRipple-ripplePulsate { display: none; }
 
 /* Fields */
 ${on} :is(.emby-input, .emby-textarea, .emby-select) {
