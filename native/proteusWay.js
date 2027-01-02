@@ -259,22 +259,43 @@
     // In a library, the picture of a poster does nothing by itself. What opens the film is the layer with the buttons above
     // it, which isn't there yet for a quick click, or while the page is still being built. So that layer gets the click.
     let clicks = 0;
-    window.addEventListener('click', e => {
-        const mine = ++clicks;
-        const card = e.isTrusted && e.target.closest?.('.cardScalable')?.closest('.card');
-        if (!card || e.target.closest('.itemAction, .itemSelectionPanel, a, button, input, label')) return;
+    const openCard = (card, e) => {
+        const mine = clicks, until = performance.now() + 500;
         const give = () => {
             const layer = card.querySelector('.cardScalable .cardOverlayContainer.itemAction');
             layer?.dispatchEvent(new MouseEvent('click', e));
             return !!layer;
         };
-        if (give()) {
-            e.stopImmediatePropagation();
-            e.preventDefault();
-            return;
-        }
-        const until = performance.now() + 500;
         const later = () => { if (mine === clicks && card.isConnected && performance.now() < until && !give()) requestAnimationFrame(later); };
+        if (give()) return true;
         requestAnimationFrame(later);
+        return false;
+    };
+    window.addEventListener('click', e => {
+        if (e.isTrusted) clicks++;
+        const card = e.isTrusted && e.target.closest?.('.cardScalable')?.closest('.card');
+        if (!card || e.target.closest('.itemAction, .itemSelectionPanel, a, button, input, label')) return;
+        if (!openCard(card, e)) return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
     }, { capture: true });
+
+    // When a fresh list comes from the server while the button is down, the web app puts in a new poster for the same film.
+    // What was pressed is gone then, and the browser sends no click at all. So the new one gets it.
+    let down = null;
+    document.addEventListener('pointerdown', e => {
+        const card = e.target.closest?.('.card[data-id]');
+        const isPlain = card && !e.button && e.pointerType === 'mouse' && !(e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) && !e.target.closest('button, input, label, .itemSelectionPanel');
+        down = isPlain ? { what: e.target, id: card.dataset.id } : null;
+    }, { capture: true, passive: true });
+    window.addEventListener('pointerup', e => {
+        const was = down, before = clicks, card = e.target.closest?.('.card[data-id]');
+        down = null;
+        if (!was || was.what.isConnected || card?.dataset.id !== was.id || e.target.closest('button, input, label')) return;
+        setTimeout(() => {      // the click would come right after this
+            if (clicks !== before || !e.target.isConnected) return;
+            if (e.target.closest('.itemAction, a[href]')) e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: e.clientX, clientY: e.clientY }));
+            else openCard(card, e);
+        });
+    }, { capture: true, passive: true });
 })();
