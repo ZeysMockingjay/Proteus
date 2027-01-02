@@ -135,12 +135,17 @@ var
 
 // Older versions asked whether Proteus is for everyone. Where it is, it is updated there, and not installed a
 // second time for one person.
+// The setup that does it has the rights of an administrator, and Proteus would get them too. So this one waits,
+// and starts Proteus again itself, also if nobody allowed the update.
 function InitializeSetup: Boolean;
 var
   I, Code: Integer;
-  Key, Options: String;
+  Key, Options, Folder: String;
+  Again, Started: Boolean;
+  Wait: TExecWait;
 begin
   Result := True;
+  Again := False;
   Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + ExpandConstant('{#MyAppGUID}') + '_is1';
   if IsAdminInstallMode or RegKeyExists(HKCU, Key) or not RegKeyExists(HKLM64, Key) then
     Exit;
@@ -148,10 +153,26 @@ begin
   begin
     if CompareText(ParamStr(I), '/CURRENTUSER') = 0 then
       Exit;
-    Options := Options + ' "' + ParamStr(I) + '"';
+    if CompareText(ParamStr(I), '/STARTAGAIN=1') = 0 then
+      Again := True
+    else
+      Options := Options + ' "' + ParamStr(I) + '"';
   end;
+  Wait := ewNoWait;
+  if Again then
+    Wait := ewWaitUntilTerminated;
   Log('It is installed for everyone. Starting again with /ALLUSERS' + Options);
-  ShellExec('runas', ExpandConstant('{srcexe}'), '/ALLUSERS' + Options, '', SW_SHOWNORMAL, ewNoWait, Code);
+  // (/ASK=1 is for tests: it asks Windows even if there is nobody to ask)
+  if IsAdmin and (ExpandConstant('{param:ASK|0}') = '0') then
+    Started := Exec(ExpandConstant('{srcexe}'), '/ALLUSERS' + Options, '', SW_SHOWNORMAL, Wait, Code)
+  else
+    Started := ShellExec('runas', ExpandConstant('{srcexe}'), '/ALLUSERS' + Options, '', SW_SHOWNORMAL, Wait, Code);
+  if not Started then
+    Log('That did not work: ' + SysErrorMessage(Code))
+  else if Again then
+    Log(Format('It ended with %d', [Code]));
+  if Again and RegQueryStringValue(HKLM64, Key, 'InstallLocation', Folder) then
+    Exec(AddBackslash(Folder) + '{#MyAppExeName}', '', Folder, SW_SHOWNORMAL, ewNoWait, Code);
   Result := False;
 end;
 

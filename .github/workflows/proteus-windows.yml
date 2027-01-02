@@ -189,6 +189,15 @@ jobs:
         $folder = "$env:LOCALAPPDATA\Programs\Proteus"
         (Get-ChildItem -Recurse $folder | Measure-Object Length -Sum).Sum / 1MB
         node proteus/windows/smoke.mjs $folder proteus/windows/test.mkv $setup
+    - name: Update from the last release, and the buttons of the window
+      if: github.ref_type != 'tag'
+      timeout-minutes: 15
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release download --repo ZeysMockingjay/Proteus --pattern '*-setup.exe' --dir "$env:TEMP\before"
+        node proteus/windows/window-test.mjs (Get-ChildItem "$env:TEMP\before\*-setup.exe").FullName (Get-ChildItem build/Proteus-*-setup.exe).FullName
     - name: Pictures of the setup
       if: github.ref_type != 'tag'
       shell: pwsh
