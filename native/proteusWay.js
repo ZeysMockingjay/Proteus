@@ -51,27 +51,36 @@
         };
 
         // An animation that never ends, such as a loading circle, would keep three processor cores busy for as long as
-        // it is there. So those stand still for the browser, and are moved on from here, about 60 times a second.
-        // All others are over in a moment, and run as they are.
+        // it is there. So those stand still for the browser, and are moved on from here. All others are over in a
+        // moment, and run as they are. Each move makes the browser work out the page, which takes long while that is
+        // being built, so what nobody sees is not moved: the circle of the web app has 17 of them, and is mostly hidden.
         const endless = new Map();
-        let movedAt = 0;
-        const moveOn = time => {
-            if (time - movedAt > 13) {
-                movedAt = time;
-                for (const [animation, start] of endless) {
-                    if (animation.playState !== 'paused' || !animation.effect?.target?.isConnected) endless.delete(animation);
-                    else animation.currentTime = (time - start) * animation.playbackRate;
+        let lookedAt = 0;
+        const moveOn = () => {
+            const time = performance.now(), isTime = time - lookedAt > 240;
+            if (isTime) lookedAt = time;
+            let seen = 0;
+            for (const [animation, its] of endless) {
+                const target = animation.effect?.target;
+                if (animation.playState !== 'paused' || !target?.isConnected) {
+                    endless.delete(animation);
+                    continue;
                 }
+                if (isTime) its.isSeen = target.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+                if (!its.isSeen) continue;
+                seen++;
+                animation.currentTime = (time - its.start) * animation.playbackRate;
             }
-            if (endless.size) window.requestAnimationFrame(moveOn);
+            if (endless.size) setTimeout(moveOn, !seen ? 250 : seen > 4 ? 32 : 15);
         };
         document.addEventListener('animationstart', e => {
             for (const animation of e.target.getAnimations({ subtree: !!e.pseudoElement })) {
                 if (animation.playState !== 'running' || endless.has(animation) || animation.effect?.getTiming().iterations !== Infinity) continue;
                 const { currentTime, playbackRate } = animation;
                 animation.pause();
-                if (!endless.size) window.requestAnimationFrame(moveOn);
-                endless.set(animation, performance.now() - currentTime / (playbackRate || 1));
+                if (!endless.size) setTimeout(moveOn);
+                endless.set(animation, { start: performance.now() - currentTime / (playbackRate || 1), isSeen: false });
+                lookedAt = 0;
             }
         }, { capture: true, passive: true });
     }
