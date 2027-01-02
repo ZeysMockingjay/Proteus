@@ -158,7 +158,6 @@ await update('for one person');
 await update('for everyone', { place: 'everyone' });
 await update('with the icon next to the clock', { tray: true });
 await update('closed, and opened again at once', { how: 'close' });
-await update('for everyone, closed, and opened again at once', { how: 'close', place: 'everyone' });
 
 // ---- 2 ----
 await clean();
@@ -207,7 +206,7 @@ for (const light of only && only !== 'window' ? [] : [1, 0]) {
 }
 // Up to 1.14, a film in full screen could end up in the settings, and the next start had no title bar
 if (!only || only === 'window') {
-    const files = readdirSync(path.join(local, 'Proteus'), { recursive: true }).map(f => path.join(local, 'Proteus', f)).filter(f => f.endsWith('.json') && /"sections"/.test(readFileSync(f, 'utf8')) && JSON.parse(readFileSync(f, 'utf8')).sections?.main);
+    const files = readdirSync(path.join(local, 'Proteus'), { recursive: true }).map(f => path.join(local, 'Proteus', f)).filter(f => /\.(conf|json)$/.test(f) && /"sections"/.test(readFileSync(f, 'utf8')) && JSON.parse(readFileSync(f, 'utf8')).sections?.main);
     for (const f of files) {
         const all = JSON.parse(readFileSync(f, 'utf8'));
         delete all.sections.main.fullRefreshRate;

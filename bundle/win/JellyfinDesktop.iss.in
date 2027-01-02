@@ -92,14 +92,14 @@ Source: "{#Look}/light?6.png"; DestDir: "{app}\setup"; Flags: ignoreversion
 Source: "{#Look}/light?8.png"; DestDir: "{app}\setup"; Flags: ignoreversion
 Source: "{#LookFont}"; DestDir: "{app}\setup"; Flags: ignoreversion
 ; Main application files (exclude redist folder - handled separately)
-Source: "{#DeployPath}/*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: MakeRoom; Excludes: "redist,redist/*,vc_redist.x64.exe,\translations\qtwebengine_locales\*"
+Source: "{#DeployPath}/*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "redist,redist/*,vc_redist.x64.exe,\translations\qtwebengine_locales\*"
 ; The runtime of Visual C++ lies next to the program, as in the portable version. The installer of Microsoft
 ; for all programs was 25 MB more, and had to be unpacked by everybody.
 Source: "{#DeployPath}/redist/*.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; The browser engine speaks 54 languages, 39 MB of them. English is for everybody it has none for. The others
 ; come last, so that nothing after them has to wait.
 Source: "{#DeployPath}/translations/qtwebengine_locales/en-US.pak"; DestDir: "{app}\translations\qtwebengine_locales"; Flags: ignoreversion
-Source: "{#DeployPath}/translations/qtwebengine_locales/*.pak"; DestDir: "{app}\translations\qtwebengine_locales"; Excludes: "en-US.pak"; Flags: ignoreversion; Check: SpeaksThis; BeforeInstall: MakeRoom
+Source: "{#DeployPath}/translations/qtwebengine_locales/*.pak"; DestDir: "{app}\translations\qtwebengine_locales"; Excludes: "en-US.pak"; Flags: ignoreversion; Check: SpeaksThis
 
 [InstallDelete]
 ; What older versions brought along and this one doesn't need any more
@@ -127,6 +127,8 @@ Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: Wants
 var
   RemoveUserData, HasEndedIt: Boolean;
   Spoken: String;
+  RoomTimer: NativeUInt;
+  RoomSince: LongWord;
 
 // Starting this setup once more, for everyone. Inno Setup knows two ways for a script to start a program, and neither
 // takes the setup itself ("Access is denied"). So this asks Windows, as Inno Setup does for its own question for
@@ -215,7 +217,7 @@ begin
 end;
 
 // Somebody may open Proteus while an update is being installed. Then its files are in use, and the setup would give
-// up with half of them replaced. So that Proteus is ended, and started again with the new version at the end.
+// up after four seconds, with half of them replaced. So that Proteus is ended, and the new version started at the end.
 function IsInUse(const Name: String): Boolean;
 begin
   Result := False;
@@ -227,26 +229,34 @@ begin
     end;
 end;
 
-procedure MakeRoom;
+#if Ver >= 0x07000000
+procedure MakeRoom(Window: NativeUInt; Message: LongWord; Id: NativeUInt; Time: LongWord);
 var
   Name, Path: String;
-  I, Code: Integer;
+  Code: Integer;
 begin
   Name := ExpandConstant('{app}\{#MyAppExeName}');
-  if not IsInUse(Name) then
+  if (RoomSince <> 0) and (GetTickCount - RoomSince < 2000) or not IsInUse(Name) then
     Exit;
-  Log('Proteus was opened again. Ending it.');
-  HasEndedIt := True;
+  RoomSince := GetTickCount;
   Path := Name;
   StringChangeEx(Path, '''', '''''', True);
-  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "Get-Process | Where-Object { $_.Path -eq ''' +
-    Path + ''' } | ForEach-Object { taskkill /F /T /PID $_.Id }"', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  for I := 1 to 30 do
-    if IsInUse(Name) then
-      Sleep(100)
-    else
-      Break;
+  // (a virus scanner can hold the file as well, so this counts what it ends)
+  Code := 0;
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "$all = @(Get-Process | Where-Object { $_.Path -eq ''' +
+    Path + ''' }); $all | ForEach-Object { taskkill /F /T /PID $_.Id | Out-Null }; exit $all.Count"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Log(Format('Proteus was opened again. Ended: %d', [Code]));
+  HasEndedIt := HasEndedIt or (Code > 0);
 end;
+
+procedure CurStepChanged(Step: TSetupStep);
+begin
+  if (Step = ssInstall) and WizardSilent then
+    RoomTimer := SetTimer(0, 0, 250, CreateCallback(@MakeRoom))
+  else if (Step = ssPostInstall) and (RoomTimer <> 0) then
+    KillTimer(0, RoomTimer);
+end;
+#endif
 
 function WantsToStartAgain: Boolean;
 begin
