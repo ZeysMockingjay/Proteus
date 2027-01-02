@@ -238,6 +238,12 @@
         "default": true
       },
       {
+        "value": "fullRefreshRate",
+        "display_name": "Full Rate of the Screen",
+        "help": "Screens with more than 60 Hz get as many pictures as they can show, so scrolling and animations are smoother. Turn it off to save power. Takes effect after a restart.",
+        "default": true
+      },
+      {
         "value": "keepReady",
         "display_name": "Keep Proteus Ready",
         "help": "Closing the window puts Proteus to sleep instead of ending it, so it opens at once the next time. Asleep it uses almost no processor time, but keeps its memory (about 550 MB). End it with Ctrl+Q or \"Exit\" in the menu.",

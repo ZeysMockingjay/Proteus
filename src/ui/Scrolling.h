@@ -76,6 +76,10 @@ private:
 //
 // The browser begins a new picture at every full multiple of 16.666 ms. Each movement is sent just
 // before that, for exactly that moment. So it does not have to wait, and all steps are even.
+//
+// On faster screens, the browser works without that clock (see main.cpp), and takes over whatever is
+// there whenever the window wants a picture. Then the window is the clock: each of its pictures gets
+// one movement, sent right after the last one went to the screen.
 class Scrolling : public QObject
 {
   Q_OBJECT
@@ -84,18 +88,29 @@ public:
   explicit Scrolling(QQuickWindow* window);
   // The web page, which has a "scrollPosition"
   void setPage(QQuickItem* page);
+  // The window is the clock, not the browser
+  void followWindow();
 
 protected:
   bool eventFilter(QObject* watched, QEvent* event) override;
 
 private slots:
   void pageMoved();
+  void measureScreen();
 
 private:
   // Once for every picture that the browser draws
   void movePage();
   void start(double from);
   void planNext(double now);
+  // When the first picture after that time begins
+  double pictureAfter(double time) const;
+  void keepPace();
+  bool m_follows = false;
+  double m_length;                      // Milliseconds from one picture to the next
+  double m_lead;                        // A movement is sent that long before its picture
+  double m_phase = 0;                   // One of the moments when a picture begins
+  std::atomic<double> m_swapped {0};    // When the window showed its last picture. Set by the drawing thread.
   // The window prepares a picture and then waits until the screen can take it. If it is asked for
   // one more meanwhile, it always has one in stock from then on, and the page follows the finger
   // 16 ms later. So while the page moves, it only prepares the next one when the last one is gone.

@@ -17,6 +17,7 @@
 #include <QtWebEngineCore/QWebEngineScript>
 #include <QCommandLineOption>
 #include <QDebug>
+#include <QScreen>
 #include <QSettings>
 #include <QThreadPool>
 #include <QTimer>
@@ -867,6 +868,16 @@ int main(int argc, char *argv[])
           return;
         starter->stop();
         starter->deleteLater();
+        // The browser engine has a clock of its own with 60 pictures a second, whatever the screen can do.
+        // Without it, it draws whenever the window wants a picture, which is what the screen does.
+        double fastest = 0;
+        for (const QScreen* screen : QGuiApplication::screens())
+          fastest = std::max(fastest, screen->refreshRate());
+        if (fastest > 62 && SettingsComponent::Get().value(SETTINGS_SECTION_MAIN, "fullRefreshRate").toBool())
+        {
+          qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-frame-rate-limit " + qgetenv("QTWEBENGINE_CHROMIUM_FLAGS"));
+          scrolling->followWindow();
+        }
         QWebEngineProfile* defaultProfile = QWebEngineProfile::defaultProfile();
         defaultProfile->setCachePath(ProfileManager::activeProfile().cacheDir("QtWebEngine"));
         defaultProfile->setPersistentStoragePath(ProfileManager::activeProfile().dataDir("QtWebEngine"));

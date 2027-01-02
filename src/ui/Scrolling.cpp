@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <QScreen>
 #include <chrono>
 #include <cmath>
 #include <utility>
@@ -39,6 +40,7 @@ constexpr double BEHIND = 3;
 constexpr double AHEAD = 14;
 constexpr double PICTURE = 16.666;    // Milliseconds from one picture of the browser to the next
 constexpr double LEAD = 5;            // A movement needs up to that long to get to the browser
+constexpr double AFTER = 1.5;         // That long after a picture of the window, the browser has begun the next one
 constexpr int STOCK = 50;             // Milliseconds. If a picture waits longer, the window is not visible.
 constexpr int REST = 120;             // Milliseconds after which the page counts as standing still
 }
@@ -195,7 +197,7 @@ void Momentum::push(const QPointF& way)
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-Scrolling::Scrolling(QQuickWindow* window) : QObject(window), m_window(window)
+Scrolling::Scrolling(QQuickWindow* window) : QObject(window), m_length(PICTURE), m_lead(LEAD), m_window(window)
 {
   m_clock.start();
   m_next.setSingleShot(true);
@@ -211,12 +213,29 @@ Scrolling::Scrolling(QQuickWindow* window) : QObject(window), m_window(window)
       m_window->requestUpdate();
   };
   connect(window, &QQuickWindow::afterSynchronizing, this, [this] { m_prepared = now(); }, Qt::DirectConnection);
-  connect(window, &QQuickWindow::frameSwapped, this, [this] { m_prepared = 0; }, Qt::DirectConnection);
+  connect(window, &QQuickWindow::frameSwapped, this, [this] { m_prepared = 0; m_swapped = now(); }, Qt::DirectConnection);
   connect(window, &QQuickWindow::frameSwapped, this, askAgain, Qt::QueuedConnection);
   // A hidden window does not show its picture
   m_noPicture.setSingleShot(true);
   m_noPicture.setInterval(STOCK);
   connect(&m_noPicture, &QTimer::timeout, this, askAgain);
+}
+
+void Scrolling::followWindow()
+{
+  m_follows = true;
+  measureScreen();
+  connect(m_window, &QWindow::screenChanged, this, &Scrolling::measureScreen);
+}
+
+void Scrolling::measureScreen()
+{
+  QScreen* screen = m_window->screen();
+  const double rate = screen ? screen->refreshRate() : 0;
+  m_length = rate > 20 && rate < 1000 ? 1000 / rate : PICTURE;
+  m_lead = std::min(LEAD, m_length * 0.7);
+  if (screen)
+    connect(screen, &QScreen::refreshRateChanged, this, &Scrolling::measureScreen, Qt::UniqueConnection);
 }
 
 bool Scrolling::isPictureInStock() const
@@ -419,7 +438,7 @@ void Scrolling::glide(const QWheelEvent& like, bool finger, double from)
     planNext(now());
   }
   else    // The page would have had the first part when the picture began that is on its way
-    start(now() - PICTURE / 2);
+    start(now() - m_length / 2);
 }
 
 // Sends the rest of the way of the fingers, and leaves the page to whatever comes next
@@ -449,10 +468,27 @@ void Scrolling::start(double from)
 
 void Scrolling::planNext(double time)
 {
-  double next = (std::floor((time + LEAD + 0.5) / PICTURE) + 1) * PICTURE;
-  if (next < m_picture + PICTURE / 2)
-    next += PICTURE;
-  m_next.start(std::max(0, int(next - LEAD - time)));
+  double next = pictureAfter(time + m_lead + 0.5);
+  if (next < m_picture + m_length / 2)
+    next += m_length;
+  m_next.start(std::max(0, int(next - m_lead - time)));
+}
+
+double Scrolling::pictureAfter(double time) const
+{
+  return m_phase + (std::floor((time - m_phase) / m_length) + 1) * m_length;
+}
+
+// Moves the beat to the one of the window. When a picture is shown is never known exactly, so a little
+// at a time, or the steps would not be even. After a break, at once.
+void Scrolling::keepPace()
+{
+  if (!m_follows)
+    return;
+  const double beat = m_swapped + AFTER + m_lead;
+  const double off = std::remainder(beat - m_phase, m_length);
+  const bool fresh = now() - m_picture > 4 * m_length;
+  m_phase += fresh ? off : off * 0.1;
 }
 
 void Scrolling::movePage()
@@ -460,10 +496,11 @@ void Scrolling::movePage()
   if (!m_like)
     return;
   const double time = now();
+  keepPace();
   // The next picture that this can still reach. After a break, it is a later one.
-  double picture = (std::floor((time + 1.5) / PICTURE) + 1) * PICTURE;
-  if (picture < m_picture + PICTURE / 2)
-    picture += PICTURE;
+  double picture = pictureAfter(time + std::min(1.5, m_lead / 2));
+  if (picture < m_picture + m_length / 2)
+    picture += m_length;
   m_picture = picture;
   planNext(time);
 
