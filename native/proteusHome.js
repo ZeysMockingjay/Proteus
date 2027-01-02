@@ -55,6 +55,16 @@
             return styles.get(style);
         };
         const add = ([x, y, ...size], style, inside = '', tag = 'i', more = '') => pieces.push(`<${tag} class="${name(style)}" style="${place(x + dx, y + dy, ...size)}"${more}>${inside}</${tag}>`);
+        // The icons of Proteus come as drawings inside of the page. For each one that is a mask, the browser builds a page of
+        // its own, 3 ms every time, and that at the start.
+        const iconOf = mask => {
+            const [, text = ''] = /^url\("data:image\/svg\+xml,([^"]+)"\)$/.exec(mask) ?? [];
+            try {
+                const drawing = decodeURIComponent(text), isOurs = /^<svg xmlns="[^"]+" viewBox="[^"]+" fill="none" stroke="#000"[^]*<\/svg>$/.test(drawing);
+                const isPlain = !/<(?!\/?(svg|g|path|circle|ellipse|rect|line|polyline|polygon)\b)|\son|style|url/i.test(drawing);
+                return isOurs && isPlain && !/(fill|stroke)="(?!none"|#000")/.test(drawing) ? drawing.replace(/#000\b/g, 'currentColor') : '';
+            } catch { return ''; }
+        };
         const paint = (c, box, dim) => {
             const fade = dim < 0.995 ? `;opacity:${n(dim)}` : '';
             const round = c.borderRadius !== '0px' ? `;border-radius:${c.borderRadius}` : '';
@@ -67,7 +77,10 @@
                 return;
             }
             if (c.maskImage && c.maskImage !== 'none') {
-                if (seen(c.backgroundColor)) add(box, `background:${c.backgroundColor};mask:${c.maskImage} center/contain no-repeat${fade}`);
+                if (!seen(c.backgroundColor)) return;
+                const drawing = iconOf(c.maskImage);
+                if (drawing) add(box, `color:${c.backgroundColor}${fade}`, drawing);
+                else add(box, `background:${c.backgroundColor};mask:${c.maskImage} center/contain no-repeat${fade}`);
                 return;
             }
             // (without the fine grain, which would be far larger than everything else)
@@ -632,7 +645,15 @@
             if (layer !== shown) return;
             performance.mark('proteusHome');            // for the benchmark
             document.dispatchEvent(new Event('proteushome'));
-            console.warn('proteus:shown');      // read by webview.qml
+            // Drawing all of it takes the browser 0.2 s. If the logo went now, there would be nothing behind it. The first
+            // half of the work happens right after this, in this thread, and the other half in the graphics chip. (The
+            // browser can also tell when it is done, but that message waits behind the scripts of the web app.)
+            const since = performance.now(), { port1, port2 } = new MessageChannel();
+            port1.onmessage = () => {
+                port1.close();
+                console.warn(`proteus:shown ${Math.round(performance.now() - since)}`);      // read by webview.qml
+            };
+            port2.postMessage(0);
         }));
         return true;
     };

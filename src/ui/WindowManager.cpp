@@ -175,14 +175,6 @@ void WindowManager::initializeWindow(QQuickWindow* window)
   connect(qApp, &QGuiApplication::aboutToQuit,
           this, &WindowManager::saveGeometrySlot);
 
-  // Find web view and connect to zoom changes
-  m_webView = m_window->findChild<QQuickItem*>("web");
-  if (m_webView)
-  {
-    connect(m_webView, SIGNAL(zoomFactorChanged()), this, SLOT(onZoomFactorChanged()));
-    enforceZoom();
-  }
-
   m_infoTimer = new QTimer(this);
   m_infoTimer->setInterval(1000);
 
@@ -1030,3 +1022,14 @@ void WindowManager::enforceZoom()
     }
   }
 }
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void WindowManager::findPage()
+{
+  m_webView = m_window->findChild<QQuickItem*>("web");
+  if (m_webView)
+  {
+    connect(m_webView, SIGNAL(zoomFactorChanged(qreal)), this, SLOT(onZoomFactorChanged()));
+    enforceZoom();
+  }
+}
+

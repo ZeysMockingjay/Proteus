@@ -730,13 +730,6 @@ int main(int argc, char *argv[])
     app.setDesktopFileName("io.github.zeysmockingjay.Proteus");
 #endif
 
-    // Configure default WebEngineProfile paths early (profile is already set)
-    {
-      QWebEngineProfile* defaultProfile = QWebEngineProfile::defaultProfile();
-      defaultProfile->setCachePath(ProfileManager::activeProfile().cacheDir("QtWebEngine"));
-      defaultProfile->setPersistentStoragePath(ProfileManager::activeProfile().dataDir("QtWebEngine"));
-    }
-
 #if defined(Q_OS_MAC) && defined(NDEBUG)
     PFMoveToApplicationsFolderIfNecessary();
 #endif
@@ -773,9 +766,6 @@ int main(int argc, char *argv[])
     DesktopActivation* desktop = DesktopActivation::start(&app, parser.isSet(calledOption));
     SettingsComponent::Get().setCommandLineValues(desktop->options());
 #endif
-
-    // Set user agent now that SystemComponent is available
-    QWebEngineProfile::defaultProfile()->setHttpUserAgent(SystemComponent::Get().getUserAgent());
 
     // load QtWebChannel so that we can register our components with it.
     QQmlApplicationEngine *engine = Globals::Engine();
@@ -861,12 +851,36 @@ int main(int argc, char *argv[])
       ComponentManager::Get().setWebChannel(qobject_cast<QWebChannel*>(webChannel));
 
       auto* scrolling = new Scrolling(window);
-      scrolling->setPage(window->findChild<QQuickItem*>("web"));
       window->installEventFilter(scrolling);
 
       // Initialize WindowManager with window reference
       WindowFrame::Get().setWindow(window);
       WindowManager::Get().initializeWindow(window);
+
+      // The browser starts as soon as the window shows its first picture: the logo and the welcome message.
+      // It takes a third of a second, and nothing else happens in this thread until then.
+      auto* starter = new QTimer(window);
+      starter->setSingleShot(true);
+      auto startEngine = [window, scrolling, starter]()
+      {
+        if (window->property("isEngineReady").toBool())
+          return;
+        starter->stop();
+        starter->deleteLater();
+        QWebEngineProfile* defaultProfile = QWebEngineProfile::defaultProfile();
+        defaultProfile->setCachePath(ProfileManager::activeProfile().cacheDir("QtWebEngine"));
+        defaultProfile->setPersistentStoragePath(ProfileManager::activeProfile().dataDir("QtWebEngine"));
+        defaultProfile->setHttpUserAgent(SystemComponent::Get().getUserAgent());
+        window->setProperty("isEngineReady", true);
+        scrolling->setPage(window->findChild<QQuickItem*>("web"));
+        WindowManager::Get().findPage();
+      };
+      // (at once: the second picture can hold up this thread for a tenth of a second, until the desktop wants it)
+      QObject::connect(window, &QQuickWindow::frameSwapped, starter, startEngine,
+                       static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::SingleShotConnection));
+      // For a window that isn't shown
+      QObject::connect(starter, &QTimer::timeout, starter, startEngine);
+      starter->start(500);
 
       // Handle other app focus by raising window
       QObject::connect(uniqueApp, &UniqueApplication::otherApplicationStarted, []() {

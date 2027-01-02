@@ -5,6 +5,18 @@
 // has to happen as soon as somebody goes on listens to "proteusway" instead. It comes for each of these
 // ways, once, before the web app starts to build the page.
 (() => {
+    // The address of what called this function, to recognise add-ons. Only this one step: for each step in a
+    // list of calls, the browser reads the whole script it is in once more. For Proteus, that is 20 ms of the start.
+    let isLoading = true;       // until then, it can only be one of these scripts
+    queueMicrotask(() => { isLoading = false; });
+    window.proteusCaller = called => {
+        if (isLoading) return '';
+        const { stackTraceLimit } = Error, note = {};
+        Error.stackTraceLimit = 1;
+        Error.captureStackTrace(note, called);
+        Error.stackTraceLimit = stackTraceLimit;
+        return String(note.stack).split('\n')[1] || '';
+    };
     if (window !== window.top) return;
     if (/^https?:$/.test(location.protocol)) console.warn('proteus:page');       // read by webview.qml: the server has answered
     let before = location.hash;
@@ -155,6 +167,26 @@
         card.toggleAttribute('data-proteus-press', true);
     }, { capture: true, passive: true });
     for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, letGo, { capture: true, passive: true });
+
+    // A menu opens when the button goes down, as on the desktop. The web app waits until it comes up again, a tenth of a
+    // second later. The click that belongs to it must not do the same once more.
+    let opened = null;
+    document.addEventListener('pointerdown', e => {
+        opened = null;
+        if (e.button || e.pointerType !== 'mouse' || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
+        const button = e.target.closest?.('button.MuiButtonBase-root[aria-haspopup="true"]');
+        if (!button || button.disabled || button.getAttribute('aria-expanded') === 'true') return;
+        button.click();
+        opened = button;
+    }, { capture: true, passive: true });
+    window.addEventListener('click', e => {
+        if (!opened || !e.isTrusted) return;
+        const button = opened;
+        opened = null;
+        if (!button.contains(e.target) && !e.target.contains(button)) return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+    }, { capture: true });
 
     // In a library, the picture of a poster does nothing by itself. What opens the film is the layer with the buttons above
     // it, which isn't there yet for a quick click, or while the page is still being built. So that layer gets the click.

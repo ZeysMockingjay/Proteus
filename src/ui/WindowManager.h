@@ -31,6 +31,8 @@ public:
 
   // Called from main.cpp after window created
   void initializeWindow(QQuickWindow* window);
+  // The page is made later than the window
+  void findPage();
 
   // Always on top
   Q_INVOKABLE void setAlwaysOnTop(bool enable);

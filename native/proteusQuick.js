@@ -51,6 +51,9 @@
     sheet.replaceSync(`
 html.${MARK} .mainAnimatedPages { opacity: 0 !important; }
 html.${MARK} :is(.docspinner, .mdlSpinner, .mdl-spinner) { visibility: hidden !important; }
+/* After a film, the large picture of its page is still there and only hidden. It covers the film right away. */
+html.transparentDocument.${MARK} .proteusStage { opacity: 1 !important; visibility: visible !important; background: #070a0e; transition: none !important; animation: proteusQuick 0.09s linear; }
+html.transparentDocument.${MARK} .osdHeader { opacity: 0 !important; transition: none !important; }
 .proteusQuick { position: fixed; inset: 0; z-index: 1; overflow: hidden; cursor: default; animation: proteusQuick 0.09s linear; }
 @keyframes proteusQuick { from { opacity: 0; } }
 .proteusQuick > .text { position: absolute; display: flex; flex-direction: column; align-items: flex-start; right: 0; }
@@ -196,15 +199,27 @@ html.${MARK} :is(.docspinner, .mdlSpinner, .mdl-spinner) { visibility: hidden !i
         return true;
     };
     // Returns whether it is drawn at once
-    const open = (id, hasButtons) => {
+    const open = (id, isAfterFilm) => {
         wanted = id;
+        const draw = item => isAfterFilm ? show(...afterFilm(item)) : show(item);
         const item = items.get(id)?.item;
-        if (item && FILMS.has(item.Type)) return show(item, hasButtons);
+        if (item && FILMS.has(item.Type)) return draw(item);
         learn(id).then(item => {
             if (wanted !== id || box || !FILMS.has(item.Type) || isThere(item)) return;
-            show(item, hasButtons);
+            draw(item);
         }).catch(() => null);
         return false;
+    };
+    // The buttons depend on where the film stopped. The server will say the same in a moment: what is hardly begun
+    // starts over, what is nearly over counts as seen, and short ones are never resumed.
+    const afterFilm = item => {
+        const playback = window.proteusPlayback, player = playback?._currentPlayer;
+        const film = player && playback.currentItem?.(player), at = player && playback.currentTime?.(player) * 10000, whole = item.RunTimeTicks;
+        if (!film || film.Id !== item.Id || !(at >= 0) || !whole) return [item, film && film.Id !== item.Id && /^Se/.test(item.Type)];
+        const share = at / whole, isOver = share > 0.9 || share >= 0.05 && whole < 3e9;
+        const user = { ...item.UserData, PlaybackPositionTicks: share < 0.05 || isOver ? 0 : at };
+        if (isOver) user.Played = true;
+        return [{ ...item, UserData: user }, true];
     };
 
     // ---- When ----
@@ -233,9 +248,8 @@ html.${MARK} :is(.docspinner, .mdlSpinner, .mdl-spinner) { visibility: hidden !i
         isSure = true;
         if (box && shown.Id === id) return;
         drop();
-        // (after a film, its buttons have changed)
         // (and the drawing only shows the upper end of a page)
-        if (window.proteusSpot() < 4 || e.detail.isLink) mustHold = open(id, !/^#?[/]?video/.test(from));
+        if (window.proteusSpot() < 4 || e.detail.isLink) mustHold = open(id, /^#?[/]?video/.test(from));
     });
     // On the way back, the web app builds the page before anything is drawn. So it hears of the way once this is
     // on the screen. (For the home page, proteusHome.js does the same.)

@@ -46,7 +46,7 @@
         #page = '';
 
         constructor(callback) {
-            const from = (new Error().stack || '').split('\n')[2] || '';
+            const from = window.proteusCaller(MutationObserver);
             const addOn = typeof callback === 'function' && isAddOn(from);
             super(addOn ? records => this.#take(records) : callback);
             if (!addOn) return;
@@ -59,7 +59,9 @@
                 if (!shallow.has(target)) shallow.set(target, new Map());
                 shallow.get(target).set(this, this.#round);
             }
-            if (options?.subtree && (target === document || target === document.documentElement || target === document.body)) this.#watchesAll = true;
+            // (one page is nearly everything, too. An add-on looked for its place in the search after each poster, for half a second.)
+            if (options?.subtree && (target === document || target === document.documentElement || target === document.body
+                || target.matches?.('.page, .mainAnimatedPages, #reactRoot'))) this.#watchesAll = true;
         }
         // As if this element had just been added
         tell(parent, element) {
@@ -876,6 +878,8 @@
 html:not(.layout-tv, .proteusKeys) .card:is([data-proteus-press], :not([data-proteus-rest], :focus-within)) .cardOverlayContainer { display: none; }
 .card .cardOverlayContainer { transition: opacity 0.12s ease, display 0.12s allow-discrete; }
 @starting-style { .card:is([data-proteus-rest], :focus-within) .cardOverlayContainer { opacity: 0; } }
+/* The web app lets a menu fade in for a third of a second */
+:is(.MuiMenu-paper, .MuiPopover-paper) { transition-duration: 110ms, 90ms !important; }
 /* They fade together with what they are in. Each one that fades by itself was a layer of its own, for all of its
    0.2 seconds: five for each poster that the pointer passes. */
 html:not(.layout-tv, .proteusKeys) .card .cardOverlayContainer .cardOverlayButton-hover { opacity: 1; transition-property: color, background-color, transform !important; }

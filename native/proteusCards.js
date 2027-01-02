@@ -475,6 +475,65 @@
         };
     };
 
+    // ---- Long rows ----
+
+    // The search builds up to 800 posters for each of its rows, in one go, and a row shows ten of them. So the others
+    // come when somebody gets to the row, with the pointer, the wheel, a finger or the keyboard: always two widths ahead.
+    const IN_ROW = Math.max(16, Math.ceil(screen.width / 100)), MORE = 16;
+    const rests = new WeakMap();    // row -> what builds the rest of it
+    const patientRows = api => {
+        const { buildCards } = api;
+        api.buildCards = function (items, options) {
+            const box = options?.itemsContainer, frame = box?.parentElement?.closest('[is="emby-scroller"]');
+            if (!frame || !box.matches('.scrollSlider') || !(items?.length > IN_ROW + MORE) || options.rows || options.indexBy || needsAll()) {
+                if (box) rests.delete(box);
+                return buildCards.call(this, items, options);
+            }
+            const row = box.closest('.verticalSection') ?? box;
+            buildCards.call(this, items.slice(0, IN_ROW), options);
+            let next = IN_ROW, isOn = false;
+            const build = () => {
+                const place = document.createElement('div');
+                // It only builds in something that is in the page
+                place.hidden = true;
+                box.after(place);
+                buildCards.call(this, items.slice(next, next += MORE), { ...options, itemsContainer: place, parentContainer: null, autoFocus: false });
+                box.append(...place.childNodes);
+                place.remove();
+                // The row knows its width from before
+                frame.scroller?.reload();
+            };
+            const atEnd = new IntersectionObserver(entries => {
+                if (!entries.some(entry => entry.isIntersecting)) return;
+                atEnd.disconnect();
+                if (rests.get(box) !== start || !box.isConnected) return;
+                build();
+                if (next < items.length) atEnd.observe(box.lastElementChild);
+                else rests.delete(box);
+            }, { root: frame, rootMargin: '0px 200%' });
+            const start = () => {
+                if (isOn || rests.get(box) !== start || !box.lastElementChild) return;
+                isOn = true;
+                atEnd.observe(box.lastElementChild);
+            };
+            rests.set(box, start);
+            row.addEventListener('pointerenter', start, { once: true, passive: true });
+            for (const name of ['pointerdown', 'focusin', 'scroll']) row.addEventListener(name, start, { once: true, passive: true, capture: true });
+        };
+    };
+    const seen = new WeakSet();
+    const lookForRows = modules => {
+        for (const [id, module] of Object.entries(modules ?? {})) {
+            if (seen.has(module) || !Function.prototype.toString.call(module).includes('cardBuilderHtml')) continue;
+            modules[id] = function (own, exports, ...rest) {
+                module.call(this, own, exports, ...rest);
+                const api = Object.values(own.exports ?? exports).find(value => value?.buildCards && value.getCardsHtml);
+                if (api) patientRows(api);
+            };
+            seen.add(modules[id]);
+        }
+    };
+
     // React is somewhere in the web app under a number. If a new version hides it or builds posters
     // in another way, they are built as always.
     const findReact = load => {
@@ -493,6 +552,13 @@
         try {
             let load;
             window.webpackChunk.push([['proteus-cards'], {}, r => { load = r; }]);
+            // Most parts of the web app come later
+            lookForRows(load?.m);
+            const { push } = window.webpackChunk;
+            window.webpackChunk.push = function (part) {
+                try { lookForRows(part[1]); } catch (e) { console.warn('proteusCards:', e); }
+                return push.apply(this, arguments);
+            };
             const [React, runtime] = load?.m ? findReact(load) : [];
             if (React?.useState && React.useLayoutEffect && runtime?.jsx) install(React, runtime);
             else console.warn('proteusCards: posters are built as always');
@@ -595,9 +661,9 @@
         Object.defineProperty(root, 'scrollHeight', { configurable: true, value: height - windows * innerHeight });
         try { work(); } finally { delete root.scrollHeight; }
     };
-    window.addEventListener = function (type, handler, options) {
+    window.addEventListener = function addEventListener(type, handler, options) {
         if (type === 'scroll' && typeof handler === 'function' && !(options === true || options?.capture)) {
-            const from = (new Error().stack || '').split('\n')[2] || '';
+            const from = window.proteusCaller(addEventListener);
             const isAddOn = /https?:|JavaScriptInjector\//.test(from) && !/\/web\/[^\s:?]+\.js/.test(from);
             if (isAddOn || /mui\.material/.test(from)) {
                 if (!patients.has(handler)) patients.set(handler, patientHandler(handler, EARLY.find(([script]) => script.test(from))?.[1]));

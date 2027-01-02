@@ -18,7 +18,7 @@
     background: #070a0e;
     color: #eef3f8;
     animation: proteusOpens 0.14s linear;
-    transition: opacity 0.24s linear;
+    transition: opacity 0.15s linear;
 }
 .proteusOpening.leaves { opacity: 0; pointer-events: none; }
 .proteusOpening > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.32s linear; }
@@ -76,7 +76,7 @@ html.proteusIsOpening :is(.MuiAppBar-root, .skinHeader):not(.osdHeader) { opacit
         box = null;
         document.documentElement.classList.remove('proteusIsOpening');
         old.classList.add('leaves');
-        setTimeout(() => old.remove(), 280);
+        setTimeout(() => old.remove(), 190);
     };
     const stop = () => {
         const playback = window.proteusPlayback, player = playback?._currentPlayer;

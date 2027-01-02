@@ -26,6 +26,11 @@ Window
   property string videoInfo: ""
   property string webUrl: ""
 
+  // The browser needs a third of a second to start, and the program stands still for that long. So the window
+  // and the logo come first. The page follows once they are on the screen (see startEngine in main.cpp).
+  property bool isEngineReady: false
+  readonly property WebEngineView web: webPlace.item
+
   property bool showSystemTrayIcon: webDesktopMode && components.system.isWindows &&
                                     components.settings.windowsTrayIcon
 
@@ -146,6 +151,7 @@ Window
     property bool done: false
     property string greeting: ""
     property bool isPageThere: false
+    property double seenAt: 0
     // Long enough to be read
     property bool isRead: greeting === ""
     function finish() {
@@ -157,9 +163,9 @@ Window
     anchors.fill: frame
     color: mainWindow.ground
     visible: opacity > 0
-    onVisibleChanged: if (!visible) web.runJavaScript("performance.mark('proteusStart')")     // for the benchmark
+    onVisibleChanged: if (!visible) web?.runJavaScript("performance.mark('proteusStart')")     // for the benchmark
     opacity: done ? 0 : 1
-    Behavior on opacity { NumberAnimation { duration: splash.greeting ? 220 : 200; easing.type: splash.greeting ? Easing.InQuad : Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutQuad } }
 
     ShaderEffect {
       anchors.fill: parent
@@ -170,21 +176,29 @@ Window
 
     Connections {
       target: mainWindow
-      enabled: splash.greeting !== "" && !message.shown
-      function onFrameSwapped() { message.shown = true }
+      enabled: !splash.seenAt
+      function onFrameSwapped() { splash.seenAt = Date.now() }
+    }
+    Connections {
+      target: mainWindow
+      // (the clock of a timer stands still while the browser starts)
+      function onIsEngineReadyChanged() {
+        readTimer.interval = Math.max(1, 550 - (Date.now() - splash.seenAt))
+        readTimer.start()
+      }
     }
     Timer {
-      interval: 550
-      running: message.shown
+      id: readTimer
       onTriggered: {
         splash.isRead = true
         if (splash.isPageThere)
           splash.done = true
       }
     }
+    // (in the very first picture already: nothing moves while the browser starts. Qt could move it in the thread that
+    // draws, but keeps 7 MB for that.)
     Text {
       id: message
-      property bool shown: false
       anchors.horizontalCenter: parent.horizontalCenter
       width: parent.width - 48
       horizontalAlignment: Text.AlignHCenter
@@ -194,22 +208,26 @@ Window
       font { family: "Geist"; weight: mainWindow.lens ? Font.Light : Font.Medium; letterSpacing: -0.022 * size; pixelSize: size }
       readonly property int size: Math.max(30, Math.min(54, parent.width * 0.031))
       y: parent.height / 2 + 74
-      opacity: shown ? 1 : 0
       transform: Translate {
-        y: splash.done ? -34 : message.shown ? 0 : 22
-        Behavior on y { NumberAnimation { duration: splash.done ? 220 : 400; easing.type: splash.done ? Easing.InQuad : Easing.OutExpo } }
+        y: splash.done ? -34 : 0
+        Behavior on y { NumberAnimation { duration: 130; easing.type: Easing.InQuad } }
       }
-      Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
     }
-    // If the page needs longer than the message, a light runs along a thin line
+    // If the page needs much longer than the message, a light runs along a thin line
+    Timer {
+      interval: 700
+      running: splash.isRead && !splash.isPageThere
+      onTriggered: waiting.isLate = true
+    }
     Item {
       id: waiting
+      property bool isLate: false
       anchors.horizontalCenter: parent.horizontalCenter
       y: message.y + message.height + 26
       width: 220
       height: 1
       clip: true
-      opacity: message.shown && splash.isRead && !splash.isPageThere ? 1 : 0
+      opacity: isLate && !splash.isPageThere ? 1 : 0
       visible: splash.greeting !== "" && opacity > 0
       Behavior on opacity { NumberAnimation { duration: 320 } }
       Rectangle {
@@ -241,7 +259,7 @@ Window
       // Moved like this, it doesn't run after a window that changes its size
       transform: Translate {
         y: splash.done && splash.greeting ? -34 : 0
-        Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.InQuad } }
+        Behavior on y { NumberAnimation { duration: 130; easing.type: Easing.InQuad } }
       }
 
       Item {
@@ -307,6 +325,11 @@ Window
       }
     }
 
+    // The page is drawn, now the graphics chip has its part to do
+    Timer {
+      id: shownTimer
+      onTriggered: components.system.reportPage("shown")
+    }
     // Never stand in the way, whatever the page does
     Timer {
       interval: 6000
@@ -399,7 +422,7 @@ Window
   function runWebAction(action)
   {
     if (mainWindow.webDesktopMode)
-      web.triggerWebAction(action)
+      web?.triggerWebAction(action)
   }
 
   Shortcut
@@ -530,7 +553,7 @@ Window
   {
     enabled: mainWindow.webDesktopMode
     sequence: "Ctrl+0"
-    onActivated: web.zoomFactor = 1.0
+    onActivated: if (web) web.zoomFactor = 1.0
   }
 
   WebChannel
@@ -641,7 +664,7 @@ Window
     target: components.window
     function onBackOnScreen()
     {
-      web.reapplyTransparentBackground()
+      web?.reapplyTransparentBackground()
       redrawTimer.restart()
     }
   }
@@ -649,7 +672,7 @@ Window
   {
     id: redrawTimer
     interval: 60
-    onTriggered: if (mainWindow.visible) web.reapplyTransparentBackground()
+    onTriggered: if (mainWindow.visible) web?.reapplyTransparentBackground()
   }
   Timer
   {
@@ -812,7 +835,7 @@ Window
   // here (see PlayerComponent::pressedAt).
   Item
   {
-    anchors.fill: web
+    anchors.fill: webPlace
     z: 101
     visible: mainWindow.showsFilm
     PointHandler
@@ -827,15 +850,24 @@ Window
     }
   }
 
-  WebEngineView
+  Loader
   {
-    id: web
-    objectName: "web"
+    id: webPlace
     x: page.x
     y: page.y
     width: page.width
     height: page.height
     z: 100
+    focus: true
+    active: mainWindow.isEngineReady
+    sourceComponent: pageView
+  }
+  // (not moved to the right, so that changes of Jellyfin Desktop still fit)
+  Component { id: pageView
+  WebEngineView
+  {
+    id: web
+    objectName: "web"
     // (not quite 0, so that it keeps drawing)
     opacity: mainWindow.pageFits ? 1 : 0.002
     Behavior on opacity
@@ -994,9 +1026,10 @@ Window
     onJavaScriptConsoleMessage: function(level, message, lineNumber, sourceID)
     {
       // From proteusHome.js. The other way takes longer: the page has to be connected first.
-      if (message === "proteus:shown")
+      if (message.startsWith("proteus:shown "))
       {
-        components.system.reportPage("shown")
+        shownTimer.interval = Math.max(1, Math.min(200, Number(message.slice(14)) * 0.8))
+        shownTimer.start()
         return
       }
       // From proteusWay.js, before anything else of the page
@@ -1016,11 +1049,12 @@ Window
       }
     }
   }
+  }
 
   PageExtras
   {
     id: extras
-    anchors.fill: web
+    anchors.fill: webPlace
     z: 101
     view: web
     showsFilm: mainWindow.showsFilm
@@ -1084,7 +1118,7 @@ Window
       function windowDebug()
       {
         var dbg = mainWindow.debugInfo + "Window and web\n";
-        dbg += "  Window size: " + parent.width + "x" + parent.height + " - " + web.width + "x" + web.height + "\n";
+        dbg += "  Window size: " + parent.width + "x" + parent.height + " - " + webPlace.width + "x" + webPlace.height + "\n";
         dbg += "  DevicePixel ratio: " + Screen.devicePixelRatio + "\n";
 
         return dbg;
@@ -1112,7 +1146,7 @@ Window
     }
   }
 
-  property QtObject webChannel: web.webChannel
+  property QtObject webChannel: webChannelObject
 
   Loader {
     active: mainWindow.showSystemTrayIcon

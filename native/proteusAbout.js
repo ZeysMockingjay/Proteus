@@ -137,7 +137,7 @@
         // In the whole window, not only over the card
         const onMove = e => {
             if (!card.isConnected) return document.removeEventListener('pointermove', onMove);
-            if (!next) requestAnimationFrame(light);
+            if (!next) window.proteusCalm(card, light);
             next = e;
         };
         setTimeout(() => document.addEventListener('pointermove', onMove, { passive: true }));
