@@ -71,9 +71,44 @@ The same laptop on mains power in its performance mode, on 1 January 2027. 1.13.
 | Scrolling the home page, a library and a film page | 0 to 5 % missing | 0 to 3 % missing | about the same, it was good before |
 | Opening a menu, the first search after a start, opening a library, back to the home page | | | the same |
 | Start, playing a film, closing it | | | the same |
-| Memory of all processes after the walk through the pages | 293 MB | 309 MB | +5 %, probably for the finished pictures of P26 |
+| Memory after the walk through the pages | | | counted wrongly here at first (293 and 309 MB), see P32 |
 
 **How smooth is measured:** by the pictures that really reach the screen (`Display::FrameDisplayed` in a trace of the browser), and by how often the page could not answer in time for one of them. Two traps, both walked into: events made up inside of the browser turn each step of the wheel into a movement of its own, and look far worse than a real wheel. And where nothing moves, no new picture is drawn, which looks like a missing one. So for the posters of a library, a small dot was moving all the time.
+
+## Results, 1.15.0
+
+The same laptop on mains power in its performance mode, on 1 and 2 January 2027. 1.14.0 and the finished 1.15.0 took turns, both installed in the same way, after the computer had been quiet for some seconds. Middle values, with the lowest and the highest in brackets. All single values are in [`results.jsonl`](proteus/performance/results.jsonl).
+
+| | 1.14.0 | 1.15.0 | |
+|---|---|---|---|
+| Start until the window is there, five each | 866 ms (851 to 877) | 550 ms (360 to 565) | −36 % |
+| Start until the home page is drawn, five each | 1562 ms (1532 to 1585) | 1476 ms (1272 to 1495) | −6 % |
+| Pressing the button of the user menu until the menu is fully there, ten each | 380 ms | 128 ms | −66 % |
+| … *SyncPlay* and *Cast to Device* | 280 ms | 113 ms | −60 % |
+| Searching once more: how long the page stands still, six each | 402 ms (383 to 640) | 123 ms (106 to 170) | −69 % |
+| … slowest answer to a key | 420 ms (56 to 440) | 80 ms (48 to 120) | −81 % |
+| … how long the page is busy in all | 1224 ms (1052 to 1615) | 72 ms (48 to 151) | −94 % |
+| Closing a film until its page with picture and buttons is to be seen | about 400 ms | about 150 ms, the picture after 60 | by pictures of the screen |
+| … until the real page takes over, eight each | 343 ms (302 to 373) | 353 ms (303 to 413) | the same |
+| *Play* until the film runs, eight each | 298 ms (270 to 436) | 299 ms (291 to 407) | the same |
+| Memory of all processes on the home page | 543 and 551 MB | 543 and 545 MB | the same |
+| … after the walk through the pages | 688 and 697 MB | 671 and 681 MB | −2 % |
+
+**On a screen with more than 60 pictures a second**, an invisible one with 1920 × 1080 and 140 Hz on the same laptop. The same build, with *Full Rate of the Screen* off (as in 1.14.0) and on:
+
+| | off | on |
+|---|---|---|
+| A dot that a script moves | 60 pictures a second | 140 |
+| Mouse wheel in the library of films | 60 | 97 to 127 |
+| A finger in the library of films | 61 and 62 | 110 |
+| The same on a page that has only lines | | wheel 135, finger 140, steps even to 3 % |
+| A loading circle that is to be seen, all processes | 31 % of a processor core | 45 % |
+| Moving the pointer over posters | 30 and 32 % | 33 and 36 % |
+| First visit to the library of films after a start, three each | 431 ms (428 to 431) | 487 ms (481 to 497) |
+
+The page with lines shows that the timing is right. In a library, the graphics chip of this laptop can't do more. The last line is the price: a page is drawn more often while it is being built.
+
+**How the start is measured:** from the outside. The desktop says when the window is there, and the browser when it has drawn the page. The benchmark of this project uses marks that the page sets itself. They come before the drawing and looked twice as good as this.
 
 ## Changes
 
@@ -277,7 +312,121 @@ The same laptop on mains power in its performance mode, on 1 January 2027. 1.13.
 - **Before and after:** 17 of 143 pictures missing, now 1, twelve rounds each.
 - **Risk:** on Windows with a normal screen, letters in such lists may have grey edges now, not coloured ones. On the laptop with Linux, they look the same.
 
+### P27: The window before the browser
+- **Files:** `main.cpp`, `webview.qml`, `WindowManager.cpp`
+- **Problem:** after a click on the icon, nothing was to be seen for 0.87 s.
+- **Cause:** the browser engine was started first. That takes 0.3 s, and the program stands still meanwhile.
+- **Change:** the window with the logo and the greeting comes first, and the engine starts as soon as they are on the screen.
+- **Before and after:** the window is there after 0.55 s, before 0.87. The home page is there after 1.48 s, before 1.56.
+- **Risk:** parts of the program that need the page have to wait for it. They ask for it each time now. The greeting stands still in its first third of a second and no longer slides in.
+
+### P28: No page for an icon, and no black between the logo and the home page
+- **Files:** `proteusHome.js`, `webview.qml`
+- **Problem:** the page said that it was there 0.2 s before the browser had drawn it. Now that the start is quicker, the logo faded to black first.
+- **Cause:** the message came before the drawing. And for every icon in the kept home page, the browser built a page of its own, 3 to 4 ms each.
+- **Change:** the page reports after its part of the drawing, and the logo waits for the graphics chip for about as long as that took. The icons are drawings inside of the page.
+- **Before and after:** the logo blends into the home page, checked with pictures of the screen. The six icons took 22 ms. Without them, the first picture comes 10 to 15 ms sooner.
+- **Risk:** how long the graphics chip needs is an estimate. If it is wrong, it is dark for a moment, as it was in 1.14.0.
+
+### P29: Menus at the press, not at the release
+- **Files:** `proteusWay.js`, `proteusSpeed.js`, `proteusAbout.js`
+- **Problem:** a menu of the top bar needed 280 to 380 ms.
+- **Cause:** the web app waits for the button to be released, then fades the menu in for a quarter to a third of a second. In the middle of that, the light of the icons in the menu was prepared, 51 ms at once.
+- **Change:** menus open when the mouse button goes down, as in other programs on the computer. They fade in for 0.11 s, and the light waits until the page is calm.
+- **Before and after:** fully there after 113 to 128 ms, before 280 to 380, with a button held for 90 ms.
+- **Risk:** who presses and then moves away has the menu open anyway. Touch and the keyboard work as before.
+
+### P30: The second search, once more
+- **Files:** `proteusCards.js`, `proteusSpeed.js`
+- **Problem:** from the second search on, the page stood still for 0.4 to 0.6 s.
+- **Cause:** the web app builds up to 800 posters for one row, of which eight are to be seen. And an add-on of the server looked through the whole page after every one of them.
+- **Change:** long rows begin with the posters that fit, and get more, 16 at a time, when somebody moves towards them. The add-on is slowed down like the others.
+- **Before and after:** the page stands still for 106 to 170 ms, before 383 to 640. All in all, it is busy for 72 ms, before 1224.
+- **Risk:** something that wants all posters of a row at once finds only the first. In the page, only the web app itself does that, and it is told about the new ones.
+
+### P31: The page of a film right after closing it
+- **Files:** `proteusQuick.js`, `proteusOpening.js`
+- **Problem:** after a film, its page was there after 0.4 s. What P16 draws meanwhile came without buttons, and the large picture faded in slowly.
+- **Change:** the drawn page has its buttons, *Resume* as well if the film is not at its end, and its picture at once. The opening screen of a film fades in 0.15 s instead of 0.24.
+- **Before and after:** in pictures of the screen, the large picture is there after 0.06 s and the text with its buttons after 0.15 s, before 0.4. The real page takes over after 0.3 to 0.4 s, as before. Opening a film is not faster.
+- **Risk:** whether there is a *Resume* button is predicted, by the rules of the server. If it is wrong, it changes after 0.3 s.
+
+### P32: Memory, counted right
+- **What was wrong:** the 309 and 293 MB in the notes of 1.14.0 were only the main program, without the page, and most of the difference was no difference: the installed 1.13.1 shared its files in memory with a Proteus that was open at the same time.
+- **Counted right:** all processes together, and both versions installed in the same way: 688 and 697 MB for 1.14.0 after the walk, now 671 and 681. What belongs to Proteus alone (without files that programs share) is 382 to 392 MB, in 1.14.0 391 to 407, and in 1.13.1 383 to 396. Which of the changes saves the rest was not looked at.
+- **A trap on the way:** animations that run in the drawing thread of Qt (`OpacityAnimator`, `UniformAnimator`) look ideal for a start during which the program stands still. But each start with them kept 7 to 14 MB for good. They were taken out again.
+
+### P33: As many pictures as the screen shows
+- **Files:** `main.cpp`, `Scrolling.cpp`, `settings_description.json`
+- **Problem:** on a screen with 140 Hz, everything moved with 60 pictures a second.
+- **Cause:** the browser engine has a clock of its own with 60 beats a second. Qt never tells it what the screen can do.
+- **Change:** if the fastest screen does more than 62, that limit is off. Scrolling takes its beat from the window then, from the moment when a picture is really handed over. There is a setting for it, *Full Rate of the Screen*. On screens with 60 Hz, nothing changes.
+- **Before and after:** see the table above.
+- **Risk:** more work for the graphics chip while something moves. At rest, nothing is drawn, as before.
+
+### P34: A brake for scripts
+- **Files:** `proteusWay.js`, `SystemComponent.cpp`
+- **Problem:** without the limit, scripts that draw something new each time ran as fast as the computer allowed: 200 to 445 times a second. An endless loading circle kept nearly three processor cores busy.
+- **Cause:** the switch takes the clock away from the page as well, not only from the window.
+- **Change:** `requestAnimationFrame` in the page keeps to the rate of the screen. Animations without an end stand still for the browser, and a script moves them on, 30 to 60 times a second. Those that nobody can see are not moved at all. The loading circle of the web app has 17 of them, and is hidden most of the time.
+- **Before and after:** 445 times a second on Windows, now 64 on a screen with 64 Hz. A loading circle took 278 % of a core, now 45 %.
+- **Risk:** a script that changes the speed of such an animation while it runs would not be followed. None was found.
+
+### P35: The buttons of the window stay, on Windows
+- **Files:** `WindowManager.cpp`, `SettingsSection.cpp`, `SettingsComponent.cpp`
+- **Problem:** *Minimize*, *Maximize* and *Close* could vanish.
+- **Cause:** three things in 1.14.0. With *Always on Top*, Qt leaves the buttons out. A full screen that only a film had asked for was remembered, so the next start had no title bar at all. And behind another window, the buttons became dark grey on nearly black.
+- **Change:** the window says which buttons it wants, and the title bar gets its colours again after everything that changes it. Only a full screen that somebody chose is remembered.
+- **Checked:** 23 situations on a Windows computer of GitHub: light and dark Windows, scrolling, maximized, after full screen, always on top, in the background. 1.14.0 fails there.
+- **Risk:** who had chosen full screen has to choose it once more after this update.
+
+### P36: Started again after every update, on Windows
+- **Files:** `JellyfinDesktop.iss.in`, `setup-look.iss`
+- **Problem:** after an update, Proteus stayed closed.
+- **Cause:** in a copy for all users, the setup has to start itself a second time as administrator. Its builder, Inno Setup, does not let a script do that, so the setup ended without doing anything. And who opened Proteus again while the setup was still working stopped it halfway.
+- **Change:** the setup asks Windows directly. A Proteus that is opened in the meantime is closed, and comes back with the new version. *Install for everyone* in the window of the setup had the same fault.
+- **Checked:** on a Windows computer of GitHub, with real updates: for one person, for everyone, with the icon next to the clock, and opened again in the middle. Back after 7 to 12 s with the new files each time.
+
+### P37: The page of an episode stays where it is
+- **Files:** `proteusLens.js`
+- **Problem:** one to two seconds after the page of an episode came, all of it moved down by 16 points.
+- **Cause:** the add-on KefinTweaks adds the way to the episode to the top bar, which got a second row for it.
+- **Change:** the way hangs below the bar. Nothing moves any more, the buttons of the bar included.
+- **Risk:** only for *Proteus Lens*. In *Proteus Glass*, the bar still grows.
+
+### P38: Starting without the service for screen readers, on Linux
+- **Files:** `ScreenReaderWatch.cpp`
+- **Problem:** if that service was gone, 1.15.0 did not start before this fix, 12 times out of 12. 1.13.1 did, 3 out of 3. It was found because a test desktop was broken, and never was in a release.
+- **Cause:** Qt connects to the service, and SDL, which looks for controllers, starts to use the same D-Bus library in its own thread. If the connection breaks off at that moment, each waits for the other. The new order of the start made that moment certain.
+- **Change:** Qt connects before that thread exists.
+- **Checked:** 14 starts with a service that drops every connection, all come up.
+
+### P39: A click counts also when the poster is replaced meanwhile
+- **Files:** `native/proteusWay.js`
+- **Problem:** now and then, a quick click on a poster did nothing (1 of 32).
+- **Cause:** the web app draws a poster again when its data arrives. If that happens between pressing and releasing the button, both belong to different elements, and the browser sends no click.
+- **Change:** if the poster was replaced between the two, the one at the same place is opened.
+- **Checked:** a test that replaces the poster at exactly that moment: 24 of 24 clicks open the right page.
+
+### P40: No endless circle in the button with the focus
+- **Files:** `native/proteusTheme.js`
+- **Problem:** after going somewhere with the keyboard, a library that nobody touched needed 28 % of a processor core at 60 Hz, and 39 % at 140 Hz.
+- **Cause:** the web app lets a circle pulse in the button with the focus, forever. Proteus draws its own line around it, so the circle was hardly visible.
+- **Change:** the circle is gone in Proteus Lens and Proteus Glass.
+- **After:** 0 to 2 % of a core, 20 to 40 seconds after it came. Nothing in the page moves any more.
+
+### P41: The page keeps its width while a menu is open
+- **Files:** `native/proteusSpeed.js`
+- **Problem:** when a menu of the bar at the top opened, the scrollbar disappeared and the picture behind got ten pixels wider.
+- **Cause:** the web app hides the scrollbar while a menu is open and pads the page by as much. What fills the window does not know about that, and gets wider.
+- **Change:** the scrollbar stays. The open menu keeps the wheel, so the page behind it still stands still.
+- **Checked:** the page is equally wide with every menu of the bar, the menu of a poster, *Sort*, *Filter* and *Client Settings* open. The wheel does not move the page behind an open menu, and does again after it is closed.
+
 ## Tried and left out
+
+**For 1.15.0:** **For screens with more than 60 Hz:** keeping the switch away from the process of the page, so that no brake is needed: that needs a program of its own in place of the one of Qt. Giving each fade exactly as many steps as the screen can show: 221 instead of 274 % of a core, still far too much. Leaving out all fades while a page is built: no gain.
+
+bringing the page back from the history of the browser instead of asking the server at the start: Qt only can do that for its older kind of window, and would crash in this one. Switching off the search for a proxy: no gain. A drawing element of its own for the light of the logo: 45 ms less at the start, but a lot of code for it. Giving memory back to the system each time after browsing: no difference, it is in use. Animations in the drawing thread of Qt: see P32.
 
 **For smoothness, 1.14.0:** the web app locks the page while a menu is open. Leaving that out saves 1.5 ms, so it stays. That a menu needs about 0.1 s to open is the work of the web app itself.
 
@@ -315,6 +464,8 @@ What other browsers do to be fast, tried in Proteus 1.13.0 on 1 January 2027. Th
 
 **Checked again for 1.14.0:** all 8 tests, the three themes, two walks through all kinds of pages, 16 wild tours (always the right page, no errors), 540 quick clicks on posters at ten different moments (none is lost), and 34 that open a film or series, also 0.15 to 1.2 s after opening a library (always the right one).
 
+**Checked again for 1.15.0:** all 8 tests, the three themes, a walk of three rounds through all kinds of pages, 24 wild tours (always the right page, no errors), 540 quick clicks on posters (none is lost), a row of 777 search results to its end, menus with the mouse (held, quick, pulled away, clicked beside) and the keyboard, closing films and episodes, a start with the greeting, without it, and without a server.
+**Once more with the finished build, on 2 January 2027:** 540 quick clicks in the three themes, 32 quick openings, 24 wild tours and a walk of three rounds: no click lost, no wrong page, no error. 21 films one after the other: the scripts need 26.7 MB after the first 3 and 29.5 MB after all, the elements of the page grow from 16,600 to 22,300. So something small is kept with each film. What it is, was not looked at yet.
 **Not tested:** Windows on a real computer, a real touchpad, resuming after the laptop slept, and other servers.
 
 **Worth knowing:** on the day of the test, Jellyfin Desktop and both versions of Proteus needed more processor time than two days before, for films and for scrolling. The old version was hit just as much as the new one, so it is not a change in Proteus. The laptop was in its balanced power mode, and the kernel was updated in between. Either may be the reason, but that was not tested.
@@ -330,3 +481,4 @@ What other browsers do to be fast, tried in Proteus 1.13.0 on 1 January 2027. Th
 | 5 | Updates that only load what has changed | medium | high | medium |
 | 6 | A browser engine that keeps the compiled scripts between two starts | 2 to 3 seconds per start in power saver | very high | high |
 | 7 | The fonts for *Legacy Jellyfin* and for the first Asian title | small | low | low |
+| 8 | The fonts of the kept home page: the browser unpacks them in the middle of the first picture, 14 ms for each weight | small | medium | low |

@@ -14,6 +14,10 @@
   <url type="bugtracker">https://github.com/ZeysMockingjay/Proteus/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.15.0" date="2027-01-02">
+      <description><p>As many pictures a second as your screen can show. The buttons of the window stay, and Proteus comes back after an update on Windows. The window is there a third sooner, menus open at once, and after a film its page is there right away.</p></description>
+      <url>https://github.com/ZeysMockingjay/Proteus/releases/tag/v1.15.0</url>
+    </release>
     <release version="1.14.0" date="2027-01-01">
       <description><p>Smoother everywhere: the page keeps up with the pointer, the settings scroll without gaps, and searching again is quicker.</p></description>
       <url>https://github.com/ZeysMockingjay/Proteus/releases/tag/v1.14.0</url>

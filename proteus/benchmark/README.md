@@ -4,44 +4,44 @@ Compares [Jellyfin Desktop](https://github.com/jellyfin/jellyfin-desktop) with P
 
 ## Results
 
-Jellyfin Desktop 2.0.0 and Proteus 1.12.0, on Ubuntu 26.10 and an Intel Core i7-6500U with HD Graphics 520, in the balanced power mode. Measured on 31 December 2026 in 3 rounds, 6 for the starts, and with five films in each round for opening films (only 2 rounds count for Proteus: in the third, the benchmark did not find the 13th poster). The apps took turns, so both had the same conditions. How fast the server answers differs between days, so compare the numbers within this table, not with older versions. In the balanced mode, the processor runs slower, and both apps need a larger part of it than in the results of 1.6.0. Opening films was measured again after its last change, the rest a few hours earlier.
+Jellyfin Desktop 2.0.0 and Proteus 1.15.0, on Ubuntu 26.10 and an Intel Core i7-6500U with HD Graphics 520, on mains power in the performance mode. Measured on 2 January 2027 in 3 rounds, 6 for the starts, and with five films in each round for opening films. The apps took turns, so both had the same conditions. How fast the server answers differs between days, and the results of 1.12.0 come from the balanced mode, in which everything takes longer. So compare the numbers within this table, not with older versions.
 
 | Median (range) | Jellyfin Desktop | Proteus |
 |---|---|---|
-| Start until you see your home page | 6.3 s (6.2 s to 7.6 s) | 3.3 s (3.3 s to 3.4 s) |
-| Opening it again, kept ready | 2.9 s (2.8 s to 3.1 s) | 55 ms (25 ms to 59 ms) |
-| Back to the home page | 1.5 s (1.4 s to 1.5 s) | 8 ms (8 ms to 9 ms) |
-| Opening a library, with its posters | 1.5 s (1.5 s to 1.5 s) | 0.2 s (0.2 s to 0.2 s) |
-| Posters still empty while you scroll | 58 % (47 % to 79 %) | 2 % (2 % to 2 %) |
-| Play until the film runs | 1.9 s (1.9 s to 1.9 s) | 0.5 s (0.4 s to 0.6 s) |
-| An open home page | 116 % (82 % to 126 %) | 6 % (6 % to 9 %) |
-| Playing a film, H.264 | 58 % (48 % to 60 %) | 29 % (29 % to 29 %) |
-| Playing a film, HEVC with 10 bit | 82 % (82 % to 86 %) | 64 % (63 % to 64 %) |
-| Memory with the home page open | 626 MB (623 MB to 629 MB) | 519 MB (517 MB to 524 MB) |
-| Touchpad: page behind your finger | 41 ms (39 ms to 44 ms) | 23 ms (22 ms to 25 ms) |
-| Mouse wheel: pictures a second | 19 (18 to 19) | 59 (59 to 59) |
-| Start until your server shows up | 2.9 s (2.8 s to 3.1 s) | 1.6 s (1.6 s to 1.8 s) |
-| Start until the first real posters | 4.9 s (4.8 s to 5.7 s) | 4.4 s (4.2 s to 4.6 s) |
-| Home page, wait for a poster while scrolling | 662 ms (453 ms to 669 ms) | 12 ms (12 ms to 14 ms) |
-| Library, posters still empty while scrolling | 30 % (18 % to 33 %) | 0 % (0 % to 0 %) |
-| Opening a library for the first time after a start | 1.9 s (1.7 s to 2.6 s) | 0.9 s (0.8 s to 1.0 s) |
-| Opening a library, first posters in place | 0.5 s (0.4 s to 0.5 s) | 0.2 s (0.2 s to 0.2 s) |
-| Click on a poster until its page is there | 0.9 s (0.9 s to 1.0 s) | 0.3 s (0.3 s to 0.3 s) |
-| Play until the player can be used | 2.2 s (2.1 s to 2.5 s) | 0.4 s (0.4 s to 0.4 s) |
-| Start until the connect form, without a server | 1.2 s (1.2 s to 1.5 s) | 1.0 s (1.0 s to 1.1 s) |
-| A film of the server in the player, H.264 | 80 % (79 % to 80 %) | 33 % (32 % to 34 %) |
-| Memory of that | 667 MB (662 MB to 671 MB) | 570 MB (564 MB to 571 MB) |
-| Memory during a film, H.264 | 417 MB (417 MB to 418 MB) | 379 MB (378 MB to 379 MB) |
-| Memory during a film, HEVC with 10 bit | 497 MB (493 MB to 499 MB) | 537 MB (535 MB to 538 MB) |
-| Touchpad: how uneven the steps are | 55 % (50 % to 61 %) | 20 % (15 % to 26 %) |
-| Mouse wheel, first movement after | 67 ms (65 ms to 75 ms) | 60 ms (57 ms to 60 ms) |
-| Touchpad, pictures a second | 56 (55 to 57) | 59 (58 to 60) |
-| Touchpad, longest pause | 65 ms (50 ms to 68 ms) | 40 ms (39 ms to 42 ms) |
-| Longest pause while scrolling and loading | 185 ms (185 ms to 189 ms) | 105 ms (105 ms to 115 ms) |
-| Pictures a second while scrolling and loading | 37 (37 to 38) | 53 (52 to 54) |
-| Back to the home page, first real posters | 201 ms (186 ms to 220 ms) | 190 ms (150 ms to 275 ms) |
-| Back to the home page, all real posters | 1.5 s (1.4 s to 1.5 s) | 0.6 s (0.6 s to 0.6 s) |
-| An open home page, without snow | 17 % (16 % to 18 %) | 10 % (8 % to 11 %) |
+| Start until you see your home page | 5.9 s (5.7 s to 6.2 s) | 2.7 s (2.7 s to 2.7 s) |
+| Opening it again, kept ready | 2.6 s (2.6 s to 2.8 s) | 22 ms (15 ms to 36 ms) |
+| Back to the home page | 1.0 s (1.0 s to 1.2 s) | 2 ms (2 ms to 2 ms) |
+| Opening a library, with its posters | 1.3 s (1.2 s to 1.4 s) | 0.2 s (0.2 s to 0.2 s) |
+| Posters still empty while you scroll | 35 % (26 % to 52 %) | 3 % (2 % to 3 %) |
+| Play until the film runs | 1.7 s (1.6 s to 1.8 s) | 0.5 s (0.4 s to 0.6 s) |
+| An open home page | 35 % (35 % to 38 %) | 5 % (5 % to 6 %) |
+| Playing a film, H.264 | 30 % (30 % to 31 %) | 10 % (10 % to 10 %) |
+| Playing a film, HEVC with 10 bit | 74 % (74 % to 74 %) | 57 % (56 % to 57 %) |
+| Memory with the home page open | 610 MB (601 MB to 616 MB) | 528 MB (525 MB to 530 MB) |
+| Touchpad: page behind your finger | 32 ms (31 ms to 39 ms) | 20 ms (19 ms to 22 ms) |
+| Mouse wheel: pictures a second | 20 (19 to 20) | 55 (54 to 55) |
+| Start until your server shows up | 2.6 s (2.6 s to 2.8 s) | 1.4 s (1.4 s to 1.4 s) |
+| Start until the first real posters | 4.3 s (4.2 s to 4.7 s) | 4.1 s (3.6 s to 4.2 s) |
+| Home page, wait for a poster while scrolling | 348 ms (292 ms to 533 ms) | 20 ms (17 ms to 21 ms) |
+| Library, posters still empty while scrolling | 26 % (18 % to 29 %) | 0 % (0 % to 0 %) |
+| Opening a library for the first time after a start | 1.8 s (1.5 s to 2.0 s) | 0.8 s (0.6 s to 1.1 s) |
+| Opening a library, first posters in place | 0.4 s (0.4 s to 0.4 s) | 0.2 s (0.2 s to 0.2 s) |
+| Click on a poster until its page is there | 0.7 s (0.6 s to 0.7 s) | 0.4 s (0.3 s to 0.4 s) |
+| Play until the player can be used | 2.0 s (1.8 s to 2.0 s) | 0.3 s (0.3 s to 0.3 s) |
+| Start until the connect form, without a server | 1.2 s (1.1 s to 1.2 s) | 0.9 s (0.9 s to 0.9 s) |
+| A film of the server in the player, H.264 | 41 % (40 % to 42 %) | 14 % (14 % to 16 %) |
+| Memory of that | 667 MB (665 MB to 668 MB) | 577 MB (576 MB to 580 MB) |
+| Memory during a film, H.264 | 417 MB (417 MB to 419 MB) | 376 MB (376 MB to 377 MB) |
+| Memory during a film, HEVC with 10 bit | 500 MB (492 MB to 500 MB) | 535 MB (533 MB to 539 MB) |
+| Touchpad: how uneven the steps are | 43 % (43 % to 44 %) | 16 % (11 % to 18 %) |
+| Mouse wheel, first movement after | 33 ms (29 ms to 38 ms) | 36 ms (36 ms to 39 ms) |
+| Touchpad, pictures a second | 59 (59 to 59) | 59 (59 to 59) |
+| Touchpad, longest pause | 43 ms (35 ms to 44 ms) | 40 ms (36 ms to 40 ms) |
+| Longest pause while scrolling and loading | 170 ms (168 ms to 182 ms) | 44 ms (43 ms to 49 ms) |
+| Pictures a second while scrolling and loading | 47 (44 to 48) | 60 (59 to 60) |
+| Back to the home page, first real posters | 152 ms (138 ms to 160 ms) | 96 ms (96 ms to 98 ms) |
+| Back to the home page, all real posters | 1.1 s (1.1 s to 1.1 s) | 0.3 s (0.3 s to 0.4 s) |
+| An open home page, without snow | 13 % (12 % to 13 %) | 4 % (4 % to 4 %) |
 
 Median, and the lowest and highest value in brackets.
 

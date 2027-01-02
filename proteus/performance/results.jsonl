@@ -500,3 +500,81 @@
 {"version": "1.14.0", "measured": "smoothness", "round": 6, "step": "crossing a library, with a moving dot", "shown": 244, "missing": 2, "page_late": 16}
 {"version": "1.14.0", "measured": "smoothness", "round": 7, "step": "crossing a library, with a moving dot", "shown": 246, "missing": 0, "page_late": 8}
 {"version": "1.14.0", "measured": "smoothness", "round": 8, "step": "crossing a library, with a moving dot", "shown": 246, "missing": 0, "page_late": 6}
+{"version": "1.14.0", "measured": "start, from the outside", "window_ms": 877, "home_drawn_ms": 1585}
+{"version": "1.15.0", "measured": "start, from the outside", "window_ms": 550, "home_drawn_ms": 1476}
+{"version": "1.14.0", "measured": "start, from the outside", "window_ms": 872, "home_drawn_ms": 1532}
+{"version": "1.15.0", "measured": "start, from the outside", "window_ms": 369, "home_drawn_ms": 1291}
+{"version": "1.14.0", "measured": "start, from the outside", "window_ms": 866, "home_drawn_ms": 1562}
+{"version": "1.15.0", "measured": "start, from the outside", "window_ms": 565, "home_drawn_ms": 1495}
+{"version": "1.14.0", "measured": "start, from the outside", "window_ms": 859, "home_drawn_ms": 1570}
+{"version": "1.15.0", "measured": "start, from the outside", "window_ms": 562, "home_drawn_ms": 1481}
+{"version": "1.14.0", "measured": "start, from the outside", "window_ms": 851, "home_drawn_ms": 1537}
+{"version": "1.15.0", "measured": "start, from the outside", "window_ms": 360, "home_drawn_ms": 1272}
+{"version": "1.14.0", "measured": "memory of all processes", "round": 1, "when": "home", "all_mb": 551, "own_mb": 267, "files_mb": 260, "shared_mb": 23}
+{"version": "1.14.0", "measured": "menu", "round": 1, "menu": "User Menu", "there_ms": 180, "fully_visible_ms": 380, "of": 5}
+{"version": "1.14.0", "measured": "menu", "round": 1, "menu": "SyncPlay", "there_ms": 163, "fully_visible_ms": 280, "of": 5}
+{"version": "1.14.0", "measured": "menu", "round": 1, "menu": "Cast to Device", "there_ms": 163, "fully_visible_ms": 280, "of": 5}
+{"version": "1.14.0", "measured": "search", "round": 1, "search": "first", "stands_still_ms": 271, "slowest_key_ms": 112, "busy_ms": 418}
+{"version": "1.14.0", "measured": "search", "round": 1, "search": "again", "stands_still_ms": 640, "slowest_key_ms": 56, "busy_ms": 1615}
+{"version": "1.14.0", "measured": "search", "round": 1, "search": "again", "stands_still_ms": 397, "slowest_key_ms": 416, "busy_ms": 1192}
+{"version": "1.14.0", "measured": "search", "round": 1, "search": "again", "stands_still_ms": 383, "slowest_key_ms": 440, "busy_ms": 1244}
+{"version": "1.14.0", "measured": "film", "round": 1, "step": "play", "runs_ms": 436}
+{"version": "1.14.0", "measured": "film", "round": 1, "step": "stop", "real_page_ms": 360}
+{"version": "1.14.0", "measured": "film", "round": 1, "step": "play", "runs_ms": 298}
+{"version": "1.14.0", "measured": "film", "round": 1, "step": "stop", "real_page_ms": 370}
+{"version": "1.14.0", "measured": "film", "round": 1, "step": "play", "runs_ms": 270}
+{"version": "1.14.0", "measured": "film", "round": 1, "step": "stop", "real_page_ms": 302}
+{"version": "1.14.0", "measured": "film", "round": 1, "step": "play", "runs_ms": 277}
+{"version": "1.14.0", "measured": "film", "round": 1, "step": "stop", "real_page_ms": 322}
+{"version": "1.14.0", "measured": "memory of all processes", "round": 1, "when": "walked", "all_mb": 688, "own_mb": 391, "files_mb": 267, "shared_mb": 30}
+{"version": "1.15.0", "measured": "memory of all processes", "round": 1, "when": "home", "all_mb": 545, "own_mb": 263, "files_mb": 260, "shared_mb": 23}
+{"version": "1.15.0", "measured": "menu", "round": 1, "menu": "User Menu", "there_ms": 60, "fully_visible_ms": 127, "of": 5}
+{"version": "1.15.0", "measured": "menu", "round": 1, "menu": "SyncPlay", "there_ms": 51, "fully_visible_ms": 115, "of": 5}
+{"version": "1.15.0", "measured": "menu", "round": 1, "menu": "Cast to Device", "there_ms": 49, "fully_visible_ms": 113, "of": 5}
+{"version": "1.15.0", "measured": "search", "round": 1, "search": "first", "stands_still_ms": 118, "slowest_key_ms": 96, "busy_ms": 126}
+{"version": "1.15.0", "measured": "search", "round": 1, "search": "again", "stands_still_ms": 153, "slowest_key_ms": 48, "busy_ms": 89}
+{"version": "1.15.0", "measured": "search", "round": 1, "search": "again", "stands_still_ms": 111, "slowest_key_ms": 80, "busy_ms": 59}
+{"version": "1.15.0", "measured": "search", "round": 1, "search": "again", "stands_still_ms": 135, "slowest_key_ms": 120, "busy_ms": 85}
+{"version": "1.15.0", "measured": "film", "round": 1, "step": "play", "runs_ms": 401}
+{"version": "1.15.0", "measured": "film", "round": 1, "step": "stop", "real_page_ms": 395}
+{"version": "1.15.0", "measured": "film", "round": 1, "step": "play", "runs_ms": 291}
+{"version": "1.15.0", "measured": "film", "round": 1, "step": "stop", "real_page_ms": 365}
+{"version": "1.15.0", "measured": "film", "round": 1, "step": "play", "runs_ms": 299}
+{"version": "1.15.0", "measured": "film", "round": 1, "step": "stop", "real_page_ms": 303}
+{"version": "1.15.0", "measured": "film", "round": 1, "step": "play", "runs_ms": 292}
+{"version": "1.15.0", "measured": "film", "round": 1, "step": "stop", "real_page_ms": 315}
+{"version": "1.15.0", "measured": "memory of all processes", "round": 1, "when": "walked", "all_mb": 671, "own_mb": 382, "files_mb": 267, "shared_mb": 22}
+{"version": "1.14.0", "measured": "memory of all processes", "round": 2, "when": "home", "all_mb": 543, "own_mb": 259, "files_mb": 260, "shared_mb": 23}
+{"version": "1.14.0", "measured": "menu", "round": 2, "menu": "User Menu", "there_ms": 181, "fully_visible_ms": 381, "of": 5}
+{"version": "1.14.0", "measured": "menu", "round": 2, "menu": "SyncPlay", "there_ms": 163, "fully_visible_ms": 280, "of": 5}
+{"version": "1.14.0", "measured": "menu", "round": 2, "menu": "Cast to Device", "there_ms": 162, "fully_visible_ms": 279, "of": 5}
+{"version": "1.14.0", "measured": "search", "round": 2, "search": "first", "stands_still_ms": 222, "slowest_key_ms": 96, "busy_ms": 363}
+{"version": "1.14.0", "measured": "search", "round": 2, "search": "again", "stands_still_ms": 624, "slowest_key_ms": 72, "busy_ms": 1557}
+{"version": "1.14.0", "measured": "search", "round": 2, "search": "again", "stands_still_ms": 404, "slowest_key_ms": 440, "busy_ms": 1052}
+{"version": "1.14.0", "measured": "search", "round": 2, "search": "again", "stands_still_ms": 399, "slowest_key_ms": 424, "busy_ms": 1205}
+{"version": "1.14.0", "measured": "film", "round": 2, "step": "play", "runs_ms": 420}
+{"version": "1.14.0", "measured": "film", "round": 2, "step": "stop", "real_page_ms": 372}
+{"version": "1.14.0", "measured": "film", "round": 2, "step": "play", "runs_ms": 299}
+{"version": "1.14.0", "measured": "film", "round": 2, "step": "stop", "real_page_ms": 373}
+{"version": "1.14.0", "measured": "film", "round": 2, "step": "play", "runs_ms": 312}
+{"version": "1.14.0", "measured": "film", "round": 2, "step": "stop", "real_page_ms": 312}
+{"version": "1.14.0", "measured": "film", "round": 2, "step": "play", "runs_ms": 298}
+{"version": "1.14.0", "measured": "film", "round": 2, "step": "stop", "real_page_ms": 326}
+{"version": "1.14.0", "measured": "memory of all processes", "round": 2, "when": "walked", "all_mb": 697, "own_mb": 407, "files_mb": 267, "shared_mb": 23}
+{"version": "1.15.0", "measured": "memory of all processes", "round": 2, "when": "home", "all_mb": 543, "own_mb": 261, "files_mb": 260, "shared_mb": 23}
+{"version": "1.15.0", "measured": "menu", "round": 2, "menu": "User Menu", "there_ms": 62, "fully_visible_ms": 129, "of": 5}
+{"version": "1.15.0", "measured": "menu", "round": 2, "menu": "SyncPlay", "there_ms": 50, "fully_visible_ms": 113, "of": 5}
+{"version": "1.15.0", "measured": "menu", "round": 2, "menu": "Cast to Device", "there_ms": 47, "fully_visible_ms": 112, "of": 5}
+{"version": "1.15.0", "measured": "search", "round": 2, "search": "first", "stands_still_ms": 147, "slowest_key_ms": 112, "busy_ms": 165}
+{"version": "1.15.0", "measured": "search", "round": 2, "search": "again", "stands_still_ms": 170, "slowest_key_ms": 48, "busy_ms": 151}
+{"version": "1.15.0", "measured": "search", "round": 2, "search": "again", "stands_still_ms": 106, "slowest_key_ms": 80, "busy_ms": 48}
+{"version": "1.15.0", "measured": "search", "round": 2, "search": "again", "stands_still_ms": 106, "slowest_key_ms": 80, "busy_ms": 55}
+{"version": "1.15.0", "measured": "film", "round": 2, "step": "play", "runs_ms": 407}
+{"version": "1.15.0", "measured": "film", "round": 2, "step": "stop", "real_page_ms": 355}
+{"version": "1.15.0", "measured": "film", "round": 2, "step": "play", "runs_ms": 334}
+{"version": "1.15.0", "measured": "film", "round": 2, "step": "stop", "real_page_ms": 352}
+{"version": "1.15.0", "measured": "film", "round": 2, "step": "play", "runs_ms": 300}
+{"version": "1.15.0", "measured": "film", "round": 2, "step": "stop", "real_page_ms": 413}
+{"version": "1.15.0", "measured": "film", "round": 2, "step": "play", "runs_ms": 297}
+{"version": "1.15.0", "measured": "film", "round": 2, "step": "stop", "real_page_ms": 341}
+{"version": "1.15.0", "measured": "memory of all processes", "round": 2, "when": "walked", "all_mb": 681, "own_mb": 392, "files_mb": 267, "shared_mb": 23}
