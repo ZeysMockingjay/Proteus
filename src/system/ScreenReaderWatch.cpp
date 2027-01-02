@@ -18,6 +18,11 @@ static const QString REGISTRY_PATH = QStringLiteral("/org/a11y/atspi/registry");
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 void ScreenReaderWatch::start(QObject* parent)
 {
+  // Qt connects to the service for screen readers when somebody asks for this the first time. If the service is gone
+  // and the connection breaks off, while SDL starts to use the D-Bus library in its own thread, both wait for each
+  // other forever. So this happens now, while that thread does not exist yet.
+  QGuiApplicationPrivate::platformIntegration()->accessibility();
+
   const QString address = qEnvironmentVariable("AT_SPI_BUS_ADDRESS");
   if (address.isEmpty() || qEnvironmentVariableIsSet("QT_LINUX_ACCESSIBILITY_ALWAYS_ON"))
     return;
