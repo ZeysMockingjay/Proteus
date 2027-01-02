@@ -66,6 +66,8 @@ public:
   Q_INVOKABLE void runUserScript(QString script);
 
   Q_INVOKABLE QString getNativeShellScript();
+  // How many pictures a second the scripts of the page get, if the browser does not see to that
+  void setPictureRate(double rate) { m_pictureRate = rate; }
 
   Q_INVOKABLE void fetchPageForCSPWorkaround(QString url);
   Q_SIGNAL void pageContentReady(QString html, QString finalUrl, bool hadCSP);
@@ -147,6 +149,7 @@ private:
   void setReplyTimeout(QNetworkReply* reply, int ms);
 
   QNetworkAccessManager* m_networkManager;
+  double m_pictureRate = 0;
   PlatformType m_platformType;
   PlatformArch m_platformArch;
   bool m_doLogMessages;

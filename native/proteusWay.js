@@ -17,6 +17,40 @@
         Error.stackTraceLimit = stackTraceLimit;
         return String(note.stack).split('\n')[1] || '';
     };
+
+    // On a screen with more than 60 pictures a second, the browser has no clock any more (see main.cpp). A script that
+    // asks for picture after picture would get up to a thousand a second then. So all that ask for the next picture
+    // get it together, and not before the screen can show another one. The first one after a break comes at once.
+    const length = 1000 / window.proteusRate;
+    if (length) {
+        const draws = window.requestAnimationFrame.bind(window), none = new Map();
+        let asked = new Map(), now = none, number = 0, due = 0, isComing = false;
+        const draw = time => {
+            const at = performance.now();
+            due = due + length > at ? due + length : at + length;
+            now = asked;
+            asked = new Map();
+            isComing = false;
+            for (const work of now.values()) try { work(time); } catch (e) { reportError(e); }
+            now = none;
+        };
+        const come = () => draws(draw);
+        window.requestAnimationFrame = function requestAnimationFrame(work) {
+            if (typeof work !== 'function') return draws(work);      // for its message
+            asked.set(++number, work);
+            if (isComing) return number;
+            isComing = true;
+            const wait = Math.floor(due - performance.now());
+            if (wait > 0) setTimeout(come, wait);
+            else come();
+            return number;
+        };
+        window.cancelAnimationFrame = function cancelAnimationFrame(id) {
+            asked.delete(id);
+            now.delete(id);
+        };
+    }
+
     if (window !== window.top) return;
     if (/^https?:$/.test(location.protocol)) console.warn('proteus:page');       // read by webview.qml: the server has answered
     let before = location.hash;

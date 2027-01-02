@@ -722,6 +722,8 @@ QString SystemComponent::getNativeShellScript()
   };
 
   cachedScript = jmpInfoDeclaration;
+  if (m_pictureRate > 0)
+    cachedScript += "window.proteusRate = " + QString::number(m_pictureRate) + ";\n";
 
   // Add-ons of the server write about a thousand notes while the home page opens. Each one goes
   // from the page to this program and into the log file. Warnings and errors still do.

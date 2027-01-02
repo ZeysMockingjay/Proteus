@@ -877,6 +877,7 @@ int main(int argc, char *argv[])
         {
           qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-frame-rate-limit " + qgetenv("QTWEBENGINE_CHROMIUM_FLAGS"));
           scrolling->followWindow();
+          SystemComponent::Get().setPictureRate(fastest);
         }
         QWebEngineProfile* defaultProfile = QWebEngineProfile::defaultProfile();
         defaultProfile->setCachePath(ProfileManager::activeProfile().cacheDir("QtWebEngine"));
