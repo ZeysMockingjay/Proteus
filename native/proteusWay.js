@@ -49,6 +49,31 @@
             asked.delete(id);
             now.delete(id);
         };
+
+        // An animation that never ends, such as a loading circle, would keep three processor cores busy for as long as
+        // it is there. So those stand still for the browser, and are moved on from here, about 60 times a second.
+        // All others are over in a moment, and run as they are.
+        const endless = new Map();
+        let movedAt = 0;
+        const moveOn = time => {
+            if (time - movedAt > 13) {
+                movedAt = time;
+                for (const [animation, start] of endless) {
+                    if (animation.playState !== 'paused' || !animation.effect?.target?.isConnected) endless.delete(animation);
+                    else animation.currentTime = (time - start) * animation.playbackRate;
+                }
+            }
+            if (endless.size) window.requestAnimationFrame(moveOn);
+        };
+        document.addEventListener('animationstart', e => {
+            for (const animation of e.target.getAnimations({ subtree: !!e.pseudoElement })) {
+                if (animation.playState !== 'running' || endless.has(animation) || animation.effect?.getTiming().iterations !== Infinity) continue;
+                const { currentTime, playbackRate } = animation;
+                animation.pause();
+                if (!endless.size) window.requestAnimationFrame(moveOn);
+                endless.set(animation, performance.now() - currentTime / (playbackRate || 1));
+            }
+        }, { capture: true, passive: true });
     }
 
     if (window !== window.top) return;

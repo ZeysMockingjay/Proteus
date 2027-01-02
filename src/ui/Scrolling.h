@@ -110,7 +110,7 @@ private:
   double m_length;                      // Milliseconds from one picture to the next
   double m_lead;                        // A movement is sent that long before its picture
   double m_phase = 0;                   // One of the moments when a picture begins
-  std::atomic<double> m_swapped {0};    // When the window showed its last picture. Set by the drawing thread.
+  std::atomic<double> m_taken {0};      // When the window took over the last picture of the page. Set by the drawing thread.
   // The window prepares a picture and then waits until the screen can take it. If it is asked for
   // one more meanwhile, it always has one in stock from then on, and the page follows the finger
   // 16 ms later. So while the page moves, it only prepares the next one when the last one is gone.

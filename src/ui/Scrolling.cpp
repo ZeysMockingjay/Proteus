@@ -40,7 +40,6 @@ constexpr double BEHIND = 3;
 constexpr double AHEAD = 14;
 constexpr double PICTURE = 16.666;    // Milliseconds from one picture of the browser to the next
 constexpr double LEAD = 5;            // A movement needs up to that long to get to the browser
-constexpr double AFTER = 1.5;         // That long after a picture of the window, the browser has begun the next one
 constexpr int STOCK = 50;             // Milliseconds. If a picture waits longer, the window is not visible.
 constexpr int REST = 120;             // Milliseconds after which the page counts as standing still
 }
@@ -212,8 +211,8 @@ Scrolling::Scrolling(QQuickWindow* window) : QObject(window), m_length(PICTURE),
     if (std::exchange(m_wantsPicture, false))
       m_window->requestUpdate();
   };
-  connect(window, &QQuickWindow::afterSynchronizing, this, [this] { m_prepared = now(); }, Qt::DirectConnection);
-  connect(window, &QQuickWindow::frameSwapped, this, [this] { m_prepared = 0; m_swapped = now(); }, Qt::DirectConnection);
+  connect(window, &QQuickWindow::afterSynchronizing, this, [this] { m_prepared = m_taken = now(); }, Qt::DirectConnection);
+  connect(window, &QQuickWindow::frameSwapped, this, [this] { m_prepared = 0; }, Qt::DirectConnection);
   connect(window, &QQuickWindow::frameSwapped, this, askAgain, Qt::QueuedConnection);
   // A hidden window does not show its picture
   m_noPicture.setSingleShot(true);
@@ -318,7 +317,7 @@ bool Scrolling::eventFilter(QObject* watched, QEvent* event)
         wake();
         break;
       case QEvent::UpdateRequest:
-        if (m_like && isPictureInStock())
+        if (m_like && !m_follows && isPictureInStock())
         {
           m_wantsPicture = true;
           m_noPicture.start();
@@ -471,7 +470,8 @@ void Scrolling::planNext(double time)
   double next = pictureAfter(time + m_lead + 0.5);
   if (next < m_picture + m_length / 2)
     next += m_length;
-  m_next.start(qMax(0, int(next - m_lead - time)));
+  const double wait = next - m_lead - time;
+  m_next.start(qMax(0, int(m_follows ? std::ceil(wait) : wait)));
 }
 
 double Scrolling::pictureAfter(double time) const
@@ -485,7 +485,7 @@ void Scrolling::keepPace()
 {
   if (!m_follows)
     return;
-  const double beat = m_swapped + AFTER + m_lead;
+  const double beat = m_taken + m_lead;
   const double off = std::remainder(beat - m_phase, m_length);
   const bool fresh = now() - m_picture > 4 * m_length;
   m_phase += fresh ? off : off * 0.1;
