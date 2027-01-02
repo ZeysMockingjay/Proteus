@@ -241,10 +241,11 @@ begin
   RoomSince := GetTickCount;
   Path := Name;
   StringChangeEx(Path, '''', '''''', True);
-  // (a virus scanner can hold the file as well, so this counts what it ends)
+  // (A virus scanner can hold the file as well, so this counts what it ends. The setup is a program with 32 bits, and
+  // so is the PowerShell that it gets: Get-Process does not tell that one where a program with 64 bits is.)
   Code := 0;
-  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "$all = @(Get-Process | Where-Object { $_.Path -eq ''' +
-    Path + ''' }); $all | ForEach-Object { taskkill /F /T /PID $_.Id | Out-Null }; exit $all.Count"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "$all = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq ''' +
+    Path + ''' }); $all | ForEach-Object { taskkill /F /T /PID $_.ProcessId | Out-Null }; exit $all.Count"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Log(Format('Proteus was opened again. Ended: %d', [Code]));
   HasEndedIt := HasEndedIt or (Code > 0);
 end;
