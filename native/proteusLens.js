@@ -715,6 +715,10 @@ ${desk} .MuiAppBar-root:not(.osdHeader):has(> .MuiToolbar-root)::before {
     transition: opacity 0.2s linear;
 }
 ${desk} .MuiAppBar-root:not(.osdHeader):has(> [data-proteus-over])::before { opacity: 1; }
+/* KefinTweaks adds the way to an episode one or two seconds after its page. In a second row of the bar, it would move
+   the whole page down by 16 pixels then. So it hangs below the bar, and the dark behind the bar reaches further. */
+${desk} .MuiAppBar-root:not(.osdHeader) > .MuiToolbar-root > #kefinTweaks-breadcrumbs-wrapper { position: absolute; top: 49px; right: 34px; left: 34px; }
+${desk} .MuiAppBar-root:not(.osdHeader):has(> .MuiToolbar-root > #kefinTweaks-breadcrumbs-wrapper[style*="block"])::before { bottom: -52px; }
 ${on} .MuiAppBar-root .MuiAvatar-root:not(:has(img)) { background: none; box-shadow: none; }
 /* Words and symbols of the bars. Under the pointer they get larger and thicker, and a soft light shines
    from behind them that follows the pointer. The line around the letters does not change their width, so
